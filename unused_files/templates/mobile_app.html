@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#667eea">
+    <title>MITS Student App</title>
+    <link rel="apple-touch-icon" href="/static/icon.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --primary: #667eea;
+            --primary-dark: #5568d3;
+            --secondary: #764ba2;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --background: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-primary: #1a1a1a;
+            --text-secondary: #6b7280;
+            --border: #e5e7eb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: var(--background);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* App Container */
+        .app-container {
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: max(env(safe-area-inset-top), 15px) 20px 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .top-bar h1 {
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .top-bar p {
+            font-size: 13px;
+            opacity: 0.9;
+            margin-top: 2px;
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Login Page */
+        .login-page {
+            padding: 40px 20px;
+        }
+
+        .welcome-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin-bottom: 30px;
+        }
+
+        .welcome-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+        }
+
+        .welcome-card h2 {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .welcome-card p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .login-form {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #f9fafb;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Loading Spinner */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-box {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Attendance Page */
+        .content-section {
+            padding: 20px;
+        }
+
+        .student-card {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .student-card h2 {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .student-card .id {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 18px 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .subject-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            transition: all 0.3s;
+        }
+
+        .subject-card:active {
+            transform: scale(0.98);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .subject-name {
+            font-weight: 600;
+            font-size: 15px;
+            flex: 1;
+        }
+
+        .subject-code {
+            background: #f3f4f6;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .attendance-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .attendance-ratio {
+            font-size: 13px;
+            color: var(--text-secondary);
+            min-width: 60px;
+        }
+
+        .progress-bar {
+            flex: 1;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .progress-fill.high { background: var(--success); }
+        .progress-fill.medium { background: var(--warning); }
+        .progress-fill.low { background: var(--danger); }
+
+        .attendance-percent {
+            font-weight: 700;
+            font-size: 16px;
+            min-width: 50px;
+            text-align: right;
+        }
+
+        .attendance-percent.high { color: var(--success); }
+        .attendance-percent.medium { color: var(--warning); }
+        .attendance-percent.low { color: var(--danger); }
+
+        /* Community Page */
+        .community-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .community-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 12px;
+        }
+
+        .community-icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .community-info h3 {
+            font-size: 16px;
+            margin-bottom: 3px;
+        }
+
+        .community-info p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .community-link {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            background: #f9fafb;
+            border-radius: 10px;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: all 0.3s;
+        }
+
+        .community-link:active {
+            background: #f3f4f6;
+            transform: scale(0.98);
+        }
+
+        .community-link span {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card-bg);
+            border-top: 1px solid var(--border);
+            padding: 8px 0 max(env(safe-area-inset-bottom), 8px);
+            display: flex;
+            justify-content: space-around;
+            z-index: 100;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px;
+            text-decoration: none;
+            color: var(--text-secondary);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-item .icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .nav-item .label {
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        /* Error Message */
+        .error-message {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 12px 16px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .error-message.active {
+            display: block;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-icon {
+            font-size: 80px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <h1>
+                <span id="topBarIcon">📊</span>
+                <span id="topBarTitle">MITS Student</span>
+            </h1>
+            <p id="topBarSubtitle">Welcome back</p>
+        </div>
+
+        <!-- Login Page -->
+        <div class="page active" id="loginPage">
+            <div class="login-page">
+                <div class="welcome-card">
+                    <div class="welcome-icon">🎓</div>
+                    <h2>Welcome to MITS</h2>
+                    <p>Track your attendance and connect with community</p>
+                </div>
+
+                <div class="login-form">
+                    <form id="loginForm">
+                        <div class="form-group">
+                            <label>Student ID (USN)</label>
+                            <input type="text" id="username" placeholder="24691A28C9" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" id="password" placeholder="Enter password" required>
+                        </div>
+                        <button type="submit" class="btn-primary" id="loginBtn">
+                            Login to Your Account
+                        </button>
+                    </form>
+                    <div class="error-message" id="loginError"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attendance Page -->
+        <div class="page" id="attendancePage">
+            <div class="content-section">
+                <div class="student-card" id="studentCard">
+                    <!-- Student info will be injected -->
+                </div>
+
+                <div class="stats-grid" id="statsGrid">
+                    <!-- Stats will be injected -->
+                </div>
+
+                <div class="section-title">📚 Subject Attendance</div>
+                <div id="subjectsList">
+                    <!-- Subjects will be injected -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Community Page -->
+        <div class="page" id="communityPage">
+            <div class="content-section">
+                <div class="section-title">👥 Student Community</div>
+
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">💬</div>
+                        <div class="community-info">
+                            <h3>WhatsApp Groups</h3>
+                            <p>Join class groups and stay updated</p>
+                        </div>
+                    </div>
+                    <a href="https://chat.whatsapp.com/your-group-link" class="community-link" target="_blank">
+                        <span>📱 Class Group 2024</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">📢</div>
+                        <div class="community-info">
+                            <h3>Announcements</h3>
+                            <p>Official updates and notices</p>
+                        </div>
+                    </div>
+                    <a href="https://mits.ac.in/announcements" class="community-link" target="_blank">
+                        <span>📰 View Announcements</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">📚</div>
+                        <div class="community-info">
+                            <h3>Study Materials</h3>
+                            <p>Notes, resources & previous papers</p>
+                        </div>
+                    </div>
+                    <a href="https://drive.google.com/your-materials" class="community-link" target="_blank">
+                        <span>📖 Access Materials</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">🏆</div>
+                        <div class="community-info">
+                            <h3>Events & Clubs</h3>
+                            <p>Participate in college activities</p>
+                        </div>
+                    </div>
+                    <a href="https://mits.ac.in/events" class="community-link" target="_blank">
+                        <span>🎯 Upcoming Events</span>
+                        <span>→</span>
+                    </a>
+                </div>
+
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">⚙️</div>
+                        <div class="community-info">
+                            <h3>Settings</h3>
+                            <p>Manage your account & preferences</p>
+                        </div>
+                    </div>
+                    <a href="#" class="community-link" onclick="logout(); return false;">
+                        <span>🚪 Logout</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bunk Calculator Page -->
+        <div class="page" id="optionsPage">
+            <div class="content-section">
+                <div class="section-title">🎯 Bunk Calculator</div>
+                
+                <!-- Bunk Calculator Tool -->
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">�</div>
+                        <div class="community-info">
+                            <h3>Smart Bunk Calculator</h3>
+                            <p>Plan your bunks wisely to maintain 75%</p>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top: 15px;" id="bunkCalculator">
+                        <div class="form-group">
+                            <label>Select Subject</label>
+                            <select id="bunkSubjectSelect" style="width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 10px; font-size: 15px;">
+                                <option value="">-- Choose a subject --</option>
+                            </select>
+                        </div>
+                        
+                        <div id="bunkResults" style="display: none; margin-top: 15px;">
+                            <div class="stat-box" style="text-align: left; padding: 20px;">
+                                <div style="margin-bottom: 15px;">
+                                    <strong>Current Status:</strong>
+                                    <div id="currentStatus" style="font-size: 24px; margin-top: 5px;"></div>
+                                </div>
+                                
+                                <div style="margin-bottom: 15px;">
+                                    <strong>Can Bunk:</strong>
+                                    <div id="canBunk" style="font-size: 28px; margin-top: 5px; color: var(--success);"></div>
+                                </div>
+                                
+                                <div style="margin-bottom: 15px;">
+                                    <strong>Must Attend:</strong>
+                                    <div id="mustAttend" style="font-size: 24px; margin-top: 5px; color: var(--danger);"></div>
+                                </div>
+                                
+                                <div style="margin-top: 20px; padding-top: 20px; border-top: 2px solid var(--border);">
+                                    <strong>Prediction:</strong>
+                                    <div id="prediction" style="font-size: 14px; margin-top: 8px; color: var(--text-secondary);"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="community-card">
+                    <div class="community-header">
+                        <div class="community-icon">⚡</div>
+                        <div class="community-info">
+                            <h3>Quick Actions</h3>
+                            <p>Useful tools and shortcuts</p>
+                        </div>
+                    </div>
+                    
+                    <a href="#" class="community-link" onclick="refreshAttendance(); return false;">
+                        <span>🔄 Refresh Attendance</span>
+                        <span>→</span>
+                    </a>
+                    
+                    <a href="#" class="community-link" onclick="downloadReport(); return false;">
+                        <span>📥 Download Report</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav" id="bottomNav" style="display: none;">
+        <div class="nav-item active" onclick="switchPage('attendance')">
+            <div class="icon">📊</div>
+            <div class="label">Attendance</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('community')">
+            <div class="icon">👥</div>
+            <div class="label">Community</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('options')">
+            <div class="icon">🎯</div>
+            <div class="label">Planner</div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-box">
+            <div class="spinner"></div>
+            <div>Fetching your data...</div>
+        </div>
+    </div>
+
+    <script>
+        let userData = null;
+
+        // Login Form Handler
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const loginError = document.getElementById('loginError');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            
+            loginBtn.disabled = true;
+            loginError.classList.remove('active');
+            loadingOverlay.classList.add('active');
+            
+            try {
+                const response = await fetch('/api/gems-scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    userData = data;
+                    localStorage.setItem('userData', JSON.stringify(data));
+                    localStorage.setItem('userPassword', password); // Save for refresh
+                    showAttendancePage();
+                } else {
+                    loginError.textContent = data.error || 'Login failed. Please check credentials.';
+                    loginError.classList.add('active');
+                }
+            } catch (error) {
+                loginError.textContent = 'Network error. Please try again.';
+                loginError.classList.add('active');
+            } finally {
+                loginBtn.disabled = false;
+                loadingOverlay.classList.remove('active');
+            }
+        });
+
+        function showAttendancePage() {
+            document.getElementById('loginPage').classList.remove('active');
+            document.getElementById('attendancePage').classList.add('active');
+            document.getElementById('bottomNav').style.display = 'flex';
+            
+            updateTopBar('Attendance', '📊', 'Your attendance overview');
+            renderAttendanceData();
+        }
+
+        function renderAttendanceData() {
+            if (!userData) return;
+            
+            const { student, attendance } = userData;
+            
+            // Student Card
+            document.getElementById('studentCard').innerHTML = `
+                <h2>${student.name}</h2>
+                <div class="id">${student.usn} • ${student.email}</div>
+            `;
+            
+            // Calculate Stats
+            let totalAttended = 0;
+            let totalConducted = 0;
+            let aboveTarget = 0;
+            
+            attendance.forEach(subject => {
+                totalAttended += subject.attended;
+                totalConducted += subject.conducted;
+                if (subject.percentage >= 75) aboveTarget++;
+            });
+            
+            const overallPercent = ((totalAttended / totalConducted) * 100).toFixed(1);
+            
+            // Stats Grid
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-box">
+                    <div class="stat-value">${attendance.length}</div>
+                    <div class="stat-label">Subjects</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value">${overallPercent}%</div>
+                    <div class="stat-label">Overall</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value">${aboveTarget}</div>
+                    <div class="stat-label">Above 75%</div>
+                </div>
+            `;
+            
+            // Subjects List
+            document.getElementById('subjectsList').innerHTML = attendance.map(subject => {
+                const percent = subject.percentage;
+                const status = percent >= 75 ? 'high' : percent >= 60 ? 'medium' : 'low';
+                
+                return `
+                    <div class="subject-card">
+                        <div class="subject-header">
+                            <div class="subject-name">${subject.subjectName}</div>
+                            <div class="subject-code">${subject.code}</div>
+                        </div>
+                        <div class="attendance-info">
+                            <div class="attendance-ratio">${subject.attended}/${subject.conducted}</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill ${status}" style="width: ${percent}%"></div>
+                            </div>
+                            <div class="attendance-percent ${status}">${percent}%</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function switchPage(page) {
+            // Update active nav item
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            
+            // Show selected page
+            if (page === 'attendance') {
+                document.getElementById('attendancePage').classList.add('active');
+                updateTopBar('Attendance', '📊', 'Your attendance overview');
+            } else if (page === 'community') {
+                document.getElementById('communityPage').classList.add('active');
+                updateTopBar('Community', '👥', 'Connect with students');
+            } else if (page === 'options') {
+                document.getElementById('optionsPage').classList.add('active');
+                updateTopBar('Bunk Planner', '🎯', 'Plan your bunks smartly');
+                populateBunkCalculator();
+            }
+        }
+
+        function populateBunkCalculator() {
+            if (!userData || !userData.attendance) return;
+            
+            const select = document.getElementById('bunkSubjectSelect');
+            select.innerHTML = '<option value="">-- Choose a subject --</option>';
+            
+            userData.attendance.forEach((subject, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${subject.subjectName} (${subject.percentage}%)`;
+                select.appendChild(option);
+            });
+            
+            // Add event listener
+            select.onchange = function() {
+                if (this.value !== '') {
+                    calculateBunks(parseInt(this.value));
+                } else {
+                    document.getElementById('bunkResults').style.display = 'none';
+                }
+            };
+        }
+
+        function calculateBunks(subjectIndex) {
+            const subject = userData.attendance[subjectIndex];
+            const attended = subject.attended;
+            const conducted = subject.conducted;
+            const currentPercent = subject.percentage;
+            
+            // Calculate how many classes can be bunked
+            let canBunk = 0;
+            let tempAttended = attended;
+            let tempConducted = conducted;
+            
+            while (tempConducted < 200) { // Max 200 future classes
+                tempConducted++;
+                const newPercent = (tempAttended / tempConducted) * 100;
+                if (newPercent >= 75) {
+                    canBunk++;
+                } else {
+                    break;
+                }
+            }
+            
+            // Calculate how many must attend to reach 75%
+            let mustAttend = 0;
+            if (currentPercent < 75) {
+                tempAttended = attended;
+                tempConducted = conducted;
+                
+                while (tempConducted < 200) {
+                    tempConducted++;
+                    tempAttended++;
+                    mustAttend++;
+                    const newPercent = (tempAttended / tempConducted) * 100;
+                    if (newPercent >= 75) {
+                        break;
+                    }
+                }
+            }
+            
+            // Display results
+            document.getElementById('bunkResults').style.display = 'block';
+            document.getElementById('currentStatus').textContent = `${attended}/${conducted} = ${currentPercent}%`;
+            document.getElementById('currentStatus').style.color = currentPercent >= 75 ? 'var(--success)' : 'var(--danger)';
+            
+            if (currentPercent >= 75) {
+                document.getElementById('canBunk').textContent = `${canBunk} classes 🎉`;
+                document.getElementById('mustAttend').textContent = `Keep attending! ✅`;
+                document.getElementById('prediction').textContent = `You can safely bunk ${canBunk} consecutive classes and still maintain 75% attendance.`;
+            } else {
+                document.getElementById('canBunk').textContent = `0 classes 🚨`;
+                document.getElementById('mustAttend').textContent = `${mustAttend} consecutive classes`;
+                document.getElementById('prediction').textContent = `You must attend the next ${mustAttend} consecutive classes to reach 75% attendance. Missing any will delay your target.`;
+            }
+        }
+
+        function refreshAttendance() {
+            if (!userData) return;
+            
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            loadingOverlay.classList.add('active');
+            
+            // Re-fetch data
+            fetch('/api/gems-scrape', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    username: userData.student.usn, 
+                    password: localStorage.getItem('userPassword') || ''
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    userData = data;
+                    localStorage.setItem('userData', JSON.stringify(data));
+                    renderAttendanceData();
+                    alert('✅ Attendance refreshed successfully!');
+                } else {
+                    alert('❌ Failed to refresh. Please login again.');
+                }
+            })
+            .catch(() => {
+                alert('❌ Network error. Please try again.');
+            })
+            .finally(() => {
+                loadingOverlay.classList.remove('active');
+            });
+        }
+
+        function downloadReport() {
+            if (!userData) return;
+            
+            let report = `MITS ATTENDANCE REPORT\n`;
+            report += `========================\n\n`;
+            report += `Student: ${userData.student.name}\n`;
+            report += `USN: ${userData.student.usn}\n`;
+            report += `Email: ${userData.student.email}\n\n`;
+            report += `Report Generated: ${new Date().toLocaleString()}\n\n`;
+            report += `SUBJECT-WISE ATTENDANCE:\n`;
+            report += `========================\n\n`;
+            
+            userData.attendance.forEach((subject, i) => {
+                report += `${i + 1}. ${subject.subjectName} (${subject.code})\n`;
+                report += `   Attended: ${subject.attended}/${subject.conducted}\n`;
+                report += `   Percentage: ${subject.percentage}%\n`;
+                report += `   Status: ${subject.percentage >= 75 ? '✅ Safe' : subject.percentage >= 60 ? '⚠️ Warning' : '🚨 Critical'}\n\n`;
+            });
+            
+            // Calculate overall
+            let totalAttended = 0;
+            let totalConducted = 0;
+            userData.attendance.forEach(s => {
+                totalAttended += s.attended;
+                totalConducted += s.conducted;
+            });
+            const overall = ((totalAttended / totalConducted) * 100).toFixed(2);
+            
+            report += `OVERALL STATISTICS:\n`;
+            report += `==================\n`;
+            report += `Total Attended: ${totalAttended}\n`;
+            report += `Total Conducted: ${totalConducted}\n`;
+            report += `Overall Percentage: ${overall}%\n`;
+            
+            // Create download
+            const blob = new Blob([report], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Attendance_Report_${userData.student.usn}_${new Date().toISOString().split('T')[0]}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function updateTopBar(title, icon, subtitle) {
+            document.getElementById('topBarTitle').textContent = title;
+            document.getElementById('topBarIcon').textContent = icon;
+            document.getElementById('topBarSubtitle').textContent = subtitle;
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.removeItem('userData');
+                localStorage.removeItem('userPassword');
+                userData = null;
+                document.getElementById('attendancePage').classList.remove('active');
+                document.getElementById('communityPage').classList.remove('active');
+                document.getElementById('optionsPage').classList.remove('active');
+                document.getElementById('loginPage').classList.add('active');
+                document.getElementById('bottomNav').style.display = 'none';
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+                updateTopBar('MITS Student', '📊', 'Welcome back');
+            }
+        }
+
+        // Check for saved session on load
+        window.addEventListener('load', () => {
+            const savedData = localStorage.getItem('userData');
+            if (savedData) {
+                try {
+                    userData = JSON.parse(savedData);
+                    showAttendancePage();
+                } catch (e) {
+                    localStorage.removeItem('userData');
+                }
+            }
+        });
+
+        // Prevent pull-to-refresh on iOS
+        document.body.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 1) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+    </script>
+</body>
+</html>

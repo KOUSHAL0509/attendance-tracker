@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Intelligence | MITS Attendance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-primary: #000000;
+            --bg-card: #0a0a0a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border-light: rgba(255, 255, 255, 0.08);
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --accent-indigo: #6366f1;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+            border: 1px solid var(--border-light);
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .risk-badge {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+
+        .risk-critical {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .risk-moderate {
+            background: rgba(234, 179, 8, 0.1);
+            color: #eab308;
+            border: 1px solid rgba(234, 179, 8, 0.2);
+        }
+
+        .risk-safe {
+            background: rgba(34, 197, 94, 0.1);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.2);
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: #666;
+            margin-bottom: 1.5rem;
+        }
+
+        .insight-card {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.05) 100%);
+            border: 1px solid rgba(99, 102, 241, 0.15);
+        }
+
+        .loading-pulse {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 0.4;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Tab system */
+        .tab-btn {
+            opacity: 0.5;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .tab-btn.active {
+            opacity: 1;
+            border-color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="bg-grid"></div>
+
+    <!-- Nav -->
+    <nav class="border-b border-white/10 bg-black/50 backdrop-blur-xl sticky top-0 z-50">
+        <div class="container mx-auto px-6 h-20 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 border border-white/20 rounded-xl flex items-center justify-center text-white">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">Faculty<span class="text-gray-500">Intelligence</span>
+                    </h1>
+                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">Attendance Analytics Engine</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="text-xs font-mono text-gray-500 hidden md:flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                    LIVE ANALYSIS
+                </div>
+                <a href="/hub"
+                    class="text-xs font-bold uppercase tracking-widest text-green-400 hover:text-white transition-colors border border-green-500/30 px-4 py-2 rounded-full hover:bg-green-500/10">
+                    <i class="fas fa-th-large mr-1"></i> Event Hub
+                </a>
+                <a href="/dashboard"
+                    class="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition-colors border border-white/10 px-4 py-2 rounded-full hover:bg-white/5">
+                    Main Portal
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-6 py-10 max-w-7xl">
+
+        <!-- Loading State -->
+        <div id="loading-state" class="text-center py-20">
+            <i class="fas fa-circle-notch fa-spin text-4xl text-white/20 mb-4"></i>
+            <p class="text-gray-500 text-sm">Loading analytics...</p>
+        </div>
+
+        <!-- Main Content (hidden until data loads) -->
+        <div id="main-content" class="hidden">
+
+            <!-- TAB CONTROLS -->
+            <div class="flex gap-6 border-b border-white/10 mb-8 overflow-x-auto">
+                <div onclick="switchTab('analytics')"
+                    class="tab-btn active pb-4 text-sm font-bold uppercase tracking-widest text-white">Analytics</div>
+                <div onclick="switchTab('qr')"
+                    class="tab-btn pb-4 text-sm font-bold uppercase tracking-widest text-gray-400 hover:text-white">QR
+                    Attendance</div>
+            </div>
+
+            <!-- ANALYTICS TAB -->
+            <div id="tab-analytics" class="tab-content active">
+
+                <!-- SECTION 1: Class Overview -->
+                <div class="section-title flex items-center gap-2">
+                    <i class="fas fa-chart-line"></i> Class Overview
+                </div>
+
+                <!-- Quick Stats Cards -->
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-10">
+                    <div class="stat-card p-5 rounded-2xl">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Total Students</p>
+                        <p class="text-3xl font-black" id="stat-total">--</p>
+                    </div>
+                    <div class="stat-card p-5 rounded-2xl">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Avg Attendance</p>
+                        <p class="text-3xl font-black" id="stat-avg">--%</p>
+                    </div>
+                    <div class="stat-card p-5 rounded-2xl">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Below 75%</p>
+                        <p class="text-3xl font-black text-yellow-500" id="stat-below">--</p>
+                    </div>
+                    <div class="stat-card p-5 rounded-2xl">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Critical (&lt;65%)</p>
+                        <p class="text-3xl font-black text-red-500" id="stat-critical">--</p>
+                    </div>
+                    <div class="stat-card p-5 rounded-2xl">
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 mb-1">Event Participation</p>
+                        <p class="text-3xl font-black text-green-500" id="stat-events">--</p>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-14">
+                    <!-- Subject-wise Bar Chart -->
+                    <div class="stat-card p-6 rounded-2xl">
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Subject-wise
+                            Attendance</h3>
+                        <div class="h-56">
+                            <canvas id="subjectChart"></canvas>
+                        </div>
+                    </div>
+                    <!-- Weekly Trend Line -->
+                    <div class="stat-card p-6 rounded-2xl">
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Weekly Trend</h3>
+                        <div class="h-56">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+                    <!-- Risk Distribution Pie -->
+                    <div class="stat-card p-6 rounded-2xl">
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Risk Distribution
+                        </h3>
+                        <div class="h-56">
+                            <canvas id="riskPieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs for remaining sections -->
+                <div class="flex gap-8 border-b border-white/10 mb-8">
+                    <button onclick="switchTab('risk')"
+                        class="tab-btn active pb-4 text-sm font-bold uppercase tracking-widest">
+                        <i class="fas fa-exclamation-triangle mr-1"></i> Risk Intelligence
+                    </button>
+                    <button onclick="switchTab('impact')"
+                        class="tab-btn pb-4 text-sm font-bold uppercase tracking-widest">
+                        <i class="fas fa-bolt mr-1"></i> Event Impact
+                    </button>
+                    <button onclick="switchTab('ai')" class="tab-btn pb-4 text-sm font-bold uppercase tracking-widest">
+                        <i class="fas fa-robot mr-1"></i> AI Insights
+                    </button>
+                </div>
+
+                <!-- SECTION 2: Risk Intelligence -->
+                <div id="tab-risk" class="tab-content active fade-in">
+                    <div class="border border-white/10 rounded-2xl overflow-hidden bg-zinc-900/20 backdrop-blur-md">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-[10px] uppercase text-gray-500 border-b border-white/10 bg-black/40">
+                                    <th class="p-5 font-bold tracking-wider">Student</th>
+                                    <th class="p-5 font-bold tracking-wider">Current %</th>
+                                    <th class="p-5 font-bold tracking-wider hidden md:table-cell">If Attend</th>
+                                    <th class="p-5 font-bold tracking-wider hidden md:table-cell">If Skip</th>
+                                    <th class="p-5 font-bold tracking-wider hidden md:table-cell">Classes Needed</th>
+                                    <th class="p-5 font-bold tracking-wider">Risk Level</th>
+                                </tr>
+                            </thead>
+                            <tbody id="risk-table-body" class="divide-y divide-white/5 font-mono text-sm">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SECTION 3: Event Impact -->
+                <div id="tab-impact" class="tab-content fade-in">
+                    <div id="event-impact-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Dynamic cards -->
+                    </div>
+                    <div id="no-events-msg" class="hidden text-center py-12 text-gray-600">
+                        <i class="fas fa-calendar-times text-4xl mb-4 opacity-20"></i>
+                        <p>No events created yet. Create events from the HOD Panel to see impact analysis.</p>
+                    </div>
+                </div>
+
+                <!-- SECTION 4: AI Insights -->
+                <div id="tab-ai" class="tab-content fade-in">
+                    <div class="max-w-4xl mx-auto">
+                        <!-- Generate Button -->
+                        <div id="ai-generate-section" class="text-center py-12">
+                            <div class="insight-card inline-block p-8 rounded-3xl mb-6">
+                                <i class="fas fa-brain text-5xl text-indigo-400 mb-4"></i>
+                                <h3 class="text-xl font-bold mb-2">AI-Powered Analysis</h3>
+                                <p class="text-gray-400 text-sm mb-6">Generate comprehensive attendance insights using
+                                    artificial intelligence</p>
+                                <button onclick="generateAIInsights()" id="ai-btn"
+                                    class="bg-white text-black font-bold py-3 px-8 rounded-xl uppercase tracking-widest hover:bg-gray-200 transition-all text-sm">
+                                    <i class="fas fa-sparkles mr-2"></i> Generate Insight Report
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- AI Results (hidden until generated) -->
+                        <div id="ai-results" class="hidden space-y-6">
+                            <div class="insight-card p-6 rounded-2xl">
+                                <div class="flex items-center gap-3 mb-4">
+                                    <i class="fas fa-file-alt text-indigo-400"></i>
+                                    <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Executive
+                                        Summary</span>
+                                    <span class="ml-auto text-[10px] text-gray-600" id="ai-timestamp"></span>
+                                </div>
+                                <p class="text-gray-300 leading-relaxed" id="ai-summary"></p>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="stat-card p-6 rounded-2xl">
+                                    <h4 class="text-xs font-bold uppercase tracking-widest text-yellow-500 mb-4">
+                                        <i class="fas fa-chart-bar mr-1"></i> Attendance Patterns
+                                    </h4>
+                                    <ul id="ai-patterns" class="space-y-3 text-sm text-gray-400"></ul>
+                                </div>
+                                <div class="stat-card p-6 rounded-2xl">
+                                    <h4 class="text-xs font-bold uppercase tracking-widest text-red-400 mb-4">
+                                        <i class="fas fa-exclamation-circle mr-1"></i> Risk Alerts
+                                    </h4>
+                                    <ul id="ai-risks" class="space-y-3 text-sm text-gray-400"></ul>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="stat-card p-6 rounded-2xl">
+                                    <h4 class="text-xs font-bold uppercase tracking-widest text-green-400 mb-4">
+                                        <i class="fas fa-lightbulb mr-1"></i> Recommendations
+                                    </h4>
+                                    <ul id="ai-recommendations" class="space-y-3 text-sm text-gray-400"></ul>
+                                </div>
+                                <div class="stat-card p-6 rounded-2xl">
+                                    <h4 class="text-xs font-bold uppercase tracking-widest text-indigo-400 mb-4">
+                                        <i class="fas fa-calendar-check mr-1"></i> Event Strategy
+                                    </h4>
+                                    <ul id="ai-strategy" class="space-y-3 text-sm text-gray-400"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div> <!-- End Analytics Tab -->
+
+            <!-- QR ATTENDANCE TAB -->
+            <div id="tab-qr" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Control Panel -->
+                    <div class="bg-zinc-900/30 border border-white/10 rounded-3xl p-8">
+                        <h3 class="text-xl font-black mb-6 flex items-center gap-3">
+                            <span
+                                class="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                                <i class="fas fa-qrcode"></i>
+                            </span>
+                            Start Attendance Session
+                        </h3>
+
+                        <div id="qr-setup">
+                            <div class="space-y-4 mb-6">
+                                <div>
+                                    <label class="block text-xs uppercase font-bold text-gray-500 mb-2">Class /
+                                        Batch</label>
+                                    <input type="text" id="qr-class"
+                                        class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none"
+                                        placeholder="e.g. CSE-A 3rd Year">
+                                </div>
+                                <div>
+                                    <label class="block text-xs uppercase font-bold text-gray-500 mb-2">Subject</label>
+                                    <input type="text" id="qr-subject"
+                                        class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none"
+                                        placeholder="e.g. Data Structures">
+                                </div>
+                            </div>
+                            <button onclick="startQRSession()"
+                                class="w-full bg-white text-black font-bold py-4 rounded-xl uppercase tracking-widest hover:bg-gray-200 transition-colors shadow-lg shadow-white/10">
+                                <i class="fas fa-play mr-2"></i> Start Session
+                            </button>
+                        </div>
+
+                        <div id="qr-active" class="hidden text-center">
+                            <div class="mb-8 relative group cursor-pointer" onclick="openFullscreenQR()">
+                                <div class="absolute inset-0 bg-white/5 blur-xl rounded-full"></div>
+                                <div id="qr-display"
+                                    class="relative bg-white p-4 rounded-2xl mx-auto w-64 h-64 flex items-center justify-center">
+                                </div>
+                                <p class="text-[10px] text-gray-400 mt-4 uppercase tracking-widest animate-pulse">
+                                    <i class="fas fa-sync mr-1 fa-spin"></i> Refreshing automatically
+                                </p>
+                            </div>
+
+                            <div class="flex items-center justify-center gap-8 mb-8">
+                                <div class="text-center">
+                                    <p class="text-3xl font-black text-white" id="live-count">0</p>
+                                    <p class="text-[9px] uppercase tracking-widest text-gray-500">Students</p>
+                                </div>
+                                <div class="w-px h-10 bg-white/10"></div>
+                                <div class="text-center">
+                                    <p class="text-3xl font-black text-green-400" id="live-time">00:00</p>
+                                    <p class="text-[9px] uppercase tracking-widest text-gray-500">Duration</p>
+                                </div>
+                            </div>
+
+                            <button onclick="stopQRSession()"
+                                class="w-full bg-red-500/10 text-red-400 border border-red-500/20 font-bold py-4 rounded-xl uppercase tracking-widest hover:bg-red-500/20 transition-colors">
+                                <i class="fas fa-stop mr-2"></i> End Session
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Student List -->
+                    <div class="bg-zinc-900/30 border border-white/10 rounded-3xl p-8 flex flex-col h-[600px]">
+                        <h3 class="text-lg font-bold mb-6 flex items-center justify-between">
+                            <span>Live Response</span>
+                            <span class="text-xs bg-white/5 px-2 py-1 rounded text-gray-400"
+                                id="session-tag">Idle</span>
+                        </h3>
+                        <div class="overflow-y-auto pr-2 flex-1" id="live-list">
+                            <div class="text-center text-gray-600 py-20">
+                                <i class="fas fa-users text-4xl mb-3 opacity-20"></i>
+                                <p class="text-sm">Waiting for session to start...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div> <!-- end main-content -->
+    </main>
+
+    <!-- Fullscreen QR Modal -->
+    <div id="qr-modal" class="fixed inset-0 z-[100] bg-black hidden items-center justify-center p-10"
+        onclick="closeFullscreenQR()">
+        <div class="text-center">
+            <h2 class="text-4xl font-black mb-10" id="fs-class-name"></h2>
+            <div id="fs-qr-display"
+                class="bg-white p-6 rounded-3xl mx-auto w-[500px] h-[500px] flex items-center justify-center mb-10 shadow-[0_0_100px_rgba(255,255,255,0.2)]">
+            </div>
+            <p class="text-xl text-gray-500 font-mono tracking-widest animate-pulse">SCAN TO MARK ATTENDANCE</p>
+        </div>
+    </div>
+
+    <script>
+        let analyticsData = null;
+
+        // ========== TAB SYSTEM ==========
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.closest('.tab-btn').classList.add('active');
+        }
+
+        // ========== LOAD DATA ==========
+        async function loadAnalytics() {
+            try {
+                const res = await fetch('/api/events/teacher/analytics');
+                const data = await res.json();
+
+                if (data.success) {
+                    analyticsData = data;
+                    renderOverview(data.overview);
+                    renderCharts(data);
+                    renderRiskTable(data.students);
+                    renderEventImpact(data.event_impact);
+
+                    document.getElementById('loading-state').classList.add('hidden');
+                    document.getElementById('main-content').classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('Failed to load analytics:', e);
+                document.getElementById('loading-state').innerHTML =
+                    '<p class="text-red-400">Failed to load analytics. Please refresh.</p>';
+            }
+        }
+
+        // ========== RENDER OVERVIEW ==========
+        function renderOverview(o) {
+            document.getElementById('stat-total').textContent = o.total_students;
+            document.getElementById('stat-avg').textContent = o.avg_attendance + '%';
+            document.getElementById('stat-below').textContent = o.below_75;
+            document.getElementById('stat-critical').textContent = o.critical;
+            document.getElementById('stat-events').textContent = o.event_participation;
+        }
+
+        // ========== RENDER CHARTS ==========
+        function renderCharts(data) {
+            // Subject Bar Chart
+            const subjectCtx = document.getElementById('subjectChart').getContext('2d');
+            new Chart(subjectCtx, {
+                type: 'bar',
+                data: {
+                    labels: data.subjects.map(s => s.code),
+                    datasets: [{
+                        label: 'Avg %',
+                        data: data.subjects.map(s => s.avg),
+                        backgroundColor: data.subjects.map(s =>
+                            s.avg >= 75 ? 'rgba(34,197,94,0.6)' :
+                                s.avg >= 65 ? 'rgba(234,179,8,0.6)' : 'rgba(239,68,68,0.6)'
+                        ),
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 50, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#555', font: { size: 10 } } },
+                        x: { grid: { display: false }, ticks: { color: '#666', font: { size: 10, family: 'Inter' } } }
+                    }
+                }
+            });
+
+            // Weekly Trend Line
+            const trendCtx = document.getElementById('trendChart').getContext('2d');
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: data.weekly_trend.map((_, i) => `W${i + 1}`),
+                    datasets: [{
+                        label: 'Attendance %',
+                        data: data.weekly_trend,
+                        borderColor: '#fff',
+                        backgroundColor: 'rgba(255,255,255,0.03)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        pointBackgroundColor: '#000',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        fill: true
+                    }, {
+                        label: '75% Threshold',
+                        data: data.weekly_trend.map(() => 75),
+                        borderColor: 'rgba(239,68,68,0.4)',
+                        borderWidth: 1,
+                        borderDash: [5, 5],
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 60, max: 90, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#555', font: { size: 10 } } },
+                        x: { grid: { display: false }, ticks: { color: '#666', font: { size: 10, family: 'Inter' } } }
+                    }
+                }
+            });
+
+            // Risk Pie Chart
+            const safe = data.students.filter(s => s.risk === 'safe').length;
+            const moderate = data.students.filter(s => s.risk === 'moderate').length;
+            const critical = data.students.filter(s => s.risk === 'critical').length;
+
+            const pieCtx = document.getElementById('riskPieChart').getContext('2d');
+            new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Safe (≥75%)', 'Moderate (65-75%)', 'Critical (<65%)'],
+                    datasets: [{
+                        data: [safe, moderate, critical],
+                        backgroundColor: ['rgba(34,197,94,0.7)', 'rgba(234,179,8,0.7)', 'rgba(239,68,68,0.7)'],
+                        borderColor: ['rgba(34,197,94,0.3)', 'rgba(234,179,8,0.3)', 'rgba(239,68,68,0.3)'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#888', font: { size: 10, family: 'Inter' }, padding: 15 } }
+                    }
+                }
+            });
+        }
+
+        // ========== RENDER RISK TABLE ==========
+        function renderRiskTable(students) {
+            const tbody = document.getElementById('risk-table-body');
+            // Sort: critical first, then moderate, then safe
+            const order = { critical: 0, moderate: 1, safe: 2 };
+            students.sort((a, b) => order[a.risk] - order[b.risk]);
+
+            tbody.innerHTML = students.map(s => {
+                const pctColor = s.risk === 'critical' ? 'text-red-400' :
+                    s.risk === 'moderate' ? 'text-yellow-400' : 'text-green-400';
+                const badgeClass = `risk-${s.risk}`;
+                const riskLabel = s.risk === 'critical' ? '🔴 Critical' :
+                    s.risk === 'moderate' ? '🟡 Moderate' : '🟢 Safe';
+
+                return `
+                    <tr class="hover:bg-white/5 transition-colors">
+                        <td class="p-5">
+                            <div class="font-bold text-white">${s.name}</div>
+                            <div class="text-[10px] text-gray-600">${s.id}</div>
+                        </td>
+                        <td class="p-5 ${pctColor} font-bold">${s.attendance}%</td>
+                        <td class="p-5 text-green-400/70 hidden md:table-cell">${s.if_attend}%</td>
+                        <td class="p-5 text-red-400/70 hidden md:table-cell">${s.if_skip}%</td>
+                        <td class="p-5 hidden md:table-cell">
+                            ${s.classes_needed > 0
+                        ? `<span class="text-yellow-400">${s.classes_needed} classes</span>`
+                        : '<span class="text-gray-600">—</span>'
+                    }
+                        </td>
+                        <td class="p-5"><span class="risk-badge ${badgeClass}">${riskLabel}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ========== RENDER EVENT IMPACT ==========
+        function renderEventImpact(events) {
+            const grid = document.getElementById('event-impact-grid');
+            const noMsg = document.getElementById('no-events-msg');
+
+            if (!events || events.length === 0) {
+                grid.classList.add('hidden');
+                noMsg.classList.remove('hidden');
+                return;
+            }
+
+            grid.innerHTML = events.map(ev => `
+                <div class="stat-card p-6 rounded-2xl relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-20 h-20 bg-green-500/5 rounded-full blur-2xl"></div>
+                    <h4 class="font-bold text-lg mb-1">${ev.name}</h4>
+                    <p class="text-[10px] text-gray-500 uppercase tracking-widest mb-5">${ev.date}</p>
+
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div>
+                            <p class="text-2xl font-black">${ev.total_participants}</p>
+                            <p class="text-[10px] text-gray-500 uppercase">Registered</p>
+                        </div>
+                        <div>
+                            <p class="text-2xl font-black text-green-400">${ev.attended}</p>
+                            <p class="text-[10px] text-gray-500 uppercase">Attended</p>
+                        </div>
+                        <div>
+                            <p class="text-2xl font-black text-indigo-400">${ev.credits_given}</p>
+                            <p class="text-[10px] text-gray-500 uppercase">Credits Given</p>
+                        </div>
+                        <div>
+                            <p class="text-2xl font-black text-yellow-400">+${ev.boost_pct}%</p>
+                            <p class="text-[10px] text-gray-500 uppercase">Att. Boost</p>
+                        </div>
+                    </div>
+
+                    ${ev.students_saved > 0 ? `
+                        <div class="mt-4 pt-4 border-t border-white/5 text-center">
+                            <span class="text-xs text-green-400 font-medium">
+                                <i class="fas fa-shield-alt mr-1"></i> ${ev.students_saved} students saved from detention
+                            </span>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        // ========== AI INSIGHTS ==========
+        async function generateAIInsights() {
+            const btn = document.getElementById('ai-btn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Analyzing...';
+            btn.classList.add('opacity-60');
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/teacher/ai-insights', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        avg_attendance: analyticsData?.overview?.avg_attendance || 76,
+                        total_students: analyticsData?.overview?.total_students || 12,
+                        below_75: analyticsData?.overview?.below_75 || 5,
+                        critical: analyticsData?.overview?.critical || 2
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    const ins = data.insights;
+                    document.getElementById('ai-summary').textContent = ins.summary;
+                    document.getElementById('ai-timestamp').textContent = 'Generated: ' + ins.generated_at;
+
+                    renderList('ai-patterns', ins.patterns, 'fas fa-chart-line text-yellow-500');
+                    renderList('ai-risks', ins.risks, 'fas fa-exclamation-triangle text-red-400');
+                    renderList('ai-recommendations', ins.recommendations, 'fas fa-check-circle text-green-400');
+                    renderList('ai-strategy', ins.event_strategy, 'fas fa-calendar-plus text-indigo-400');
+
+                    document.getElementById('ai-generate-section').classList.add('hidden');
+                    document.getElementById('ai-results').classList.remove('hidden');
+                }
+            } catch (e) {
+                alert('Failed to generate insights. Please try again.');
+            } finally {
+                btn.innerHTML = '<i class="fas fa-sparkles mr-2"></i> Generate Insight Report';
+                btn.classList.remove('opacity-60');
+                btn.disabled = false;
+            }
+        }
+
+        function renderList(containerId, items, iconClass) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = items.map(item => `
+                <li class="flex items-start gap-3">
+                    <i class="${iconClass} mt-1 text-xs"></i>
+                    <span>${item}</span>
+                </li>
+            `).join('');
+        }
+
+        // ========== QR SESSION ==========
+        let qrSessionId = null;
+        let qrInterval = null;
+        let statusInterval = null;
+        let sessionStartTime = null;
+
+        async function startQRSession() {
+            const className = document.getElementById('qr-class').value;
+            const subject = document.getElementById('qr-subject').value;
+
+            if (!className || !subject) { alert('Please enter class and subject'); return; }
+
+            try {
+                const res = await fetch('/api/qr/start-session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ class_name: className, subject: subject })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    qrSessionId = data.session_id;
+                    sessionStartTime = Date.now();
+
+                    document.getElementById('qr-setup').classList.add('hidden');
+                    document.getElementById('qr-active').classList.remove('hidden');
+                    document.getElementById('session-tag').textContent = 'Live Session';
+                    document.getElementById('session-tag').className = 'text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded animate-pulse';
+                    document.getElementById('fs-class-name').textContent = `${className} — ${subject}`;
+
+                    updateQR();
+                    qrInterval = setInterval(updateQR, 30000); // 30s
+                    statusInterval = setInterval(updateSessionStatus, 3000); // 3s
+
+                    // Timer
+                    setInterval(() => {
+                        if (!sessionStartTime) return;
+                        const diff = Math.floor((Date.now() - sessionStartTime) / 1000);
+                        const m = Math.floor(diff / 60).toString().padStart(2, '0');
+                        const s = (diff % 60).toString().padStart(2, '0');
+                        document.getElementById('live-time').textContent = `${m}:${s}`;
+                    }, 1000);
+                }
+            } catch (e) { alert('Error starting session'); }
+        }
+
+        async function updateQR() {
+            if (!qrSessionId) return;
+            try {
+                const res = await fetch(`/api/qr/token/${qrSessionId}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const qrUrl = `${window.location.origin}/attend?s=${data.session_id}&t=${data.token}`;
+                    const qrImg = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrUrl)}" class="w-full h-full object-contain">`;
+                    document.getElementById('qr-display').innerHTML = qrImg;
+                    document.getElementById('fs-qr-display').innerHTML = qrImg;
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function updateSessionStatus() {
+            if (!qrSessionId) return;
+            try {
+                const res = await fetch(`/api/qr/session-status/${qrSessionId}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('live-count').textContent = data.session.student_count;
+                    renderLiveList(data.session.students);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function renderLiveList(students) {
+            const list = document.getElementById('live-list');
+            if (students.length === 0) {
+                list.innerHTML = `<div class="text-center text-gray-600 py-20"><i class="fas fa-users text-4xl mb-3 opacity-20"></i><p class="text-sm">Waiting for scans...</p></div>`;
+                return;
+            }
+            list.innerHTML = students.map((s, i) => `
+                <div class="flex items-center justify-between p-4 mb-2 bg-white/5 rounded-xl border border-white/5 animate__animated animate__fadeInLeft">
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-gray-500 font-mono">#${i + 1}</span>
+                        <span class="font-bold text-lg font-mono tracking-widest">${s.roll_no}</span>
+                    </div>
+                    <span class="text-xs text-gray-400 font-mono">${s.marked_at}</span>
+                </div>
+            `).join('');
+        }
+
+        async function stopQRSession() {
+            if (!qrSessionId) return;
+            if (!confirm('End current session?')) return;
+            try {
+                await fetch('/api/qr/stop-session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: qrSessionId })
+                });
+                location.reload();
+            } catch (e) { alert('Error stopping session'); }
+        }
+
+        function openFullscreenQR() {
+            document.getElementById('qr-modal').classList.remove('hidden');
+            document.getElementById('qr-modal').classList.add('flex');
+        }
+
+        function closeFullscreenQR() {
+            document.getElementById('qr-modal').classList.add('hidden');
+            document.getElementById('qr-modal').classList.remove('flex');
+        }
+
+        // ========== INIT ==========
+        document.addEventListener('DOMContentLoaded', loadAnalytics);
+    </script>
+</body>
+
+</html>

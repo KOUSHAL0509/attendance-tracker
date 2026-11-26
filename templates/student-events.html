@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Events | MITS Campus</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000;
+            color: #fff;
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .event-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .event-card:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .banner-img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            filter: brightness(0.7);
+            transition: filter 0.3s;
+        }
+
+        .event-card:hover .banner-img {
+            filter: brightness(0.9);
+        }
+
+        .credit-badge {
+            background: linear-gradient(135deg, #8b5cf6, #6366f1);
+            font-weight: 800;
+            font-size: 11px;
+        }
+
+        .category-pill {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            padding: 4px 12px;
+            border-radius: 100px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 1000;
+            background: #22c55e;
+            color: black;
+            padding: 1rem 1.5rem;
+            border-radius: 1rem;
+            font-weight: 600;
+            font-size: 14px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="bg-grid"></div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast"><i class="fas fa-check-circle mr-2"></i><span id="toast-msg"></span></div>
+
+    <!-- Navbar -->
+    <nav class="border-b border-white/10 bg-black/50 backdrop-blur-xl sticky top-0 z-50">
+        <div class="container mx-auto px-6 h-20 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 border border-white/20 rounded-xl flex items-center justify-center text-white">
+                    <i class="fas fa-calendar-star"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">Campus<span class="text-gray-500">Events</span></h1>
+                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">Register • Attend • Earn Credits</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="/events"
+                    class="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition-colors border border-white/10 px-4 py-2 rounded-full hover:bg-white/5">
+                    <i class="fas fa-ticket-alt mr-1"></i> My Passes
+                </a>
+                <a href="/dashboard"
+                    class="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition-colors border border-white/10 px-4 py-2 rounded-full hover:bg-white/5">
+                    Main Portal
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-6 py-10 max-w-7xl">
+
+        <!-- Header + Filters -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
+            <div>
+                <h2 class="text-3xl font-black tracking-tight mb-1">Upcoming Events</h2>
+                <p class="text-gray-500 text-sm">Browse, register, and earn attendance credits</p>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <select id="dept-filter" onchange="filterEvents()"
+                    class="bg-black border border-white/20 rounded-lg px-4 py-2 text-sm text-gray-300 focus:border-white outline-none">
+                    <option value="All">All Departments</option>
+                    <option value="CSE">CSE</option>
+                    <option value="ECE">ECE</option>
+                    <option value="EEE">EEE</option>
+                    <option value="MECH">MECH</option>
+                    <option value="IT">IT</option>
+                </select>
+                <select id="cat-filter" onchange="filterEvents()"
+                    class="bg-black border border-white/20 rounded-lg px-4 py-2 text-sm text-gray-300 focus:border-white outline-none">
+                    <option value="All">All Categories</option>
+                    <option value="Workshop">Workshop</option>
+                    <option value="Seminar">Seminar</option>
+                    <option value="Competition">Competition</option>
+                    <option value="Festival">Festival</option>
+                    <option value="Cultural">Cultural</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Events Grid -->
+        <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div class="col-span-full text-center py-20">
+                <i class="fas fa-circle-notch fa-spin text-3xl text-gray-700 mb-4"></i>
+                <p class="text-gray-600">Loading events...</p>
+            </div>
+        </div>
+
+        <!-- My Registrations -->
+        <div id="my-registrations-section" class="mt-16 hidden">
+            <div class="flex items-center gap-2 mb-6">
+                <span class="text-xs font-extrabold uppercase tracking-widest text-gray-500">
+                    <i class="fas fa-ticket-alt mr-1"></i> My Event Passes
+                </span>
+            </div>
+            <div id="my-registrations" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+    </main>
+
+    <!-- Registration Modal -->
+    <div id="register-modal" class="modal-overlay items-center justify-center p-6">
+        <div class="max-w-lg w-full bg-zinc-900 border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
+            <div id="modal-banner" class="relative h-48">
+                <img id="modal-img" src="" class="w-full h-full object-cover filter brightness-50">
+                <button onclick="closeModal()"
+                    class="absolute top-4 right-4 bg-black/50 backdrop-blur-md w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-black/80 transition">
+                    <i class="fas fa-times"></i>
+                </button>
+                <div class="absolute bottom-4 left-6 right-6">
+                    <h3 id="modal-title" class="text-xl font-black"></h3>
+                    <p id="modal-meta" class="text-xs text-gray-300 mt-1"></p>
+                </div>
+            </div>
+
+            <div class="p-8 space-y-6">
+                <p id="modal-desc" class="text-sm text-gray-400 leading-relaxed"></p>
+
+                <!-- Credit value highlight -->
+                <div class="flex items-center gap-4 p-4 bg-indigo-900/20 rounded-xl border border-indigo-500/20">
+                    <div class="credit-badge px-4 py-2 rounded-lg text-white"><i class="fas fa-star mr-1"></i><span
+                            id="modal-credits">1</span> Credit</div>
+                    <p class="text-xs text-gray-400">Earn attendance credit upon event completion</p>
+                </div>
+
+                <!-- Registration Form -->
+                <form id="register-form" class="space-y-4">
+                    <input type="hidden" id="reg-event-id">
+                    <div>
+                        <label class="block text-xs uppercase font-bold text-gray-500 mb-2">Student / Roll No.</label>
+                        <input type="text" id="reg-student-id"
+                            class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none"
+                            placeholder="e.g. 24691A28C9" required>
+                    </div>
+
+                    <!-- UTR Section (shown for paid events) -->
+                    <div id="utr-section" class="hidden space-y-4">
+                        <div class="p-4 bg-yellow-900/20 rounded-xl border border-yellow-500/20 text-center">
+                            <p class="text-xs text-yellow-400 font-bold uppercase tracking-widest mb-3">⚡ Entry Fee:
+                                ₹<span id="modal-fee">0</span></p>
+                            <img id="modal-qr" src=""
+                                class="mx-auto max-w-[180px] rounded-xl border border-white/10 hidden mb-3">
+                            <p class="text-[10px] text-gray-500 mb-2">Pay via UPI and enter the UTR below</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs uppercase font-bold text-gray-500 mb-2">UTR / Transaction
+                                Reference</label>
+                            <input type="text" id="reg-utr"
+                                class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none"
+                                placeholder="e.g. 423456789012">
+                        </div>
+                    </div>
+
+                    <button type="submit"
+                        class="w-full bg-white text-black font-bold py-4 rounded-xl uppercase tracking-widest hover:bg-gray-200 transition-colors text-sm">
+                        <i class="fas fa-check-circle mr-2"></i> Register Now
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allEvents = [];
+        const studentId = localStorage.getItem('reg_student_id') || '';
+
+        // ========== TOAST ==========
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ========== LOAD EVENTS ==========
+        async function loadEvents() {
+            try {
+                const res = await fetch('/api/events/list');
+                const data = await res.json();
+                if (data.success) {
+                    allEvents = data.events;
+                    renderEvents(allEvents);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // ========== FILTER EVENTS ==========
+        function filterEvents() {
+            const dept = document.getElementById('dept-filter').value;
+            const cat = document.getElementById('cat-filter').value;
+
+            let filtered = allEvents;
+            if (dept !== 'All') filtered = filtered.filter(e => e.department === dept || e.department === 'All');
+            if (cat !== 'All') filtered = filtered.filter(e => e.category === cat);
+            renderEvents(filtered);
+        }
+
+        // ========== RENDER EVENTS ==========
+        function renderEvents(events) {
+            const grid = document.getElementById('events-grid');
+
+            if (events.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-20">
+                        <i class="fas fa-calendar-times text-4xl text-gray-700 mb-4"></i>
+                        <p class="text-gray-500">No events found</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = events.map(ev => {
+                const bannerUrl = ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80';
+                const isFree = ev.entry_fee === 0;
+                const spotsLeft = ev.max_participants ? (ev.max_participants - ev.participants_count) : null;
+
+                return `
+                <div class="event-card rounded-3xl">
+                    <div class="relative">
+                        <img src="${bannerUrl}" class="banner-img" alt="${ev.name}"
+                             onerror="this.src='https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80'">
+                        <div class="absolute top-4 left-4 flex gap-2">
+                            <span class="category-pill text-gray-300">${ev.category}</span>
+                            ${ev.department !== 'All' ? `<span class="category-pill text-gray-300">${ev.department}</span>` : ''}
+                        </div>
+                        <div class="absolute top-4 right-4">
+                            <span class="credit-badge px-3 py-1.5 rounded-lg text-white">
+                                <i class="fas fa-star mr-1"></i>${ev.credit_value} Credit${ev.credit_value > 1 ? 's' : ''}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="p-6">
+                        <h3 class="font-black text-lg mb-1">${ev.name}</h3>
+                        <p class="text-gray-500 text-xs mb-4 line-clamp-2">${ev.description}</p>
+
+                        <div class="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-400 mb-6">
+                            <span><i class="far fa-calendar mr-1"></i>${ev.event_date}</span>
+                            <span><i class="fas fa-map-marker-alt mr-1"></i>${ev.venue}</span>
+                            ${spotsLeft !== null ?
+                        `<span class="${spotsLeft < 10 ? 'text-red-400' : ''}"><i class="fas fa-users mr-1"></i>${spotsLeft} spots left</span>`
+                        : '<span><i class="fas fa-users mr-1"></i>Open</span>'
+                    }
+                        </div>
+
+                        <div class="flex items-center justify-between pt-4 border-t border-white/5">
+                            <span class="text-sm font-bold ${isFree ? 'text-green-400' : 'text-white'}">
+                                ${isFree ? 'FREE' : `₹${ev.entry_fee}`}
+                            </span>
+                            <button onclick="openRegisterModal(${ev.id})"
+                                class="bg-white text-black font-bold text-xs px-6 py-2.5 rounded-xl uppercase tracking-widest hover:bg-gray-200 transition-colors">
+                                Register
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        // ========== MODAL ==========
+        function openRegisterModal(eventId) {
+            const ev = allEvents.find(e => e.id === eventId);
+            if (!ev) return;
+
+            document.getElementById('reg-event-id').value = eventId;
+            document.getElementById('modal-title').textContent = ev.name;
+            document.getElementById('modal-meta').textContent = `${ev.event_date} • ${ev.venue} • ${ev.category}`;
+            document.getElementById('modal-desc').textContent = ev.description;
+            document.getElementById('modal-credits').textContent = ev.credit_value;
+
+            const bannerUrl = ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80';
+            document.getElementById('modal-img').src = bannerUrl;
+
+            // Student ID from localStorage
+            document.getElementById('reg-student-id').value = studentId;
+
+            const utrSection = document.getElementById('utr-section');
+            if (ev.entry_fee > 0) {
+                utrSection.classList.remove('hidden');
+                document.getElementById('modal-fee').textContent = ev.entry_fee;
+                if (ev.qr_url) {
+                    const qrImg = document.getElementById('modal-qr');
+                    qrImg.src = ev.qr_url;
+                    qrImg.classList.remove('hidden');
+                } else {
+                    document.getElementById('modal-qr').classList.add('hidden');
+                }
+            } else {
+                utrSection.classList.add('hidden');
+            }
+
+            document.getElementById('register-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('register-modal').classList.remove('active');
+        }
+
+        // ========== REGISTER ==========
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const sid = document.getElementById('reg-student-id').value.trim();
+            const eventId = parseInt(document.getElementById('reg-event-id').value);
+            const utr = document.getElementById('reg-utr')?.value?.trim() || '';
+
+            if (!sid) { alert('Please enter your Student ID'); return; }
+
+            // Save student ID for future use
+            localStorage.setItem('reg_student_id', sid);
+
+            const body = { student_id: sid, event_id: eventId };
+            if (utr) body.utr_number = utr;
+
+            try {
+                const res = await fetch('/api/events/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    closeModal();
+                    showToast(data.message);
+                    loadMyRegistrations(sid);
+                } else {
+                    alert(data.error);
+                }
+            } catch (e) { alert('Error registering for event'); }
+        });
+
+        // ========== MY REGISTRATIONS ==========
+        async function loadMyRegistrations(sid) {
+            if (!sid) return;
+
+            try {
+                const res = await fetch(`/api/events/my-registrations?student_id=${sid}`);
+                const data = await res.json();
+
+                if (data.success && data.registrations && data.registrations.length > 0) {
+                    const section = document.getElementById('my-registrations-section');
+                    const container = document.getElementById('my-registrations');
+                    section.classList.remove('hidden');
+
+                    container.innerHTML = data.registrations.map(reg => {
+                        const ev = allEvents.find(e => e.id === reg.event_id);
+                        const evName = ev ? ev.name : `Event #${reg.event_id}`;
+                        const evDate = ev ? ev.event_date : '';
+
+                        let statusBg, statusIcon, statusText;
+                        if (reg.attendance_marked) {
+                            statusBg = 'bg-green-900/30 border-green-500/20';
+                            statusIcon = '🎫';
+                            statusText = 'Attended';
+                        } else if (reg.approval_status === 'approved') {
+                            statusBg = 'bg-green-900/20 border-green-500/10';
+                            statusIcon = '✅';
+                            statusText = 'Approved';
+                        } else if (reg.approval_status === 'rejected') {
+                            statusBg = 'bg-red-900/20 border-red-500/10';
+                            statusIcon = '❌';
+                            statusText = 'Rejected';
+                        } else {
+                            statusBg = 'bg-yellow-900/20 border-yellow-500/10';
+                            statusIcon = '⏳';
+                            statusText = 'Pending';
+                        }
+
+                        return `
+                            <div class="${statusBg} border p-6 rounded-2xl">
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h4 class="font-bold">${evName}</h4>
+                                        <p class="text-xs text-gray-500 mt-1">${evDate}</p>
+                                    </div>
+                                    <span class="text-xs font-bold uppercase tracking-widest">
+                                        ${statusIcon} ${statusText}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between text-xs text-gray-500">
+                                    <span>Ticket: ${reg.ticket_number}</span>
+                                    ${reg.credit_awarded ? '<span class="text-green-400 font-bold">Credit Awarded ✓</span>' : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // ========== INIT ==========
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadEvents();
+            if (studentId) loadMyRegistrations(studentId);
+        });
+    </script>
+</body>
+
+</html>

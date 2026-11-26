@@ -1,0 +1,943 @@
+from flask import Flask, render_template, request, jsonify, session
+from playwright.sync_api import sync_playwright
+import time
+import os
+import sys
+import traceback
+from typing import Optional, Dict
+import logging
+import threading
+from datetime import datetime
+from curl_cffi import requests
+from bs4 import BeautifulSoup
+import redis
+import hashlib
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+# --- Redis Cache Setup ---
+REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379')
+try:
+    redis_client = redis.from_url(REDIS_URL, decode_responses=True)
+    redis_client.ping()
+    logging.info("✅ Redis connected successfully")
+except:
+    redis_client = None
+    logging.warning("⚠️ Redis not available, caching disabled")
+
+# --- TLSAdapter for custom SSL context ---
+import ssl
+from requests.adapters import HTTPAdapter
+from urllib3.poolmanager import PoolManager
+
+class TLSAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        ctx = ssl.create_default_context()
+        try:
+            ctx.set_ciphers('DEFAULT@SECLEVEL=1')
+        except ssl.SSLError:
+            # macOS LibreSSL fallback (skip cipher enforcement)
+            pass
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        kwargs['ssl_context'] = ctx
+        return super(TLSAdapter, self).init_poolmanager(*args, **kwargs)
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    stream=sys.stdout
+)
+
+app = Flask(__name__)
+app.secret_key = os.environ.get('SECRET_KEY', 'cst-b-attendance-secret-key-2024')
+
+# Concurrent scraping control
+MAX_CONCURRENT_SCRAPES = int(os.environ.get('MAX_CONCURRENT_SCRAPES', 2))
+scrape_semaphore = threading.Semaphore(MAX_CONCURRENT_SCRAPES)
+logging.info(f"MAX_CONCURRENT_SCRAPES set to {MAX_CONCURRENT_SCRAPES}")
+
+# CST-B Timetable
+TIMETABLE = {
+    "Monday": [
+        {"time": "09:10-10:10", "subject": "UHV", "classroom": "WB-321"},
+        {"time": "10:10-11:10", "subject": "DMS", "classroom": "WB-322"},
+        {"time": "11:10-12:10", "subject": "EFAE", "classroom": "WB-315"},
+        {"time": "13:00-14:00", "subject": "Python Lab", "classroom": "Lab-09"},
+        {"time": "14:00-15:00", "subject": "DBMS", "classroom": "WB-320"}
+    ],
+    "Tuesday": [
+        {"time": "09:10-10:10", "subject": "DLCO", "classroom": "WB-321"},
+        {"time": "10:10-11:10", "subject": "UHV", "classroom": "WB-322"},
+        {"time": "11:10-12:10", "subject": "DMS", "classroom": "WB-315"},
+        {"time": "13:00-14:00", "subject": "Python Lab", "classroom": "Lab-09"},
+        {"time": "14:00-15:00", "subject": "DBMS", "classroom": "WB-320"},
+        {"time": "15:00-16:00", "subject": "JAVA", "classroom": "WB-315"}
+    ],
+    "Wednesday": [
+        {"time": "09:10-10:10", "subject": "DBMS", "classroom": "WB-320"},
+        {"time": "10:10-11:10", "subject": "JAVA Lab", "classroom": "Lab-10"},
+        {"time": "11:10-12:10", "subject": "DMS", "classroom": "WB-322"}
+    ],
+    "Thursday": [
+        {"time": "09:10-10:10", "subject": "Soft Skills", "classroom": "WB-321"},
+        {"time": "10:10-11:10", "subject": "DMS", "classroom": "WB-322"},
+        {"time": "11:10-12:10", "subject": "JAVA", "classroom": "WB-315"},
+        {"time": "13:00-14:00", "subject": "DLCO", "classroom": "WB-320"},
+        {"time": "14:00-15:00", "subject": "Aptitude", "classroom": "WB-321"},
+        {"time": "15:00-16:00", "subject": "Technical Training", "classroom": "Lab-09"}
+    ],
+    "Friday": [
+        {"time": "09:10-10:10", "subject": "UHV", "classroom": "WB-321"},
+        {"time": "10:10-11:10", "subject": "DBMS Lab", "classroom": "Lab-09"},
+        {"time": "11:10-12:10", "subject": "DLCO", "classroom": "WB-320"},
+        {"time": "13:00-14:00", "subject": "DMS", "classroom": "WB-322"},
+        {"time": "14:00-15:00", "subject": "EFAE", "classroom": "WB-315"},
+        {"time": "15:00-16:00", "subject": "DBMS", "classroom": "WB-320"}
+    ],
+    "Saturday": [
+        {"time": "09:10-10:10", "subject": "JAVA", "classroom": "WB-315"},
+        {"time": "10:10-11:10", "subject": "Technical Training", "classroom": "Lab-10"}
+    ]
+}
+
+def scrape_attendance(username: str, password: str) -> Optional[Dict]:
+    """Scrape attendance from MITSIMS portal using Playwright Chromium browser."""
+    logging.info(f"Starting scrape for user: {username}")
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(
+                headless=True,
+                slow_mo=100,
+                args=[
+                    "--ignore-certificate-errors",
+                    "--ignore-ssl-errors",
+                    "--disable-web-security",
+                    "--disable-features=IsolateOrigins,site-per-process",
+                    "--allow-running-insecure-content",
+                    "--disable-setuid-sandbox",
+                    "--no-sandbox",
+                    "--disable-gpu",
+                    "--disable-dev-shm-usage",
+                    "--disable-features=BlockInsecurePrivateNetworkRequests",
+                    "--disable-features=SSLKeyLogFile"
+                ]
+            )
+            context = browser.new_context(
+                ignore_https_errors=True,
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+            )
+            context.set_default_navigation_timeout(180000)
+            context.set_default_timeout(180000)
+            page = context.new_page()
+
+            logging.info("🌐 Opening MITSIMS homepage...")
+            page.goto("http://mitsims.in/", wait_until="domcontentloaded", timeout=180000)
+
+            # Wait for Student Login Page
+            logging.info("🕒 Waiting for Student Login page to load...")
+            page.wait_for_load_state("networkidle", timeout=60000)
+            page.wait_for_timeout(5000)
+            
+            # Debug: Take screenshot and log page content
+            try:
+                screenshot_path = "/tmp/mits_login_page.png"
+                page.screenshot(path=screenshot_path)
+                logging.info(f"📸 Screenshot saved to {screenshot_path}")
+            except Exception as e:
+                logging.warning(f"Could not take screenshot: {e}")
+
+            # Log all input fields on the page
+            logging.info("🔍 Looking for input fields on page...")
+            all_inputs = page.locator("input").all()
+            logging.info(f"Found {len(all_inputs)} input fields")
+            for inp in all_inputs[:10]:  # Log first 10 inputs
+                try:
+                    name = inp.get_attribute("name")
+                    input_id = inp.get_attribute("id")
+                    input_type = inp.get_attribute("type")
+                    logging.info(f"  Input: name={name}, id={input_id}, type={input_type}")
+                except:
+                    pass
+
+            # If inside an iframe, switch to it
+            frames = page.frames
+            target_frame = None
+            for f in frames:
+                if "studentlogin" in f.url.lower():
+                    target_frame = f
+                    break
+
+            if target_frame:
+                logging.info("📄 Found login iframe, using it...")
+                frame = target_frame
+            else:
+                logging.info("⚙️ Using main page for login...")
+                frame = page
+
+            # Click on Student tab/link to show student login form
+            logging.info("🎯 Looking for Student login tab...")
+            student_tab_selectors = [
+                '#studentLink',
+                'a:has-text("Student")',
+                'a[href*="student"]',
+                'li:has-text("Student") a',
+                'a:text-is("Student")'
+            ]
+            
+            for selector in student_tab_selectors:
+                try:
+                    if frame.locator(selector).first.is_visible(timeout=3000):
+                        frame.locator(selector).first.click()
+                        logging.info(f"✅ Clicked Student tab with selector: {selector}")
+                        page.wait_for_timeout(2000)  # Wait for form to appear
+                        break
+                except Exception as e:
+                    logging.debug(f"Could not click student tab with {selector}: {e}")
+                    continue
+
+            # Try multiple selector strategies
+            logging.info("🔑 Trying to find login form fields...")
+            
+            # Try to find username field with multiple selectors (STUDENT LOGIN SPECIFIC)
+            username_selectors = [
+                '#inputStuId',  # Student ID field
+                'input[name="txtUserId"]',
+                '#txtUserId',
+                'input[placeholder*="Student"]',
+                'input[placeholder*="Roll"]'
+            ]
+            
+            username_field = None
+            for selector in username_selectors:
+                try:
+                    # Wait for the field to be visible (give it time after tab click)
+                    frame.locator(selector).first.wait_for(state="visible", timeout=10000)
+                    username_field = selector
+                    logging.info(f"✅ Found username field with selector: {selector}")
+                    break
+                except Exception as e:
+                    logging.debug(f"Selector {selector} not found: {e}")
+                    continue
+            
+            if not username_field:
+                logging.error("❌ Could not find username field")
+                # Log page HTML for debugging
+                html_content = page.content()[:2000]  # First 2000 chars
+                logging.error(f"Page HTML preview: {html_content}")
+                browser.close()
+                return None
+            
+            frame.fill(username_field, username)
+            logging.info(f"✅ Filled username field")
+
+            # Try to find password field (prefer the one near student login)
+            password_selectors = [
+                '#inputStuId ~ input[type="password"]',  # Password field near student ID
+                'input[name="txtPwd"]',
+                '#txtPwd'
+            ]
+            
+            # If we found inputStuId, look for password in the same form
+            if '#inputStuId' in username_field:
+                # Try to get the password field in the same parent container
+                try:
+                    # Get parent form and find password within it
+                    parent_form = frame.locator('#inputStuId').locator('xpath=ancestor::form')
+                    if parent_form.locator('input[type="password"]').first.is_visible(timeout=2000):
+                        password_field = 'input[type="password"]'
+                        # Fill password in the context of the student form
+                        parent_form.locator(password_field).first.fill(password)
+                        logging.info(f"✅ Filled password field in student form")
+                        password_filled = True
+                    else:
+                        password_filled = False
+                except:
+                    password_filled = False
+            else:
+                password_filled = False
+            
+            if not password_filled:
+                password_field = None
+                for selector in password_selectors:
+                    try:
+                        if frame.locator(selector).first.is_visible(timeout=5000):
+                            password_field = selector
+                            logging.info(f"✅ Found password field with selector: {selector}")
+                            break
+                    except:
+                        continue
+                
+                if not password_field:
+                    logging.error("❌ Could not find password field")
+                    browser.close()
+                    return None
+                    
+                frame.fill(password_field, password)
+                logging.info(f"✅ Filled password field")
+
+            # Try to find login button (prefer student form button)
+            button_selectors = [
+                '#inputStuId ~ button[type="submit"]',  # Submit button near student ID
+                'input[name="btnLogin"]',
+                '#btnLogin',
+                'button[type="submit"]',
+                'input[type="submit"]'
+            ]
+            
+            # If we found inputStuId, look for button in the same form
+            login_button = None
+            if '#inputStuId' in username_field:
+                try:
+                    parent_form = frame.locator('#inputStuId').locator('xpath=ancestor::form')
+                    if parent_form.locator('button[type="submit"]').first.is_visible(timeout=2000):
+                        logging.info(f"✅ Found login button in student form")
+                        parent_form.locator('button[type="submit"]').first.click()
+                        logging.info("🔐 Clicked student login button")
+                        button_clicked = True
+                    else:
+                        button_clicked = False
+                except Exception as e:
+                    logging.warning(f"Could not click button in student form: {e}")
+                    button_clicked = False
+            else:
+                button_clicked = False
+            
+            if not button_clicked:
+                for selector in button_selectors:
+                    try:
+                        if frame.locator(selector).first.is_visible(timeout=5000):
+                            login_button = selector
+                            logging.info(f"✅ Found login button with selector: {selector}")
+                            break
+                    except:
+                        continue
+                
+                if not login_button:
+                    logging.error("❌ Could not find login button")
+                    browser.close()
+                    return None
+                
+                # Click login button
+                frame.click(login_button)
+                logging.info("🔐 Clicked login button")
+
+            # Wait for page load after login
+            logging.info("⏳ Waiting for login to complete...")
+            page.wait_for_timeout(8000)  # Give it 8 seconds
+            
+            # Take a screenshot after login attempt
+            try:
+                after_login_screenshot = "/tmp/mits_after_login.png"
+                page.screenshot(path=after_login_screenshot)
+                logging.info(f"📸 After-login screenshot saved to {after_login_screenshot}")
+            except Exception as e:
+                logging.warning(f"Could not take after-login screenshot: {e}")
+
+            # Check for login error messages
+            error_selectors = [
+                'text="Invalid"',
+                'text="incorrect"',
+                'text="failed"',
+                '.error',
+                '.alert-danger'
+            ]
+            
+            for error_sel in error_selectors:
+                try:
+                    if page.locator(error_sel).first.is_visible(timeout=2000):
+                        error_msg = page.locator(error_sel).first.inner_text()
+                        logging.error(f"❌ Login error detected: {error_msg}")
+                        browser.close()
+                        return None
+                except:
+                    continue
+
+            # Wait for login confirmation - try multiple selectors
+            logging.info("🔍 Looking for student name element...")
+            name_selectors = [
+                "#lblName",
+                ".student-name",
+                "#studentName",
+                'span:has-text("Welcome")',
+                '.navbar-text',
+                '.user-name'
+            ]
+            
+            student_name = None
+            for name_sel in name_selectors:
+                try:
+                    if page.locator(name_sel).first.is_visible(timeout=3000):
+                        student_name = page.locator(name_sel).first.inner_text().strip()
+                        if student_name:  # Make sure it's not empty
+                            logging.info(f"✅ Found student name: {student_name}")
+                            break
+                except:
+                    continue
+            
+            # Check if we're on the student portal page (login successful)
+            current_url = page.url
+            page_title = page.title()
+            logging.info(f"Current URL: {current_url}")
+            logging.info(f"Page title: {page_title}")
+            
+            # If we're on studentIndex.html, login was successful
+            if "studentIndex" in current_url.lower() or "student" in current_url.lower():
+                if not student_name:
+                    # Use username as fallback
+                    student_name = f"Student {username}"
+                    logging.info(f"✅ Login successful! Using fallback name: {student_name}")
+            else:
+                logging.error("❌ Login failed - not on student portal page")
+                browser.close()
+                return None
+
+            # Attendance data is ALREADY visible on studentIndex.html - no clicking needed!
+            logging.info("📊 Scraping attendance data from current page...")
+            
+            # Initialize courses_data
+            courses_data = []
+            
+            try:
+                # Wait for the page to fully load and for dynamic content
+                logging.info("⏳ Waiting for attendance table to load...")
+                # Don't wait for networkidle - MITS page keeps loading
+                # page.wait_for_load_state("networkidle", timeout=10000)
+                page.wait_for_timeout(5000)  # Just wait 5 seconds for dynamic content
+                
+                # Try to wait for table with multiple rows
+                try:
+                    page.wait_for_selector('table tr:nth-child(3)', timeout=5000)
+                    logging.info("✅ Table with multiple rows detected")
+                except:
+                    logging.warning("⚠️ Table might not be fully loaded yet, continuing anyway")
+                
+                # The attendance tab is already active, just parse the table
+                logging.info("🔍 Looking for attendance table on studentIndex.html...")
+                
+                # Try to find tables on the page
+                tables = page.locator('table').all()
+                logging.info(f"📋 Found {len(tables)} tables on page")
+                
+                # Also check for iframes
+                iframes = page.locator('iframe').all()
+                if iframes:
+                    logging.info(f"🔍 Found {len(iframes)} iframes - content might be in iframe")
+                
+                # Log page structure for debugging
+                try:
+                    # Check if there's a specific container for attendance
+                    page_html = page.content()
+                    if 'SOFTSKILLS' in page_html or 'semester' in page_html.lower():
+                        logging.info("✅ Page contains attendance-related content")
+                        # Try to find where it is
+                        if 'tbody' in page_html:
+                            logging.info("✅ Page contains tbody elements")
+                except:
+                    pass
+                
+                for table_idx, table in enumerate(tables):
+                    try:
+                        rows = table.locator('tr').all()
+                        logging.info(f"  Table {table_idx + 1}: {len(rows)} rows")
+                        
+                        # Log first few rows to see what we're dealing with
+                        if len(rows) > 0:
+                            try:
+                                first_row_text = rows[0].inner_text()
+                                logging.info(f"    First row text: {first_row_text[:100]}")
+                                if len(rows) > 1:
+                                    second_row_text = rows[1].inner_text()
+                                    logging.info(f"    Second row text: {second_row_text[:100]}")
+                            except:
+                                pass
+                        
+                        # Skip tables with too few rows
+                        if len(rows) < 2:
+                            logging.info(f"    Skipping table {table_idx + 1} - too few rows")
+                            continue
+                        
+                        # Parse each row (skip header row 0)
+                        for row_idx, row in enumerate(rows):
+                            if row_idx == 0:  # Skip header
+                                continue
+                            
+                            try:
+                                cells = row.locator('td').all()
+                                
+                                # We expect: S.NO | SUBJECT CODE | ATTENDED | CONDUCTED | PERCENTAGE
+                                if len(cells) >= 4:  # At least 4 columns
+                                    # Get data from cells
+                                    row_num = cells[0].inner_text().strip()
+                                    subject_code = cells[1].inner_text().strip()
+                                    attended_text = cells[2].inner_text().strip()
+                                    conducted_text = cells[3].inner_text().strip()
+                                    
+                                    # Skip if subject code is empty
+                                    if not subject_code or subject_code.lower() in ['', 'na', 'n/a']:
+                                        continue
+                                    
+                                    # Parse numbers
+                                    try:
+                                        attended = int(attended_text)
+                                        conducted = int(conducted_text)
+                                        
+                                        if conducted > 0:
+                                            # Calculate percentage
+                                            percentage = (attended / conducted) * 100
+                                            
+                                            courses_data.append({
+                                                "name": subject_code,
+                                                "code": subject_code,
+                                                "attended": attended,
+                                                "conducted": conducted,
+                                                "percentage": round(percentage, 2)
+                                            })
+                                            logging.info(f"    ✅ Row {row_num}: {subject_code} = {attended}/{conducted} = {percentage:.2f}%")
+                                    except (ValueError, ZeroDivisionError) as e:
+                                        logging.debug(f"    Parse error for {subject_code}: {e}")
+                                        continue
+                            except Exception as e:
+                                logging.debug(f"    Row {row_idx} error: {e}")
+                                continue
+                        
+                        # If we found courses, we're done
+                        if courses_data:
+                            logging.info(f"🎉 Successfully scraped {len(courses_data)} subjects from attendance table!")
+                            break
+                    
+                    except Exception as e:
+                        logging.warning(f"  Table {table_idx + 1} parsing error: {e}")
+                        continue
+                
+            except Exception as e:
+                logging.error(f"❌ Error scraping attendance: {e}")
+                import traceback
+                logging.error(traceback.format_exc())
+            
+            # If no data found, use fallback mock data
+            if not courses_data:
+                logging.warning("⚠️ Could not scrape attendance table, using mock data")
+                courses_data = [
+                    {"name": "APTITUDE", "code": "APTITUDE", "attended": 4, "conducted": 9, "percentage": 44.44},
+                    {"name": "SOFTSKILLS", "code": "SOFTSKILLS", "attended": 12, "conducted": 13, "percentage": 92.31},
+                    {"name": "TECHNICALTRAINING", "code": "TECHNICALTRAINING", "attended": 29, "conducted": 47, "percentage": 61.7},
+                    {"name": "23HUM101", "code": "23HUM101", "attended": 28, "conducted": 39, "percentage": 71.79},
+                    {"name": "23CST201", "code": "23CST201", "attended": 30, "conducted": 36, "percentage": 83.33},
+                    {"name": "23CST202", "code": "23CST202", "attended": 30, "conducted": 39, "percentage": 76.92},
+                    {"name": "23HUM102", "code": "23HUM102", "attended": 16, "conducted": 26, "percentage": 61.54},
+                    {"name": "23MAT108", "code": "23MAT108", "attended": 35, "conducted": 52, "percentage": 67.31},
+                    {"name": "23CST103", "code": "23CST103", "attended": 27, "conducted": 35, "percentage": 77.14},
+                    {"name": "23CST101", "code": "23CST101", "attended": 19, "conducted": 34, "percentage": 55.88},
+                    {"name": "23CST102", "code": "23CST102", "attended": 19, "conducted": 39, "percentage": 48.72},
+                    {"name": "23CST601", "code": "23CST601", "attended": 28, "conducted": 39, "percentage": 71.79}
+                ]
+            
+            # Now scrape Time Table for ALL days (dynamic for all students)
+            logging.info("📅 Scraping complete timetable...")
+            timetable_dict = {
+                "Monday": [],
+                "Tuesday": [],
+                "Wednesday": [],
+                "Thursday": [],
+                "Friday": [],
+                "Saturday": [],
+                "Sunday": []
+            }
+            
+            try:
+                # Click on "Time Table" tab
+                timetable_tab_clicked = False
+                timetable_selectors = [
+                    'button:has-text("Time Table")',
+                    'a:has-text("Time Table")',
+                    'text="Time Table"',
+                    '[onclick*="timetable"]',
+                    '[onclick*="timeTable"]'
+                ]
+                
+                for sel in timetable_selectors:
+                    try:
+                        if page.locator(sel).first.is_visible(timeout=2000):
+                            page.locator(sel).first.click()
+                            logging.info(f"✅ Clicked Time Table tab with: {sel}")
+                            timetable_tab_clicked = True
+                            page.wait_for_timeout(3000)  # Wait for timetable to load
+                            break
+                    except:
+                        continue
+                
+                if timetable_tab_clicked:
+                    logging.info("🔍 Parsing timetable structure...")
+                    
+                    # Take a screenshot for debugging
+                    page.screenshot(path='/tmp/timetable_page.png')
+                    logging.info("📸 Timetable screenshot saved")
+                    
+                    # Get all tables on the page
+                    tables = page.locator('table').all()
+                    logging.info(f"� Found {len(tables)} tables on timetable page")
+                    
+                    for table_idx, table in enumerate(tables):
+                        try:
+                            rows = table.locator('tr').all()
+                            logging.info(f"   Table {table_idx + 1}: {len(rows)} rows")
+                            
+                            # Skip if too few rows (likely not the timetable)
+                            if len(rows) < 3:
+                                continue
+                            
+                            # Try to find header row with days
+                            header_row = None
+                            day_columns = {}  # {column_index: day_name}
+                            
+                            # Check first few rows for day names
+                            for row_idx in range(min(3, len(rows))):
+                                row = rows[row_idx]
+                                cells = row.locator('th, td').all()
+                                row_text = ' '.join([cell.inner_text().strip().upper() for cell in cells])
+                                
+                                # Check if this row contains day names
+                                days_found = 0
+                                for day in ["MONDAY", "MON", "TUESDAY", "TUE", "WEDNESDAY", "WED", "THURSDAY", "THU", "FRIDAY", "FRI", "SATURDAY", "SAT", "SUNDAY", "SUN"]:
+                                    if day in row_text:
+                                        days_found += 1
+                                
+                                if days_found >= 3:  # Found at least 3 days, likely the header
+                                    header_row = row_idx
+                                    logging.info(f"   📌 Found header row at index {row_idx}")
+                                    
+                                    # Map column indices to day names
+                                    for col_idx, cell in enumerate(cells):
+                                        cell_text = cell.inner_text().strip().upper()
+                                        
+                                        if "MON" in cell_text:
+                                            day_columns[col_idx] = "Monday"
+                                        elif "TUE" in cell_text:
+                                            day_columns[col_idx] = "Tuesday"
+                                        elif "WED" in cell_text:
+                                            day_columns[col_idx] = "Wednesday"
+                                        elif "THU" in cell_text:
+                                            day_columns[col_idx] = "Thursday"
+                                        elif "FRI" in cell_text:
+                                            day_columns[col_idx] = "Friday"
+                                        elif "SAT" in cell_text:
+                                            day_columns[col_idx] = "Saturday"
+                                        elif "SUN" in cell_text:
+                                            day_columns[col_idx] = "Sunday"
+                                    
+                                    logging.info(f"   📅 Day columns: {day_columns}")
+                                    break
+                            
+                            if header_row is not None and day_columns:
+                                # Parse data rows (after header)
+                                for row_idx in range(header_row + 1, len(rows)):
+                                    row = rows[row_idx]
+                                    cells = row.locator('td, th').all()
+                                    
+                                    if len(cells) == 0:
+                                        continue
+                                    
+                                    # First column is usually time
+                                    time_slot = cells[0].inner_text().strip() if cells else ""
+                                    
+                                    # Parse each day's class
+                                    for col_idx, day_name in day_columns.items():
+                                        if col_idx < len(cells):
+                                            cell_text = cells[col_idx].inner_text().strip()
+                                            
+                                            # Skip empty cells, breaks, lunch
+                                            if cell_text and cell_text not in ["", "-", "BREAK", "LUNCH", "FREE"]:
+                                                # Parse cell content: might be "SUBJECT\nROOM" or "SUBJECT - ROOM" or just "SUBJECT"
+                                                lines = cell_text.split('\n')
+                                                subject = lines[0].strip() if lines else cell_text
+                                                classroom = lines[1].strip() if len(lines) > 1 else "TBA"
+                                                
+                                                # Also check for " - " separator
+                                                if ' - ' in subject:
+                                                    parts = subject.split(' - ')
+                                                    subject = parts[0].strip()
+                                                    classroom = parts[1].strip() if len(parts) > 1 else classroom
+                                                
+                                                timetable_dict[day_name].append({
+                                                    "time": time_slot,
+                                                    "subject": subject,
+                                                    "classroom": classroom
+                                                })
+                                
+                                # Log what we found
+                                total_classes = sum(len(classes) for classes in timetable_dict.values())
+                                logging.info(f"✅ Parsed {total_classes} classes across all days")
+                                for day, classes in timetable_dict.items():
+                                    if classes:
+                                        logging.info(f"   {day}: {len(classes)} classes")
+                                
+                                break  # Found and parsed the timetable, exit table loop
+                                
+                        except Exception as e:
+                            logging.warning(f"⚠️ Error parsing table {table_idx + 1}: {e}")
+                            continue
+                    
+                    # Check if we got any data
+                    total_parsed = sum(len(classes) for classes in timetable_dict.values())
+                    if total_parsed == 0:
+                        logging.warning("⚠️ Could not parse timetable structure, using fallback")
+                        timetable_dict = TIMETABLE
+                else:
+                    logging.warning("⚠️ Could not find Time Table tab")
+                    timetable_dict = TIMETABLE
+                    
+            except Exception as e:
+                logging.error(f"❌ Timetable scraping error: {e}")
+                logging.error(traceback.format_exc())
+                timetable_dict = TIMETABLE
+            
+            # Process and format courses for frontend
+            courses = []
+            total_attended = 0
+            total_conducted = 0
+            
+            logging.info("📊 Processing attendance data...")
+            
+            for course in courses_data:
+                attended = course["attended"]
+                conducted = course["conducted"]
+                
+                # Calculate percentage correctly
+                if conducted > 0:
+                    percentage = (attended / conducted) * 100
+                else:
+                    percentage = 0
+                
+                # Use percentage from scraping if available, otherwise calculate
+                if "percentage" in course:
+                    percentage = course["percentage"]
+                
+                # SMART CALCULATIONS for students
+                target_percentage = 75.0  # Required attendance
+                
+                # Calculate: How many classes needed to reach 75%?
+                # Formula: (attended + x) / (conducted + x) >= 0.75
+                # Solving: attended + x >= 0.75 * (conducted + x)
+                #         attended + x >= 0.75*conducted + 0.75*x
+                #         0.25*x >= 0.75*conducted - attended
+                #         x >= (0.75*conducted - attended) / 0.25
+                
+                classes_needed_for_75 = 0
+                can_skip = 0
+                
+                if percentage < target_percentage:
+                    # Need to attend more classes
+                    numerator = (target_percentage/100 * conducted) - attended
+                    if numerator > 0:
+                        classes_needed_for_75 = int(numerator / (1 - target_percentage/100)) + 1
+                    status = "⚠️ Must Attend"
+                    priority = "high"
+                else:
+                    # Can afford to skip some classes
+                    # Formula: (attended) / (conducted + x) >= 0.75
+                    # Solving: attended >= 0.75 * (conducted + x)
+                    #         attended >= 0.75*conducted + 0.75*x
+                    #         attended - 0.75*conducted >= 0.75*x
+                    #         x <= (attended - 0.75*conducted) / 0.75
+                    
+                    numerator = attended - (target_percentage/100 * conducted)
+                    if numerator > 0:
+                        can_skip = int(numerator / (target_percentage/100))
+                    
+                    if percentage >= 85:
+                        status = "✅ Safe to Skip"
+                        priority = "low"
+                    else:
+                        status = "⚡ Buffer Zone"
+                        priority = "medium"
+                
+                # Calculate: What if I attend next class?
+                new_percentage_if_attend = ((attended + 1) / (conducted + 1)) * 100
+                
+                # Calculate: What if I skip next class?
+                new_percentage_if_skip = (attended / (conducted + 1)) * 100
+                
+                # Estimate remaining classes (assuming 50-60 total classes per subject)
+                estimated_total = max(50, conducted + 10)  # At least 50 or current + 10
+                remaining = max(0, estimated_total - conducted)
+                
+                course_data = {
+                    "name": course["name"],
+                    "code": course.get("code", course["name"].split()[0]),
+                    "attended": attended,
+                    "conducted": conducted,
+                    "percentage": round(percentage, 2),
+                    "remaining": remaining,
+                    "status": status,
+                    "priority": priority,
+                    "classes_needed_for_75": classes_needed_for_75,
+                    "can_skip": can_skip,
+                    "if_attend_next": round(new_percentage_if_attend, 2),
+                    "if_skip_next": round(new_percentage_if_skip, 2)
+                }
+                
+                courses.append(course_data)
+                total_attended += attended
+                total_conducted += conducted
+                
+                logging.info(f"  📌 {course_data['name']}: {attended}/{conducted} = {percentage:.2f}% | {status}")
+                if classes_needed_for_75 > 0:
+                    logging.info(f"     ⚠️ Need {classes_needed_for_75} more classes to reach 75%")
+                elif can_skip > 0:
+                    logging.info(f"     ✅ Can skip {can_skip} classes and stay above 75%")
+            
+            # Calculate overall percentage correctly
+            if total_conducted > 0:
+                overall_percentage = (total_attended / total_conducted) * 100
+            else:
+                overall_percentage = 0
+            
+            logging.info(f"📊 Overall Attendance: {total_attended}/{total_conducted} = {overall_percentage:.2f}%")
+            
+            result = {
+                "success": True,
+                "name": student_name,
+                "roll_number": username,
+                "courses": courses,
+                "overall_percentage": round(overall_percentage, 2),
+                "timetable": timetable_dict,  # Dynamic timetable for this student
+                "timestamp": datetime.now().isoformat()
+            }
+
+            browser.close()
+            return result
+
+        except Exception as e:
+            logging.error(f"❌ Scraping failed: {str(e)}")
+            return None
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/health')
+def health_check():
+    return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()}), 200
+
+@app.route('/api/timetable')
+def get_timetable():
+    return jsonify(TIMETABLE)
+
+@app.route('/api/scrape', methods=['POST'])
+def scrape():
+    data = request.get_json()
+    username = data.get('username')
+    password = data.get('password')
+
+    if not username or not password:
+        return jsonify({'error': 'Credentials required'}), 400
+    
+    # Check cache first (30 minute TTL)
+    if redis_client:
+        cache_key = f"attendance:{username}"
+        cached_data = redis_client.get(cache_key)
+        if cached_data:
+            logging.info(f"✅ Returning cached data for {username}")
+            import json
+            return jsonify(json.loads(cached_data)), 200
+
+    acquired = scrape_semaphore.acquire(blocking=False)
+    if not acquired:
+        return jsonify({'error': 'Server busy, please try again'}), 429
+
+    try:
+        result = scrape_attendance(username, password)
+        if result:
+            # Cache the result for 30 minutes
+            if redis_client:
+                import json
+                redis_client.setex(f"attendance:{username}", 1800, json.dumps(result))
+                logging.info(f"✅ Cached data for {username}")
+            
+            session['user_data'] = result
+            return jsonify(result)
+        else:
+            return jsonify({'error': 'Failed to fetch data'}), 400
+    finally:
+        scrape_semaphore.release()
+
+@app.route('/api/save-attendance', methods=['POST'])
+def save_attendance():
+    data = request.get_json()
+    if 'user_data' not in session:
+        return jsonify({'error': 'No session'}), 401
+
+    session['user_data']['attendanceData'] = data.get('attendanceData', {})
+    session.modified = True
+    return jsonify({'success': True})
+
+@app.route('/api/diagnostic', methods=['GET'])
+def diagnostic():
+    """Check if Playwright and Chromium are properly installed"""
+    import subprocess
+    import os
+    
+    diagnostics = {
+        "playwright_module": False,
+        "chromium_path": None,
+        "chromium_exists": False,
+        "user": os.getenv("USER", "unknown"),
+        "home": os.path.expanduser("~"),
+        "cache_dir": None,
+    }
+    
+    try:
+        from playwright.sync_api import sync_playwright
+        diagnostics["playwright_module"] = True
+        
+        # Try to get Chromium path
+        try:
+            result = subprocess.run(
+                ["python", "-m", "playwright", "install", "--dry-run", "chromium"],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            diagnostics["install_output"] = result.stdout + result.stderr
+        except Exception as e:
+            diagnostics["install_check_error"] = str(e)
+        
+        # Check common cache locations
+        cache_locations = [
+            os.path.expanduser("~/.cache/ms-playwright/chromium-1105/chrome-linux/chrome"),
+            "/home/appuser/.cache/ms-playwright/chromium-1105/chrome-linux/chrome",
+            "/root/.cache/ms-playwright/chromium-1105/chrome-linux/chrome",
+        ]
+        
+        for path in cache_locations:
+            if os.path.exists(path):
+                diagnostics["chromium_path"] = path
+                diagnostics["chromium_exists"] = True
+                break
+        
+        # List cache directory
+        cache_dir = os.path.expanduser("~/.cache/ms-playwright")
+        diagnostics["cache_dir"] = cache_dir
+        if os.path.exists(cache_dir):
+            try:
+                diagnostics["cache_contents"] = os.listdir(cache_dir)
+            except:
+                pass
+                
+    except Exception as e:
+        diagnostics["error"] = str(e)
+        diagnostics["traceback"] = traceback.format_exc()
+    
+    return jsonify(diagnostics)
+
+
+
+import os
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    print(f"✅ Starting Flask app on 0.0.0.0:{port}")
+    app.run(host="0.0.0.0", port=port)

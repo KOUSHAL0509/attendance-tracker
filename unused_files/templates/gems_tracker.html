@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MITS Attendance Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .logo {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo h1 {
+            font-size: 28px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .logo p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e1e8ed;
+            border-radius: 10px;
+            font-size: 15px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .results {
+            display: none;
+        }
+
+        .results.active {
+            display: block;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .student-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .student-info h2 {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .student-info p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .overall-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .subject-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .subject-item {
+            background: white;
+            border: 2px solid #e1e8ed;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .subject-item:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .subject-name {
+            font-weight: 600;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .subject-code {
+            font-size: 12px;
+            color: #666;
+            background: #f0f0f0;
+            padding: 4px 8px;
+            border-radius: 5px;
+        }
+
+        .subject-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .attendance-bar {
+            flex: 1;
+            height: 8px;
+            background: #e1e8ed;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0 10px;
+        }
+
+        .attendance-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .attendance-fill.high {
+            background: linear-gradient(90deg, #10b981, #34d399);
+        }
+
+        .attendance-fill.medium {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        .attendance-fill.low {
+            background: linear-gradient(90deg, #ef4444, #f87171);
+        }
+
+        .attendance-percent {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .attendance-percent.high { color: #10b981; }
+        .attendance-percent.medium { color: #f59e0b; }
+        .attendance-percent.low { color: #ef4444; }
+
+        .back-btn {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            margin-top: 20px;
+        }
+
+        .back-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .error.active {
+            display: block;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: rgba(255,255,255,0.8);
+            font-size: 13px;
+        }
+
+        .speed-badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Login Card -->
+        <div class="card" id="loginCard">
+            <div class="logo">
+                <h1>📊 MITS Attendance</h1>
+                <p>Track your attendance in real-time</p>
+                <span class="speed-badge">⚡ 5-10 second loading</span>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">Student ID</label>
+                    <input type="text" id="username" placeholder="Enter your USN" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="Enter your password" required>
+                </div>
+
+                <button type="submit" class="btn">View Attendance</button>
+            </form>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <div class="loading-text">Fetching your attendance data...</div>
+            </div>
+
+            <div class="error" id="error"></div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="card results" id="resultsCard">
+            <div class="student-info" id="studentInfo"></div>
+
+            <div class="overall-stats" id="overallStats"></div>
+
+            <div class="subject-list" id="subjectList"></div>
+
+            <button class="btn back-btn" onclick="goBack()">← Back to Login</button>
+        </div>
+
+        <div class="footer">
+            Powered by GEMS API • Fast & Secure
+        </div>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const loginCard = document.getElementById('loginCard');
+        const resultsCard = document.getElementById('resultsCard');
+        const loading = document.getElementById('loading');
+        const errorDiv = document.getElementById('error');
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            // Show loading
+            loading.classList.add('active');
+            errorDiv.classList.remove('active');
+            loginForm.querySelector('.btn').disabled = true;
+            
+            try {
+                const response = await fetch('/api/gems-scrape', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayResults(data);
+                    loginCard.style.display = 'none';
+                    resultsCard.classList.add('active');
+                } else {
+                    showError(data.error || 'Failed to fetch attendance data');
+                }
+            } catch (error) {
+                showError('Network error. Please try again.');
+            } finally {
+                loading.classList.remove('active');
+                loginForm.querySelector('.btn').disabled = false;
+            }
+        });
+
+        function displayResults(data) {
+            // Student Info
+            const studentInfo = document.getElementById('studentInfo');
+            studentInfo.innerHTML = `
+                <h2>${data.student.name}</h2>
+                <p>${data.student.usn} • ${data.student.email}</p>
+            `;
+
+            // Calculate overall stats
+            let totalAttended = 0;
+            let totalConducted = 0;
+            let aboveTarget = 0;
+            
+            data.attendance.forEach(subject => {
+                totalAttended += subject.attended;
+                totalConducted += subject.conducted;
+                if (subject.percentage >= 75) aboveTarget++;
+            });
+            
+            const overallPercent = ((totalAttended / totalConducted) * 100).toFixed(2);
+
+            // Overall Stats
+            const overallStats = document.getElementById('overallStats');
+            overallStats.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${data.attendance.length}</div>
+                    <div class="stat-label">Subjects</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${overallPercent}%</div>
+                    <div class="stat-label">Overall</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${aboveTarget}</div>
+                    <div class="stat-label">Above 75%</div>
+                </div>
+            `;
+
+            // Subject List
+            const subjectList = document.getElementById('subjectList');
+            subjectList.innerHTML = data.attendance.map(subject => {
+                const percent = subject.percentage;
+                const status = percent >= 75 ? 'high' : percent >= 60 ? 'medium' : 'low';
+                
+                return `
+                    <div class="subject-item">
+                        <div class="subject-header">
+                            <div class="subject-name">${subject.subjectName}</div>
+                            <div class="subject-code">${subject.code}</div>
+                        </div>
+                        <div class="subject-stats">
+                            <span style="font-size: 13px; color: #666;">${subject.attended}/${subject.conducted}</span>
+                            <div class="attendance-bar">
+                                <div class="attendance-fill ${status}" style="width: ${percent}%"></div>
+                            </div>
+                            <span class="attendance-percent ${status}">${percent}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('active');
+        }
+
+        function goBack() {
+            resultsCard.classList.remove('active');
+            loginCard.style.display = 'block';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            errorDiv.classList.remove('active');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#6366f1">
+    <title>MITS Attendance Tracker</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="MITS Tracker">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            /* Modern Vibrant Colors */
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4f46e5;
+            --secondary: #ec4899;
+            --accent: #8b5cf6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #06b6d4;
+            
+            /* Backgrounds */
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --glass-bg: rgba(255, 255, 255, 0.08);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            
+            /* Text */
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            
+            /* Effects */
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+            --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.25);
+            --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.35);
+            --glow: 0 0 20px rgba(99, 102, 241, 0.5);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Animated Background */
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .bg-gradient {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            animation: float 20s infinite ease-in-out;
+        }
+
+        .bg-gradient-1 {
+            background: var(--primary);
+            top: -200px;
+            left: -200px;
+            animation-delay: 0s;
+        }
+
+        .bg-gradient-2 {
+            background: var(--secondary);
+            bottom: -200px;
+            right: -200px;
+            animation-delay: 7s;
+        }
+
+        .bg-gradient-3 {
+            background: var(--accent);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation-delay: 14s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(100px, -100px) scale(1.1); }
+            66% { transform: translate(-100px, 100px) scale(0.9); }
+        }
+
+        /* App Container */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            padding-bottom: 100px;
+        }
+
+        /* Glass Card */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: var(--shadow-md);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+
+        /* Top Bar */
+        .top-bar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            padding: max(env(safe-area-inset-top), 20px) 24px 20px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .top-bar-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .top-bar-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .top-bar-icon {
+            font-size: 28px;
+            filter: drop-shadow(var(--glow));
+        }
+
+        .top-bar h1 {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary-light) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .top-bar-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .top-bar-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Pages */
+        .page {
+            display: none;
+            animation: fadeSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Login Page */
+        .login-page {
+            padding: 60px 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: calc(100vh - 200px);
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .login-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            filter: drop-shadow(0 0 30px rgba(99, 102, 241, 0.6));
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .login-header h1 {
+            font-size: 32px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--primary-light) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-header p {
+            font-size: 15px;
+            color: var(--text-secondary);
+        }
+
+        .login-form {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 16px 20px;
+            background: var(--glass-bg);
+            border: 2px solid var(--glass-border);
+            border-radius: 16px;
+            color: var(--text-primary);
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .form-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            border: none;
+            border-radius: 16px;
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Content Section */
+        .content-section {
+            padding: 24px;
+        }
+
+        /* Student Hero Card */
+        .student-hero {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            border-radius: 28px;
+            padding: 32px 28px;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow-lg), 0 0 40px rgba(99, 102, 241, 0.3);
+        }
+
+        .student-hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: rotate 15s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .student-hero-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .student-name {
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: white;
+        }
+
+        .student-id {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .student-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin-bottom: 16px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 20px 16px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .stat-card:active {
+            transform: scale(0.95);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, var(--primary-light) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        /* Section Header */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Subject Card */
+        .subject-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 14px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .subject-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.3s;
+        }
+
+        .subject-card:active::before {
+            width: 8px;
+        }
+
+        .subject-card:active {
+            transform: translateX(4px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .subject-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 14px;
+        }
+
+        .subject-name {
+            font-weight: 700;
+            font-size: 16px;
+            flex: 1;
+            padding-right: 10px;
+        }
+
+        .subject-badge {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .attendance-info {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .attendance-ratio {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 600;
+            min-width: 70px;
+        }
+
+        .progress-container {
+            flex: 1;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .progress-fill.high { 
+            background: linear-gradient(90deg, var(--success) 0%, #14f195 100%);
+        }
+        .progress-fill.medium { 
+            background: linear-gradient(90deg, var(--warning) 0%, #fbbf24 100%);
+        }
+        .progress-fill.low { 
+            background: linear-gradient(90deg, var(--danger) 0%, #fb7185 100%);
+        }
+
+        .attendance-percent {
+            font-weight: 800;
+            font-size: 18px;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .attendance-percent.high { color: var(--success); }
+        .attendance-percent.medium { color: var(--warning); }
+        .attendance-percent.low { color: var(--danger); }
+
+        /* Weekly Planner */
+        .weekly-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .weekly-header {
+            margin-bottom: 20px;
+        }
+
+        .weekly-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .weekly-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .today-classes {
+            margin-top: 20px;
+        }
+
+        .today-header {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .class-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .class-item:active {
+            transform: scale(0.98);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .class-item.highlight {
+            border-color: var(--success);
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .class-item.best-impact {
+            border-color: var(--secondary);
+            background: rgba(236, 72, 153, 0.15);
+            border-width: 2px;
+            box-shadow: 0 0 20px rgba(236, 72, 153, 0.3);
+        }
+
+        .best-badge {
+            position: absolute;
+            top: -8px;
+            right: 10px;
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--accent) 100%);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 12px rgba(236, 72, 153, 0.4);
+        }
+
+        .class-info {
+            flex: 1;
+        }
+
+        .class-name {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .class-time {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .class-impact {
+            text-align: right;
+        }
+
+        .impact-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--success);
+        }
+
+        .impact-label {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Bunk Calculator */
+        .calculator-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .calculator-select {
+            width: 100%;
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            color: var(--text-primary);
+            font-size: 15px;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .calculator-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .calculator-results {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .calculator-results.active {
+            display: block;
+            animation: fadeIn 0.4s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .result-box {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 12px;
+        }
+
+        .result-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .result-value {
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        .result-description {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--glass-border);
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid var(--glass-border);
+            padding: 12px 0 max(env(safe-area-inset-bottom), 12px);
+            display: none;
+            justify-content: space-around;
+            z-index: 100;
+            box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .bottom-nav.active {
+            display: flex;
+        }
+
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            text-decoration: none;
+            color: var(--text-muted);
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .nav-item.active {
+            color: var(--primary-light);
+        }
+
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 0 0 3px 3px;
+        }
+
+        .nav-icon {
+            font-size: 26px;
+            margin-bottom: 6px;
+            transition: all 0.3s;
+        }
+
+        .nav-item.active .nav-icon {
+            transform: scale(1.1);
+            filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.6));
+        }
+
+        .nav-label {
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-content {
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(99, 102, 241, 0.2);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 16px;
+            color: var(--text-secondary);
+        }
+
+        /* Error Message */
+        .error-message {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 14px 18px;
+            border-radius: 14px;
+            margin-top: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .error-message.active {
+            display: block;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* GitHub Link */
+        .github-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: all 0.3s;
+        }
+
+        .github-link:active {
+            background: rgba(255, 255, 255, 0.08);
+            transform: scale(0.98);
+        }
+
+        .github-icon {
+            font-size: 24px;
+        }
+
+        .github-info {
+            flex: 1;
+        }
+
+        .github-title {
+            font-weight: 600;
+            font-size: 15px;
+            margin-bottom: 2px;
+        }
+
+        .github-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .student-hero {
+                padding: 24px 20px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+            
+            .stat-card {
+                padding: 16px 12px;
+            }
+            
+            .stat-value {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="bg-animation">
+        <div class="bg-gradient bg-gradient-1"></div>
+        <div class="bg-gradient bg-gradient-2"></div>
+        <div class="bg-gradient bg-gradient-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="top-bar-content">
+                <div class="top-bar-title">
+                    <div class="top-bar-icon" id="topBarIcon">📊</div>
+                    <div>
+                        <h1 id="topBarTitle">MITS Tracker</h1>
+                        <div class="top-bar-subtitle" id="topBarSubtitle">Welcome back</div>
+                    </div>
+                </div>
+                <div class="top-bar-actions">
+                    <div class="icon-btn" onclick="refreshData()" title="Refresh">
+                        🔄
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Page -->
+        <div class="page active" id="loginPage">
+            <div class="login-page">
+                <div class="login-header">
+                    <div class="login-icon">🎓</div>
+                    <h1>MITS Attendance</h1>
+                    <p>Track smart, attend smarter</p>
+                </div>
+
+                <form class="login-form glass-card" id="loginForm" style="padding: 32px;">
+                    <div class="form-group">
+                        <label class="form-label">Student ID (USN)</label>
+                        <input type="text" class="form-input" id="username" placeholder="24691A28C9" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-input" id="password" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn-primary" id="loginBtn">
+                        <span>Login to Dashboard</span>
+                    </button>
+                    <div class="error-message" id="loginError"></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Attendance Page -->
+        <div class="page" id="attendancePage">
+            <div class="content-section">
+                <div class="student-hero" id="studentHero"></div>
+
+                <div class="stats-grid" id="statsGrid"></div>
+
+                <div class="section-header">
+                    <div class="section-title">📚 All Subjects</div>
+                    <div class="section-subtitle" id="subjectsCount">0 subjects</div>
+                </div>
+                <div id="subjectsList"></div>
+            </div>
+        </div>
+
+        <!-- Planner Page -->
+        <div class="page" id="plannerPage">
+            <div class="content-section">
+                <div class="section-header">
+                    <div class="section-title">📅 Weekly Planner</div>
+                </div>
+
+                <div class="weekly-card">
+                    <div class="weekly-header">
+                        <div class="weekly-title">🗓️ Today's Classes</div>
+                        <div class="weekly-subtitle">Tap a class to see attendance impact</div>
+                    </div>
+                    <div id="todayClasses">
+                        <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                            <div style="font-size: 48px; margin-bottom: 12px;">📚</div>
+                            <div style="font-size: 14px;">Loading today's schedule...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="calculator-card">
+                    <div class="weekly-header">
+                        <div class="weekly-title">🎯 Smart Bunk Calculator</div>
+                        <div class="weekly-subtitle">Plan your attendance strategically</div>
+                    </div>
+                    
+                    <select class="calculator-select" id="bunkSubjectSelect">
+                        <option value="">-- Select a subject --</option>
+                    </select>
+
+                    <div class="calculator-results" id="calculatorResults">
+                        <div class="result-box" style="border-color: var(--success);">
+                            <div class="result-label">YOU CAN BUNK</div>
+                            <div class="result-value" style="color: var(--success);" id="canBunkValue">0 classes</div>
+                        </div>
+                        
+                        <div class="result-box" style="border-color: var(--danger);">
+                            <div class="result-label">YOU MUST ATTEND</div>
+                            <div class="result-value" style="color: var(--danger);" id="mustAttendValue">Keep going!</div>
+                        </div>
+                        
+                        <div class="result-box">
+                            <div class="result-label">PREDICTION</div>
+                            <div class="result-description" id="predictionText"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Community Page -->
+        <div class="page" id="communityPage">
+            <div class="content-section">
+                <div class="section-header">
+                    <div class="section-title">🌐 Resources</div>
+                </div>
+
+                <div class="glass-card" style="padding: 24px; margin-bottom: 16px;">
+                    <div style="font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+                        💻 Developer
+                    </div>
+                    <a href="https://github.com/prudhviraj0310/attendance-optimizer" target="_blank" class="github-link">
+                        <div class="github-icon">⭐</div>
+                        <div class="github-info">
+                            <div class="github-title">Star on GitHub</div>
+                            <div class="github-subtitle">@prudhviraj0310/attendance-optimizer</div>
+                        </div>
+                        <div style="font-size: 20px; color: var(--text-muted);">→</div>
+                    </a>
+                </div>
+
+                <div class="glass-card" style="padding: 24px; margin-bottom: 16px;">
+                    <div style="font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+                        📢 Campus Updates
+                    </div>
+                    <a href="https://mits.ac.in/announcements" target="_blank" class="github-link">
+                        <div class="github-icon">📰</div>
+                        <div class="github-info">
+                            <div class="github-title">Announcements</div>
+                            <div class="github-subtitle">Official notices & updates</div>
+                        </div>
+                        <div style="font-size: 20px; color: var(--text-muted);">→</div>
+                    </a>
+                </div>
+
+                <div class="glass-card" style="padding: 24px; margin-bottom: 16px;">
+                    <div style="font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+                        📚 Study Materials
+                    </div>
+                    <a href="https://drive.google.com/drive/folders/your-folder" target="_blank" class="github-link">
+                        <div class="github-icon">📖</div>
+                        <div class="github-info">
+                            <div class="github-title">Notes & Resources</div>
+                            <div class="github-subtitle">Shared study materials</div>
+                        </div>
+                        <div style="font-size: 20px; color: var(--text-muted);">→</div>
+                    </a>
+                </div>
+
+                <div class="glass-card" style="padding: 24px;">
+                    <div style="font-size: 20px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
+                        ⚙️ Account
+                    </div>
+                    <a href="#" onclick="logout(); return false;" class="github-link" style="border-color: rgba(239, 68, 68, 0.3);">
+                        <div class="github-icon">🚪</div>
+                        <div class="github-info">
+                            <div class="github-title">Logout</div>
+                            <div class="github-subtitle">Sign out of your account</div>
+                        </div>
+                        <div style="font-size: 20px; color: var(--text-muted);">→</div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav" id="bottomNav">
+        <div class="nav-item active" onclick="switchPage('attendance')">
+            <div class="nav-icon">📊</div>
+            <div class="nav-label">Attendance</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('planner')">
+            <div class="nav-icon">📅</div>
+            <div class="nav-label">Planner</div>
+        </div>
+        <div class="nav-item" onclick="switchPage('community')">
+            <div class="nav-icon">🌐</div>
+            <div class="nav-label">Resources</div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">Fetching your data...</div>
+        </div>
+    </div>
+
+    <script>
+        let userData = null;
+        let lastAttendanceDate = null;
+
+        // Login Form Handler
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const loginError = document.getElementById('loginError');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            
+            loginBtn.disabled = true;
+            loginError.classList.remove('active');
+            loadingOverlay.classList.add('active');
+            
+            try {
+                const response = await fetch('/api/gems-scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    userData = data;
+                    localStorage.setItem('userData', JSON.stringify(data));
+                    localStorage.setItem('userPassword', password);
+                    
+                    // Prompt for last attendance date
+                    const dateInput = prompt('Enter last attendance date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]);
+                    if (dateInput) {
+                        lastAttendanceDate = dateInput;
+                        localStorage.setItem('lastAttendanceDate', dateInput);
+                    }
+                    
+                    showDashboard();
+                } else {
+                    loginError.textContent = data.error || 'Login failed. Please check credentials.';
+                    loginError.classList.add('active');
+                }
+            } catch (error) {
+                loginError.textContent = 'Network error. Please try again.';
+                loginError.classList.add('active');
+            } finally {
+                loginBtn.disabled = false;
+                loadingOverlay.classList.remove('active');
+            }
+        });
+
+        function showDashboard() {
+            document.getElementById('loginPage').classList.remove('active');
+            document.getElementById('attendancePage').classList.add('active');
+            document.getElementById('bottomNav').classList.add('active');
+            
+            updateTopBar('Attendance', '📊', `Last updated: ${lastAttendanceDate || 'Today'}`);
+            renderAttendanceData();
+        }
+
+        function renderAttendanceData() {
+            if (!userData) return;
+            
+            const { student, attendance } = userData;
+            
+            // Student Hero Card
+            document.getElementById('studentHero').innerHTML = `
+                <div class="student-hero-content">
+                    <div class="student-avatar">🎓</div>
+                    <div class="student-name">${student.name}</div>
+                    <div class="student-id">${student.usn} • ${student.email}</div>
+                </div>
+            `;
+            
+            // Calculate Stats
+            let totalAttended = 0;
+            let totalConducted = 0;
+            let aboveTarget = 0;
+            
+            attendance.forEach(subject => {
+                totalAttended += subject.attended;
+                totalConducted += subject.conducted;
+                if (subject.percentage >= 75) aboveTarget++;
+            });
+            
+            const overallPercent = ((totalAttended / totalConducted) * 100).toFixed(1);
+            
+            // Stats Grid
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${attendance.length}</div>
+                    <div class="stat-label">Subjects</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${overallPercent}%</div>
+                    <div class="stat-label">Overall</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${aboveTarget}</div>
+                    <div class="stat-label">Safe (≥75%)</div>
+                </div>
+            `;
+            
+            // Update subjects count
+            document.getElementById('subjectsCount').textContent = `${attendance.length} subjects`;
+            
+            // Subjects List
+            document.getElementById('subjectsList').innerHTML = attendance.map(subject => {
+                const percent = subject.percentage;
+                const status = percent >= 75 ? 'high' : percent >= 60 ? 'medium' : 'low';
+                
+                return `
+                    <div class="subject-card">
+                        <div class="subject-header">
+                            <div class="subject-name">${subject.subjectName}</div>
+                            <div class="subject-badge">${subject.code}</div>
+                        </div>
+                        <div class="attendance-info">
+                            <div class="attendance-ratio">${subject.attended}/${subject.conducted}</div>
+                            <div class="progress-container">
+                                <div class="progress-fill ${status}" style="width: ${Math.min(percent, 100)}%"></div>
+                            </div>
+                            <div class="attendance-percent ${status}">${percent}%</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // Populate bunk calculator
+            populateBunkCalculator();
+            
+            // Generate today's classes
+            generateTodayClasses();
+        }
+
+        function generateTodayClasses() {
+            if (!userData) return;
+            
+            // Mock timetable - You can replace this with real API data
+            const today = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+            const mockTimetable = {
+                'Monday': [
+                    { subject: '23CST201', time: '9:00 AM - 10:00 AM' },
+                    { subject: '23MAT108', time: '10:00 AM - 11:00 AM' },
+                    { subject: '23CST202', time: '11:15 AM - 12:15 PM' },
+                ],
+                'Tuesday': [
+                    { subject: '23HUM101', time: '9:00 AM - 10:00 AM' },
+                    { subject: '23CST103', time: '10:00 AM - 11:00 AM' },
+                ],
+                'Wednesday': [
+                    { subject: '23CST101', time: '9:00 AM - 10:00 AM' },
+                    { subject: '23CST102', time: '10:00 AM - 11:00 AM' },
+                    { subject: '23HUM102', time: '11:15 AM - 12:15 PM' },
+                ],
+                // Add more days as needed
+            };
+
+            const todayClasses = mockTimetable[today] || [];
+            
+            if (todayClasses.length === 0) {
+                document.getElementById('todayClasses').innerHTML = `
+                    <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+                        <div style="font-size: 48px; margin-bottom: 12px;">🎉</div>
+                        <div style="font-size: 16px; font-weight: 600; margin-bottom: 4px;">No classes today!</div>
+                        <div style="font-size: 13px;">Enjoy your day off</div>
+                    </div>
+                `;
+                return;
+            }
+
+            // Calculate impacts for all classes
+            const classesWithImpact = todayClasses.map(classItem => {
+                const subject = userData.attendance.find(s => s.code === classItem.subject);
+                if (!subject) return null;
+                
+                const newAttended = subject.attended + 1;
+                const newConducted = subject.conducted + 1;
+                const newPercent = ((newAttended / newConducted) * 100).toFixed(1);
+                const impact = parseFloat((newPercent - subject.percentage).toFixed(2));
+                
+                return {
+                    classItem,
+                    subject,
+                    impact,
+                    newPercent,
+                    shouldAttend: subject.percentage < 75
+                };
+            }).filter(c => c !== null);
+
+            // Find the class with MAXIMUM impact
+            const maxImpact = Math.max(...classesWithImpact.map(c => c.impact));
+
+            document.getElementById('todayClasses').innerHTML = classesWithImpact.map(({ classItem, subject, impact, newPercent, shouldAttend }) => {
+                const isBestImpact = impact === maxImpact;
+                
+                return `
+                    <div class="class-item ${shouldAttend ? 'highlight' : ''} ${isBestImpact ? 'best-impact' : ''}" onclick="showClassImpact('${classItem.subject}')">
+                        ${isBestImpact ? '<div class="best-badge">🏆 BEST IMPACT</div>' : ''}
+                        <div class="class-info">
+                            <div class="class-name">${subject.subjectName}</div>
+                            <div class="class-time">${classItem.time}</div>
+                        </div>
+                        <div class="class-impact">
+                            <div class="impact-value">+${impact}%</div>
+                            <div class="impact-label">if attended</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showClassImpact(subjectCode) {
+            const subject = userData.attendance.find(s => s.code === subjectCode);
+            if (!subject) return;
+            
+            const newAttended = subject.attended + 1;
+            const newConducted = subject.conducted + 1;
+            const newPercent = ((newAttended / newConducted) * 100).toFixed(1);
+            const impact = (newPercent - subject.percentage).toFixed(1);
+            
+            alert(`📊 ${subject.subjectName}\n\nCurrent: ${subject.percentage}%\nIf you attend: ${newPercent}%\nImpact: +${impact}%\n\n${subject.percentage < 75 ? '⚠️ Recommended to attend!' : '✅ You\'re safe!'}`);
+        }
+
+        function populateBunkCalculator() {
+            if (!userData) return;
+            
+            const select = document.getElementById('bunkSubjectSelect');
+            select.innerHTML = '<option value="">-- Select a subject --</option>';
+            
+            userData.attendance.forEach((subject, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${subject.subjectName} (${subject.percentage}%)`;
+                select.appendChild(option);
+            });
+            
+            select.onchange = function() {
+                if (this.value !== '') {
+                    calculateBunks(parseInt(this.value));
+                } else {
+                    document.getElementById('calculatorResults').classList.remove('active');
+                }
+            };
+        }
+
+        function calculateBunks(subjectIndex) {
+            const subject = userData.attendance[subjectIndex];
+            const attended = subject.attended;
+            const conducted = subject.conducted;
+            const currentPercent = subject.percentage;
+            
+            // Calculate how many classes can be bunked
+            let canBunk = 0;
+            let tempAttended = attended;
+            let tempConducted = conducted;
+            
+            while (tempConducted < 200) {
+                tempConducted++;
+                const newPercent = (tempAttended / tempConducted) * 100;
+                if (newPercent >= 75) {
+                    canBunk++;
+                } else {
+                    break;
+                }
+            }
+            
+            // Calculate how many must attend to reach 75%
+            let mustAttend = 0;
+            if (currentPercent < 75) {
+                tempAttended = attended;
+                tempConducted = conducted;
+                
+                while (tempConducted < 200) {
+                    tempConducted++;
+                    tempAttended++;
+                    mustAttend++;
+                    const newPercent = (tempAttended / tempConducted) * 100;
+                    if (newPercent >= 75) {
+                        break;
+                    }
+                }
+            }
+            
+            // Display results
+            document.getElementById('calculatorResults').classList.add('active');
+            
+            if (currentPercent >= 75) {
+                document.getElementById('canBunkValue').textContent = `${canBunk} classes 🎉`;
+                document.getElementById('mustAttendValue').textContent = 'Keep attending! ✅';
+                document.getElementById('predictionText').textContent = `You can safely miss ${canBunk} consecutive classes and still maintain 75% attendance. Plan your breaks wisely!`;
+            } else {
+                document.getElementById('canBunkValue').textContent = '0 classes 🚨';
+                document.getElementById('mustAttendValue').textContent = `${mustAttend} classes in a row`;
+                document.getElementById('predictionText').textContent = `You must attend the next ${mustAttend} consecutive classes to reach 75% attendance. Missing even one will delay your goal. Stay focused!`;
+            }
+        }
+
+        function switchPage(page) {
+            // Update nav
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            
+            // Hide all pages
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            
+            // Show selected
+            if (page === 'attendance') {
+                document.getElementById('attendancePage').classList.add('active');
+                updateTopBar('Attendance', '📊', `Last updated: ${lastAttendanceDate || 'Today'}`);
+            } else if (page === 'planner') {
+                document.getElementById('plannerPage').classList.add('active');
+                updateTopBar('Smart Planner', '📅', 'Plan your week strategically');
+            } else if (page === 'community') {
+                document.getElementById('communityPage').classList.add('active');
+                updateTopBar('Resources', '🌐', 'Helpful links & tools');
+            }
+        }
+
+        function updateTopBar(title, icon, subtitle) {
+            document.getElementById('topBarTitle').textContent = title;
+            document.getElementById('topBarIcon').textContent = icon;
+            document.getElementById('topBarSubtitle').textContent = subtitle;
+        }
+
+        function refreshData() {
+            if (!userData) return;
+            
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            loadingOverlay.classList.add('active');
+            
+            fetch('/api/gems-scrape', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    username: userData.student.usn, 
+                    password: localStorage.getItem('userPassword') || ''
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    userData = data;
+                    localStorage.setItem('userData', JSON.stringify(data));
+                    lastAttendanceDate = new Date().toISOString().split('T')[0];
+                    localStorage.setItem('lastAttendanceDate', lastAttendanceDate);
+                    renderAttendanceData();
+                    alert('✅ Data refreshed successfully!');
+                } else {
+                    alert('❌ Failed to refresh. Please login again.');
+                }
+            })
+            .catch(() => {
+                alert('❌ Network error. Please try again.');
+            })
+            .finally(() => {
+                loadingOverlay.classList.remove('active');
+            });
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.clear();
+                userData = null;
+                lastAttendanceDate = null;
+                location.reload();
+            }
+        }
+
+        // Check for saved session
+        window.addEventListener('load', () => {
+            const savedData = localStorage.getItem('userData');
+            const savedDate = localStorage.getItem('lastAttendanceDate');
+            
+            if (savedData) {
+                try {
+                    userData = JSON.parse(savedData);
+                    lastAttendanceDate = savedDate;
+                    showDashboard();
+                } catch (e) {
+                    localStorage.clear();
+                }
+            }
+
+            // Register Service Worker for PWA
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/static/sw.js')
+                    .then(reg => console.log('✅ Service Worker registered'))
+                    .catch(err => console.log('❌ Service Worker registration failed:', err));
+            }
+        });
+    </script>
+</body>
+</html>

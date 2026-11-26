@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MITSIMS Attendance Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/enhanced-ui-timetable.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/scrollable-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+</head>
+<body>
+    <!-- Landing Page -->
+    <div id="landing-page" class="page active">
+        <div class="landing-container">
+            <div class="landing-content">
+                <h1 class="landing-title">Welcome to<br>MITSIMS Attendance Tracker</h1>
+                <p class="landing-subtitle">Track your attendance, plan your bunks, and access learning resources all in one place</p>
+                <button class="btn btn--primary btn--lg" onclick="showLogin()">Get Started</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Page -->
+    <div id="login-page" class="page">
+        <div class="login-container">
+            <div class="login-card card">
+                <div class="login-header">
+                    <h2>Login to MITSIMS</h2>
+                    <p>Enter your credentials to fetch attendance data</p>
+                </div>
+                <form id="login-form" class="login-form">
+                    <div class="form-group">
+                        <label class="form-label" for="username">Roll Number</label>
+                        <input type="text" id="username" class="form-control" placeholder="Enter your roll number" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="password">Password</label>
+                        <input type="password" id="password" class="form-control" placeholder="Enter your password" required>
+                    </div>
+                    <button type="submit" class="btn btn--primary btn--full-width">Login &amp; Fetch Data</button>
+                    <button type="button" class="btn btn--secondary btn--full-width" onclick="showLanding()" style="margin-top: var(--space-8)">Back</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Page -->
+    <div id="loading-page" class="page">
+        <div class="loading-container">
+            <div class="loading-spinner"></div>
+            <h3 id="loading-text">Connecting to MITSIMS...</h3>
+            <div id="loading-percentage" class="loading-percentage">0%</div>
+            <div class="loading-progress">
+                <div id="loading-bar" class="loading-bar"></div>
+            </div>
+            <p id="loading-joke" class="loading-joke">Loading chestunnam andi... 😄</p>
+        </div>
+    </div>
+
+    <!-- Dashboard Page -->
+    <div id="dashboard-page" class="page">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <div class="header-left">
+                    <h1 id="student-name">Student Dashboard</h1>
+                    <p class="header-subtitle" id="student-roll">Roll No: ---</p>
+                </div>
+                <div style="display: flex; gap: var(--space-3); align-items: center;">
+                    <a href="/mobile-live" class="btn btn--secondary btn--sm" style="text-decoration: none; background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%); color: white; border: none;">
+                        📱 iOS Live App
+                    </a>
+                    <a href="http://localhost:5003" target="_blank" class="btn btn--secondary btn--sm" style="text-decoration: none; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none;">
+                        🎓 Student Community
+                    </a>
+                    <button class="btn btn--secondary btn--sm" onclick="logout()">Logout</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Mobile App Notice -->
+        <div style="background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%); padding: var(--space-3); text-align: center; color: white; margin-bottom: var(--space-4);">
+            <span style="font-size: 14px;">
+                📱 <strong>New!</strong> iOS users can now use our Live Attendance App - Real-time updates, no manual refresh needed! 
+                <a href="/mobile-live" style="color: white; text-decoration: underline; font-weight: bold;">Try it now →</a>
+            </span>
+        </div>
+
+        <!-- Community Platform Notice -->
+        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: var(--space-3); text-align: center; color: white; margin-bottom: var(--space-4);">
+            <span style="font-size: 14px;">
+                🚀 <strong>New!</strong> Join our exclusive Student Community Platform for discussions, projects & more! 
+                <a href="http://localhost:5003" target="_blank" style="color: white; text-decoration: underline; font-weight: 600; margin-left: 8px;">Access Now →</a>
+            </span>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="dashboard-nav">
+            <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">Dashboard</button>
+            <button class="nav-tab" data-tab="learning" onclick="switchTab('learning')">Learning</button>
+            <button class="nav-tab" data-tab="calculator" onclick="switchTab('calculator')">Bunk Calculator</button>
+        </nav>
+
+        <!-- Overview Tab -->
+        <div id="overview-tab" class="tab-content active">
+            <div class="dashboard-content">
+                <!-- TODAY'S CLASSES BANNER -->
+                <div class="todays-classes-banner" id="todays-classes-banner">
+                    <div class="banner-header">
+                        <h2>📅 TODAY'S CLASSES</h2>
+                        <span class="today-date" id="todayDate">Loading...</span>
+                    </div>
+                    
+                    <div class="todays-classes-container" id="todays-classes-container">
+                        <!-- MUST ATTEND -->
+                        <div class="class-urgency-section must-attend" id="must-attend-section">
+                            <h3>🔴 MUST ATTEND TODAY</h3>
+                            <div class="today-classes-grid" id="must-attend-grid">
+                                <!-- Cards will be added by JavaScript -->
+                            </div>
+                        </div>
+                        
+                        <!-- CAN SKIP -->
+                        <div class="class-urgency-section can-skip" id="can-skip-section">
+                            <h3>🟢 CAN SKIP TODAY</h3>
+                            <div class="today-classes-grid" id="can-skip-grid">
+                                <!-- Cards will be added by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- OVERALL GOAL TRACKER -->
+                    <div class="goal-tracker">
+                        <div class="goal-card">
+                            <span class="goal-label">Today's Impact</span>
+                            <div class="goal-stats">
+                                <div class="goal-stat">
+                                    <span class="goal-stat-label">Current</span>
+                                    <span class="goal-stat-value" id="goal-current">--%</span>
+                                </div>
+                                <div class="goal-arrow">→</div>
+                                <div class="goal-stat">
+                                    <span class="goal-stat-label">If Attend All</span>
+                                    <span class="goal-stat-value goal-stat-value--success" id="goal-after">--%</span>
+                                </div>
+                            </div>
+                            <span class="goal-message" id="goal-message">Loading recommendations...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WEEKLY PLANNING SECTION -->
+                <div class="weekly-planning-banner" id="weekly-planning-banner">
+                    <div class="banner-header">
+                        <h2>📅 THIS WEEK'S ATTENDANCE PLAN</h2>
+                        <span class="week-summary" id="weekSummary">Loading...</span>
+                    </div>
+                    
+                    <div class="weekly-summary-cards">
+                        <div class="weekly-stat-card">
+                            <div class="weekly-stat-icon">📚</div>
+                            <div class="weekly-stat-content">
+                                <div class="weekly-stat-value" id="totalClassesWeek">--</div>
+                                <div class="weekly-stat-label">Total Classes</div>
+                            </div>
+                        </div>
+                        <div class="weekly-stat-card highlight-attend">
+                            <div class="weekly-stat-icon">✅</div>
+                            <div class="weekly-stat-content">
+                                <div class="weekly-stat-value" id="mustAttendWeek">--</div>
+                                <div class="weekly-stat-label">Must Attend</div>
+                            </div>
+                        </div>
+                        <div class="weekly-stat-card highlight-bunk">
+                            <div class="weekly-stat-icon">🎉</div>
+                            <div class="weekly-stat-content">
+                                <div class="weekly-stat-value" id="canBunkWeek">--</div>
+                                <div class="weekly-stat-label">Can Bunk</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="weekly-courses-container" id="weekly-courses-container">
+                        <!-- Weekly course cards will be added by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Attendance Optimizer Header -->
+                <div class="optimizer-header">
+                    <div class="optimizer-stats">
+                        <div class="stat-item">
+                            <div class="stat-label">Current Overall</div>
+                            <div class="stat-value" id="current-overall">--%</div>
+                        </div>
+                        <div class="stat-divider">→</div>
+                        <div class="stat-item">
+                            <div class="stat-label">Target</div>
+                            <div class="stat-value target">75%</div>
+                        </div>
+                        <div class="stat-divider">→</div>
+                        <div class="stat-item">
+                            <div class="stat-label">Projected with Plan</div>
+                            <div class="stat-value projected" id="projected-overall">--%</div>
+                        </div>
+                    </div>
+                    <div class="optimizer-message" id="optimizer-message">
+                        Select courses you plan to attend to see your projected percentage
+                    </div>
+                </div>
+
+                <!-- Priority Groups -->
+                <div id="priority-groups">
+                    <!-- HIGH PRIORITY -->
+                    <div class="priority-section" id="high-priority-section">
+                        <div class="priority-header high">
+                            <span class="priority-icon">🔴</span>
+                            <h3>HIGH PRIORITY - Must Attend</h3>
+                            <span class="priority-subtitle">Below 70% - Urgent!</span>
+                        </div>
+                        <div class="priority-courses" id="high-priority-courses"></div>
+                    </div>
+
+                    <!-- MEDIUM PRIORITY -->
+                    <div class="priority-section" id="medium-priority-section">
+                        <div class="priority-header medium">
+                            <span class="priority-icon">🟡</span>
+                            <h3>MEDIUM PRIORITY - Needs Attention</h3>
+                            <span class="priority-subtitle">70-75% - Close to target</span>
+                        </div>
+                        <div class="priority-courses" id="medium-priority-courses"></div>
+                    </div>
+
+                    <!-- LOW PRIORITY -->
+                    <div class="priority-section" id="low-priority-section">
+                        <div class="priority-header low">
+                            <span class="priority-icon">🟢</span>
+                            <h3>LOW PRIORITY - Safe</h3>
+                            <span class="priority-subtitle">Above 75% - You're good!</span>
+                        </div>
+                        <div class="priority-courses" id="low-priority-courses"></div>
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+
+        <!-- Learning Tab -->
+        <div id="learning-tab" class="tab-content">
+            <div class="dashboard-content">
+                <div class="card section-card">
+                    <div class="card-header-section">
+                        <h3>Learning Resources</h3>
+                    </div>
+                    <div class="resources-nav">
+                        <button class="resource-tab active" data-subject="DMS" onclick="switchResource('DMS')">DMS</button>
+                        <button class="resource-tab" data-subject="JAVA" onclick="switchResource('JAVA')">JAVA</button>
+                        <button class="resource-tab" data-subject="Python" onclick="switchResource('Python')">Python</button>
+                        <button class="resource-tab" data-subject="DBMS" onclick="switchResource('DBMS')">DBMS</button>
+                    </div>
+                    <div id="resource-content" class="resource-content"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calculator Tab -->
+        <div id="calculator-tab" class="tab-content">
+            <div class="dashboard-content">
+                <div class="card section-card">
+                    <div class="card-header-section">
+                        <h3>Bunk Calculator</h3>
+                        <p class="calculator-subtitle">Plan your bunks while maintaining 75% attendance</p>
+                    </div>
+                    <div class="calculator-content">
+                        <div class="form-group">
+                            <label class="form-label">Select Course</label>
+                            <select id="calc-course" class="form-control" onchange="updateCalculator()"></select>
+                        </div>
+                        <div class="calculator-results">
+                            <div class="calc-result-item">
+                                <span class="calc-label">Current Attendance:</span>
+                                <span class="calc-value" id="calc-current">--%</span>
+                            </div>
+                            <div class="calc-result-item">
+                                <span class="calc-label">Classes Attended:</span>
+                                <span class="calc-value" id="calc-attended">--</span>
+                            </div>
+                            <div class="calc-result-item">
+                                <span class="calc-label">Classes Conducted:</span>
+                                <span class="calc-value" id="calc-conducted">--</span>
+                            </div>
+                            <div class="calc-result-item highlight">
+                                <span class="calc-label">Can Bunk:</span>
+                                <span class="calc-value" id="calc-bunk">-- classes</span>
+                            </div>
+                            <div class="calc-result-item highlight">
+                                <span class="calc-label">Must Attend Next:</span>
+                                <span class="calc-value" id="calc-must-attend">-- classes</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Week Edit Modal -->
+    <div id="week-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Weekly Attendance</h3>
+                <button class="modal-close" onclick="closeWeekModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Select Course</label>
+                    <select id="week-course" class="form-control"></select>
+                </div>
+                <div class="week-days" id="week-days"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn--secondary" onclick="closeWeekModal()">Cancel</button>
+                <button class="btn btn--primary" onclick="saveWeekEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Footer with GitHub Link -->
+    <footer class="app-footer">
+        <div class="footer-content">
+            <p>Built with ❤️ for MITS Students</p>
+            <div class="footer-links">
+                <a href="https://github.com/prudhviraj0310" target="_blank" rel="noopener noreferrer" class="github-link">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                    </svg>
+                    <span>@prudhviraj0310</span>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/enhanced-ui-with-timetable.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/impact-calculator-auto.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/scroll-handler.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/weekly-planner.js') }}"></script>
+</body>
+</html>

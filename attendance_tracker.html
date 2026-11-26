@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Attendance Tracker & Bunk Optimizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #090a0f;
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: -1;
+        }
+        .glass-panel {
+            background: rgba(18, 22, 34, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-panel:hover {
+            border-color: rgba(255, 255, 255, 0.16);
+        }
+        .glow-accent {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            filter: blur(100px);
+            pointer-events: none;
+            opacity: 0.15;
+            z-index: -1;
+        }
+        .status-safe {
+            color: #34d399;
+            background: rgba(16, 185, 129, 0.12);
+            border-color: rgba(16, 185, 129, 0.25);
+        }
+        .status-warning {
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.12);
+            border-color: rgba(245, 158, 11, 0.25);
+        }
+        .status-danger {
+            color: #f87171;
+            background: rgba(239, 68, 68, 0.12);
+            border-color: rgba(239, 68, 68, 0.25);
+        }
+        .progress-bar-fill {
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        input[type="range"] {
+            accent-color: #6366f1;
+        }
+        .btn-action {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="relative flex flex-col min-h-screen">
+    <div class="bg-grid"></div>
+    <div class="glow-accent bg-indigo-600 top-0 left-1/4"></div>
+    <div class="glow-accent bg-emerald-600 bottom-10 right-10"></div>
+
+    <!-- Top Navigation -->
+    <header class="sticky top-0 z-50 border-b border-white/10 bg-black/60 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-emerald-500 p-[1px] flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <div class="w-full h-full bg-[#0d1017] rounded-[15px] flex items-center justify-center">
+                        <i class="fas fa-clipboard-check text-indigo-400 text-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg font-black tracking-tight text-white">ATTENDANCE<span class="text-indigo-400">TRACKER</span></span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">PRO</span>
+                    </div>
+                    <p class="text-xs text-gray-400">Smart Bunk Optimizer & Real-Time Balance</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-4">
+                <a href="/hub" class="text-xs font-semibold px-3 py-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition flex items-center gap-1.5 border border-transparent hover:border-white/10">
+                    <i class="fas fa-th-large"></i>
+                    <span class="hidden sm:inline">Hub</span>
+                </a>
+                <a href="/attend" class="text-xs font-semibold px-3 py-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition flex items-center gap-1.5 border border-transparent hover:border-white/10">
+                    <i class="fas fa-qrcode"></i>
+                    <span class="hidden sm:inline">Scan QR</span>
+                </a>
+                <button onclick="openAddSubjectModal()" class="text-xs font-semibold px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-2 shadow-lg shadow-indigo-600/25 btn-action">
+                    <i class="fas fa-plus"></i>
+                    <span>Add Subject</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        <!-- Target & Fast Controls Banner -->
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 mb-8 relative overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <!-- Main Percentage Ring & Status -->
+                <div class="lg:col-span-5 flex flex-col sm:flex-row items-center gap-6">
+                    <div class="relative w-36 h-36 flex-shrink-0">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                            <!-- Background Circle -->
+                            <circle cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.06)" stroke-width="8" fill="none" />
+                            <!-- Progress Circle -->
+                            <circle id="overallCircle" cx="50" cy="50" r="42" stroke="#6366f1" stroke-width="8" stroke-dasharray="264" stroke-dashoffset="66" stroke-linecap="round" fill="none" class="progress-bar-fill" />
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span id="overallPercentage" class="text-3xl font-black font-mono tracking-tight text-white">0%</span>
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400">Overall</span>
+                        </div>
+                    </div>
+                    <div class="text-center sm:text-left space-y-2">
+                        <div class="flex items-center justify-center sm:justify-start gap-2">
+                            <span id="overallStatusBadge" class="status-safe text-xs font-bold px-3 py-1 rounded-full border">
+                                <i class="fas fa-shield-alt mr-1"></i> Safe
+                            </span>
+                            <span class="text-xs text-gray-400" id="totalClassesLabel">0 / 0 Attended</span>
+                        </div>
+                        <h2 class="text-xl font-bold text-white tracking-tight" id="overallRecommendationTitle">Analyzing your schedule...</h2>
+                        <p class="text-xs text-gray-400 leading-relaxed max-w-sm" id="overallRecommendationDesc">Calculating bunk margins and required classes based on your minimum threshold target.</p>
+                    </div>
+                </div>
+
+                <!-- Stats Counters -->
+                <div class="lg:col-span-4 grid grid-cols-2 gap-4">
+                    <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-400 text-xs mb-2">
+                            <span>Safe Bunks</span>
+                            <i class="fas fa-bed text-emerald-400"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="totalSafeBunks" class="text-2xl font-black font-mono text-emerald-400">0</span>
+                            <span class="text-[11px] text-gray-500">classes</span>
+                        </div>
+                        <span class="text-[10px] text-gray-500 mt-1">Available to skip safely</span>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-400 text-xs mb-2">
+                            <span>Must Attend</span>
+                            <i class="fas fa-fire text-amber-400"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="totalMustAttend" class="text-2xl font-black font-mono text-amber-400">0</span>
+                            <span class="text-[11px] text-gray-500">classes</span>
+                        </div>
+                        <span class="text-[10px] text-gray-500 mt-1">To reach target threshold</span>
+                    </div>
+                </div>
+
+                <!-- Target Threshold Slider -->
+                <div class="lg:col-span-3 p-4 rounded-2xl bg-white/[0.03] border border-white/5">
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="thresholdSlider" class="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
+                            <i class="fas fa-bullseye text-indigo-400"></i>
+                            <span>Target Threshold</span>
+                        </label>
+                        <span id="thresholdValue" class="text-sm font-mono font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">75%</span>
+                    </div>
+                    <input id="thresholdSlider" type="range" min="60" max="90" value="75" step="1" class="w-full h-1.5 bg-gray-700 rounded-lg cursor-pointer mb-2" oninput="updateThreshold(this.value)">
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono">
+                        <span>60% (Low)</span>
+                        <span>75% (Standard)</span>
+                        <span>90% (Strict)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toolbar & Filter Options -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+            <div class="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-2 sm:pb-0">
+                <button onclick="setFilter('all')" id="filter-all" class="text-xs font-semibold px-4 py-2 rounded-xl bg-white/10 text-white border border-white/20 transition whitespace-nowrap">
+                    All Subjects (<span id="count-all">0</span>)
+                </button>
+                <button onclick="setFilter('danger')" id="filter-danger" class="text-xs font-semibold px-4 py-2 rounded-xl bg-white/[0.02] text-gray-400 hover:text-white border border-white/5 transition whitespace-nowrap flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    Below Target (<span id="count-danger">0</span>)
+                </button>
+                <button onclick="setFilter('safe')" id="filter-safe" class="text-xs font-semibold px-4 py-2 rounded-xl bg-white/[0.02] text-gray-400 hover:text-white border border-white/5 transition whitespace-nowrap flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Safe Zone (<span id="count-safe">0</span>)
+                </button>
+            </div>
+
+            <!-- Action buttons: Export, Load Demo, Reset -->
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button onclick="loadSampleData()" class="text-xs font-semibold px-3 py-2 rounded-xl bg-white/[0.04] text-gray-300 hover:text-white border border-white/10 hover:border-white/20 transition flex items-center gap-1.5" title="Load MITS Sample Subjects">
+                    <i class="fas fa-sync-alt"></i>
+                    <span>Demo Data</span>
+                </button>
+                <button onclick="exportData()" class="text-xs font-semibold px-3 py-2 rounded-xl bg-white/[0.04] text-gray-300 hover:text-white border border-white/10 hover:border-white/20 transition flex items-center gap-1.5" title="Export as JSON">
+                    <i class="fas fa-file-export"></i>
+                    <span class="hidden sm:inline">Export</span>
+                </button>
+                <button onclick="resetAllData()" class="text-xs font-semibold px-3 py-2 rounded-xl bg-white/[0.04] text-red-400 hover:text-red-300 border border-white/10 hover:border-red-500/30 transition flex items-center gap-1.5" title="Clear all data">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Subjects Grid -->
+        <div id="subjectsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+            <!-- Dynamically populated via JS -->
+        </div>
+
+        <!-- What-If Attendance Simulator Section -->
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 mb-12">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <i class="fas fa-calculator text-indigo-400 text-lg"></i>
+                        <h3 class="text-xl font-black text-white tracking-tight">Interactive Bunk Simulator</h3>
+                    </div>
+                    <p class="text-xs text-gray-400">Simulate future classes to plan leaves, events, or recovery sessions.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div class="lg:col-span-4 space-y-4">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-400 block mb-2">Select Target Subject</label>
+                        <select id="simSubjectSelect" class="w-full bg-[#121622] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500" onchange="runSimulation()">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-semibold text-gray-400 block mb-2">Attend Next</label>
+                            <div class="flex items-center gap-2">
+                                <button onclick="adjustSimAttend(-1)" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white font-bold text-sm">-</button>
+                                <input id="simAttendInput" type="number" min="0" value="3" class="w-full bg-[#121622] border border-white/10 rounded-lg py-1 px-2 text-center text-sm font-mono text-emerald-400 focus:outline-none" oninput="runSimulation()">
+                                <button onclick="adjustSimAttend(1)" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white font-bold text-sm">+</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-semibold text-gray-400 block mb-2">Bunk Next</label>
+                            <div class="flex items-center gap-2">
+                                <button onclick="adjustSimBunk(-1)" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white font-bold text-sm">-</button>
+                                <input id="simBunkInput" type="number" min="0" value="2" class="w-full bg-[#121622] border border-white/10 rounded-lg py-1 px-2 text-center text-sm font-mono text-red-400 focus:outline-none" oninput="runSimulation()">
+                                <button onclick="adjustSimBunk(1)" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white font-bold text-sm">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-8 p-6 rounded-2xl bg-white/[0.02] border border-white/5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
+                        <div>
+                            <span class="text-xs text-gray-400 block mb-1">Current Attendance</span>
+                            <span id="simCurrentPerc" class="text-2xl font-black font-mono text-white">0%</span>
+                            <span id="simCurrentCount" class="text-[11px] text-gray-500 block mt-1">0/0 classes</span>
+                        </div>
+                        <div class="border-y sm:border-y-0 sm:border-x border-white/5 py-4 sm:py-0">
+                            <span class="text-xs text-gray-400 block mb-1">Projected Attendance</span>
+                            <span id="simProjectedPerc" class="text-3xl font-black font-mono text-indigo-400">0%</span>
+                            <span id="simDiffLabel" class="text-[11px] font-bold block mt-1 text-emerald-400">+0.0%</span>
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-400 block mb-1">Status Verdict</span>
+                            <div id="simVerdictBadge" class="inline-block mt-1 status-safe text-xs font-bold px-3 py-1 rounded-full border">
+                                Safe Zone
+                            </div>
+                            <span id="simVerdictText" class="text-[11px] text-gray-400 block mt-2">Well above 75% target</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for Adding / Editing Subject -->
+    <div id="subjectModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8 border border-white/10 relative shadow-2xl">
+            <button onclick="closeSubjectModal()" class="absolute top-6 right-6 text-gray-400 hover:text-white">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+            <h3 class="text-xl font-black text-white mb-1" id="modalTitle">Add Subject</h3>
+            <p class="text-xs text-gray-400 mb-6">Enter subject details and initial attendance counts.</p>
+
+            <form id="subjectForm" onsubmit="saveSubject(event)" class="space-y-4">
+                <input type="hidden" id="editSubjectId">
+                <div>
+                    <label class="text-xs font-semibold text-gray-300 block mb-1.5">Subject Name *</label>
+                    <input type="text" id="modalSubName" required placeholder="e.g. Database Management Systems" class="w-full bg-[#121622] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-gray-300 block mb-1.5">Subject Code / Tag</label>
+                    <input type="text" id="modalSubCode" placeholder="e.g. 23CST102" class="w-full bg-[#121622] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-300 block mb-1.5">Classes Attended *</label>
+                        <input type="number" id="modalSubAttended" min="0" required value="20" class="w-full bg-[#121622] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-300 block mb-1.5">Total Classes *</label>
+                        <input type="number" id="modalSubTotal" min="1" required value="24" class="w-full bg-[#121622] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeSubjectModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-gray-400 hover:text-white hover:bg-white/5 transition">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-lg shadow-indigo-600/30">Save Subject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/5 py-8 text-center text-xs text-gray-600">
+        <p>MITS Smart Attendance Tracker & Optimizer • Designed for College Students</p>
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        const STORAGE_KEY = 'mits_attendance_data_v1';
+        const THRESHOLD_KEY = 'mits_attendance_threshold';
+
+        // Default Sample Subjects
+        const defaultSubjects = [
+            { id: 'sub_1', code: '23CST102', name: 'Database Management Systems', attended: 26, total: 30 },
+            { id: 'sub_2', code: '23CST103', name: 'Operating Systems', attended: 22, total: 32 },
+            { id: 'sub_3', code: '23CST104', name: 'Computer Networks', attended: 29, total: 34 },
+            { id: 'sub_4', code: '23AIML101', name: 'Machine Learning & AI', attended: 18, total: 28 },
+            { id: 'sub_5', code: '23ENG201', name: 'Design & Analysis of Algorithms', attended: 35, total: 40 },
+            { id: 'sub_6', code: '23HUM101', name: 'Universal Human Values', attended: 14, total: 15 }
+        ];
+
+        let subjects = [];
+        let targetThreshold = 75;
+        let currentFilter = 'all';
+
+        // Initialize Application
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            render();
+            populateSimulationDropdown();
+            runSimulation();
+        });
+
+        function loadFromStorage() {
+            const savedThreshold = localStorage.getItem(THRESHOLD_KEY);
+            if (savedThreshold) {
+                targetThreshold = parseInt(savedThreshold, 10);
+                document.getElementById('thresholdSlider').value = targetThreshold;
+                document.getElementById('thresholdValue').innerText = targetThreshold + '%';
+            }
+
+            const rawData = localStorage.getItem(STORAGE_KEY);
+            if (rawData) {
+                try {
+                    subjects = JSON.parse(rawData);
+                } catch (e) {
+                    subjects = [...defaultSubjects];
+                }
+            } else {
+                subjects = [...defaultSubjects];
+                saveToStorage();
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(subjects));
+        }
+
+        function updateThreshold(val) {
+            targetThreshold = parseInt(val, 10);
+            document.getElementById('thresholdValue').innerText = targetThreshold + '%';
+            localStorage.setItem(THRESHOLD_KEY, targetThreshold);
+            render();
+            runSimulation();
+        }
+
+        // Bunk & Recovery Calculations
+        function calculateMetrics(attended, total) {
+            if (total === 0) return { percentage: 0, safeBunks: 0, mustAttend: 0, status: 'safe' };
+            const perc = (attended / total) * 100;
+            const targetRatio = targetThreshold / 100;
+
+            let safeBunks = 0;
+            let mustAttend = 0;
+
+            if (perc >= targetThreshold) {
+                safeBunks = Math.floor((attended - targetRatio * total) / targetRatio);
+                if (safeBunks < 0) safeBunks = 0;
+            } else {
+                mustAttend = Math.ceil((targetRatio * total - attended) / (1 - targetRatio));
+                if (mustAttend < 0) mustAttend = 0;
+            }
+
+            let status = 'safe';
+            if (perc < targetThreshold - 10) {
+                status = 'danger';
+            } else if (perc < targetThreshold) {
+                status = 'warning';
+            }
+
+            return {
+                percentage: perc,
+                safeBunks,
+                mustAttend,
+                status
+            };
+        }
+
+        // Render UI
+        function render() {
+            let totalAttended = 0;
+            let totalConducted = 0;
+            let globalSafeBunks = 0;
+            let globalMustAttend = 0;
+
+            let countAll = subjects.length;
+            let countDanger = 0;
+            let countSafe = 0;
+
+            subjects.forEach(sub => {
+                totalAttended += sub.attended;
+                totalConducted += sub.total;
+                const m = calculateMetrics(sub.attended, sub.total);
+                globalSafeBunks += m.safeBunks;
+                globalMustAttend += m.mustAttend;
+                if (m.percentage < targetThreshold) {
+                    countDanger++;
+                } else {
+                    countSafe++;
+                }
+            });
+
+            // Update Counts in Filters
+            document.getElementById('count-all').innerText = countAll;
+            document.getElementById('count-danger').innerText = countDanger;
+            document.getElementById('count-safe').innerText = countSafe;
+
+            // Overall Percentage
+            const overallPerc = totalConducted > 0 ? (totalAttended / totalConducted) * 100 : 0;
+            document.getElementById('overallPercentage').innerText = overallPerc.toFixed(1) + '%';
+            document.getElementById('totalClassesLabel').innerText = `${totalAttended} / ${totalConducted} Attended`;
+            document.getElementById('totalSafeBunks').innerText = globalSafeBunks;
+            document.getElementById('totalMustAttend').innerText = globalMustAttend;
+
+            // Circular progress SVG
+            const circle = document.getElementById('overallCircle');
+            const circumference = 2 * Math.PI * 42; // ~263.89
+            circle.style.strokeDasharray = circumference;
+            const offset = circumference - (overallPerc / 100) * circumference;
+            circle.style.strokeDashoffset = isNaN(offset) ? circumference : Math.max(0, offset);
+
+            // Overall Status styling
+            const badge = document.getElementById('overallStatusBadge');
+            const title = document.getElementById('overallRecommendationTitle');
+            const desc = document.getElementById('overallRecommendationDesc');
+
+            if (overallPerc >= targetThreshold) {
+                circle.style.stroke = '#10b981';
+                badge.className = 'status-safe text-xs font-bold px-3 py-1 rounded-full border';
+                badge.innerHTML = '<i class="fas fa-shield-alt mr-1"></i> Safe Zone';
+                title.innerText = `You are ${globalSafeBunks > 0 ? globalSafeBunks + ' classes' : 'safely'} above threshold!`;
+                desc.innerText = `Your overall attendance is above ${targetThreshold}%. You have flexibility to miss upcoming classes without dropping below requirements.`;
+            } else if (overallPerc >= targetThreshold - 8) {
+                circle.style.stroke = '#f59e0b';
+                badge.className = 'status-warning text-xs font-bold px-3 py-1 rounded-full border';
+                badge.innerHTML = '<i class="fas fa-exclamation-triangle mr-1"></i> Warning Zone';
+                title.innerText = `Attend next ${globalMustAttend} classes to reach ${targetThreshold}%`;
+                desc.innerText = `You are slightly below your target. Do not bunk any more classes until your score recovers.`;
+            } else {
+                circle.style.stroke = '#ef4444';
+                badge.className = 'status-danger text-xs font-bold px-3 py-1 rounded-full border';
+                badge.innerHTML = '<i class="fas fa-skull-crossbones mr-1"></i> Critical Shortage';
+                title.innerText = `Urgent: Shortage of ${globalMustAttend} classes`;
+                desc.innerText = `Severe attendance deficit. You are at risk of condonation or detention. Mandatory regular attendance required immediately.`;
+            }
+
+            renderSubjectCards();
+        }
+
+        function renderSubjectCards() {
+            const container = document.getElementById('subjectsContainer');
+            container.innerHTML = '';
+
+            const filtered = subjects.filter(sub => {
+                const m = calculateMetrics(sub.attended, sub.total);
+                if (currentFilter === 'danger') return m.percentage < targetThreshold;
+                if (currentFilter === 'safe') return m.percentage >= targetThreshold;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-12 glass-panel rounded-3xl">
+                        <i class="fas fa-folder-open text-gray-500 text-4xl mb-3"></i>
+                        <h4 class="text-gray-300 font-bold text-base">No subjects match this filter</h4>
+                        <p class="text-xs text-gray-500 mt-1">Try switching tabs or click "Add Subject" to create one.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(sub => {
+                const m = calculateMetrics(sub.attended, sub.total);
+                let badgeClass = 'status-safe';
+                let badgeText = 'Safe';
+                let progressColor = 'bg-emerald-500';
+
+                if (m.status === 'danger') {
+                    badgeClass = 'status-danger';
+                    badgeText = 'Critical';
+                    progressColor = 'bg-red-500';
+                } else if (m.status === 'warning') {
+                    badgeClass = 'status-warning';
+                    badgeText = 'Borderline';
+                    progressColor = 'bg-amber-500';
+                }
+
+                let adviceHTML = '';
+                if (m.percentage >= targetThreshold) {
+                    adviceHTML = `<span class="text-emerald-400 font-semibold"><i class="fas fa-check-circle mr-1"></i>Can bunk ${m.safeBunks} class${m.safeBunks === 1 ? '' : 'es'}</span>`;
+                } else {
+                    adviceHTML = `<span class="text-red-400 font-semibold"><i class="fas fa-exclamation-circle mr-1"></i>Must attend next ${m.mustAttend} class${m.mustAttend === 1 ? '' : 'es'}</span>`;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'glass-panel rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between group';
+                card.innerHTML = `
+                    <div>
+                        <!-- Header -->
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <div>
+                                <span class="text-[10px] font-mono tracking-wider uppercase px-2 py-0.5 rounded bg-white/5 text-gray-400 border border-white/5">${sub.code || 'COURSE'}</span>
+                                <h4 class="text-base font-bold text-white mt-1.5 leading-snug group-hover:text-indigo-400 transition">${sub.name}</h4>
+                            </div>
+                            <span class="${badgeClass} text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex-shrink-0">
+                                ${badgeText}
+                            </span>
+                        </div>
+
+                        <!-- Progress Bar & Percentage -->
+                        <div class="mt-4 mb-4">
+                            <div class="flex items-baseline justify-between mb-1.5">
+                                <span class="text-2xl font-black font-mono ${m.status === 'danger' ? 'text-red-400' : (m.status === 'warning' ? 'text-amber-400' : 'text-emerald-400')}">
+                                    ${m.percentage.toFixed(1)}%
+                                </span>
+                                <span class="text-xs text-gray-400 font-mono">
+                                    ${sub.attended} / ${sub.total} classes
+                                </span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+                                <div class="${progressColor} h-full progress-bar-fill rounded-full" style="width: ${Math.min(100, m.percentage)}%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Advice line -->
+                        <div class="text-xs bg-white/[0.02] border border-white/5 rounded-xl px-3 py-2 text-center mb-5">
+                            ${adviceHTML}
+                        </div>
+                    </div>
+
+                    <!-- Quick Action Controls -->
+                    <div class="border-t border-white/5 pt-4">
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <button onclick="quickMark('${sub.id}', true)" class="btn-action flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 text-xs font-bold transition">
+                                <i class="fas fa-plus text-[10px]"></i> Attended
+                            </button>
+                            <button onclick="quickMark('${sub.id}', false)" class="btn-action flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-bold transition">
+                                <i class="fas fa-times text-[10px]"></i> Bunked
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-500 pt-1 px-1">
+                            <button onclick="openEditSubjectModal('${sub.id}')" class="hover:text-indigo-400 transition flex items-center gap-1">
+                                <i class="fas fa-edit text-[10px]"></i> Edit
+                            </button>
+                            <button onclick="quickUndo('${sub.id}')" class="hover:text-amber-400 transition flex items-center gap-1" title="Undo last class">
+                                <i class="fas fa-undo text-[10px]"></i> Undo
+                            </button>
+                            <button onclick="deleteSubject('${sub.id}')" class="hover:text-red-400 transition flex items-center gap-1" title="Delete subject">
+                                <i class="fas fa-trash text-[10px]"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Quick Marking
+        function quickMark(id, attended) {
+            const sub = subjects.find(s => s.id === id);
+            if (!sub) return;
+
+            if (!sub.history) sub.history = [];
+            sub.history.push({ attended: sub.attended, total: sub.total });
+
+            sub.total += 1;
+            if (attended) {
+                sub.attended += 1;
+            }
+
+            saveToStorage();
+            render();
+            runSimulation();
+        }
+
+        function quickUndo(id) {
+            const sub = subjects.find(s => s.id === id);
+            if (!sub || !sub.history || sub.history.length === 0) {
+                alert('No previous action to undo for this subject.');
+                return;
+            }
+            const prev = sub.history.pop();
+            sub.attended = prev.attended;
+            sub.total = prev.total;
+
+            saveToStorage();
+            render();
+            runSimulation();
+        }
+
+        // Filter Handling
+        function setFilter(filter) {
+            currentFilter = filter;
+            ['all', 'danger', 'safe'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = 'text-xs font-semibold px-4 py-2 rounded-xl bg-white/10 text-white border border-white/20 transition whitespace-nowrap';
+                } else {
+                    btn.className = 'text-xs font-semibold px-4 py-2 rounded-xl bg-white/[0.02] text-gray-400 hover:text-white border border-white/5 transition whitespace-nowrap';
+                }
+            });
+            renderSubjectCards();
+        }
+
+        // Modal Controls
+        function openAddSubjectModal() {
+            document.getElementById('modalTitle').innerText = 'Add Subject';
+            document.getElementById('editSubjectId').value = '';
+            document.getElementById('modalSubName').value = '';
+            document.getElementById('modalSubCode').value = '';
+            document.getElementById('modalSubAttended').value = '20';
+            document.getElementById('modalSubTotal').value = '24';
+            document.getElementById('subjectModal').classList.remove('hidden');
+        }
+
+        function openEditSubjectModal(id) {
+            const sub = subjects.find(s => s.id === id);
+            if (!sub) return;
+            document.getElementById('modalTitle').innerText = 'Edit Subject';
+            document.getElementById('editSubjectId').value = sub.id;
+            document.getElementById('modalSubName').value = sub.name;
+            document.getElementById('modalSubCode').value = sub.code || '';
+            document.getElementById('modalSubAttended').value = sub.attended;
+            document.getElementById('modalSubTotal').value = sub.total;
+            document.getElementById('subjectModal').classList.remove('hidden');
+        }
+
+        function closeSubjectModal() {
+            document.getElementById('subjectModal').classList.add('hidden');
+        }
+
+        function saveSubject(e) {
+            e.preventDefault();
+            const id = document.getElementById('editSubjectId').value;
+            const name = document.getElementById('modalSubName').value.trim();
+            const code = document.getElementById('modalSubCode').value.trim();
+            const attended = parseInt(document.getElementById('modalSubAttended').value, 10);
+            const total = parseInt(document.getElementById('modalSubTotal').value, 10);
+
+            if (attended > total) {
+                alert('Attended classes cannot exceed total classes conducted.');
+                return;
+            }
+
+            if (id) {
+                const sub = subjects.find(s => s.id === id);
+                if (sub) {
+                    sub.name = name;
+                    sub.code = code;
+                    sub.attended = attended;
+                    sub.total = total;
+                }
+            } else {
+                const newSub = {
+                    id: 'sub_' + Date.now(),
+                    code,
+                    name,
+                    attended,
+                    total,
+                    history: []
+                };
+                subjects.push(newSub);
+            }
+
+            saveToStorage();
+            closeSubjectModal();
+            render();
+            populateSimulationDropdown();
+            runSimulation();
+        }
+
+        function deleteSubject(id) {
+            if (confirm('Are you sure you want to delete this subject?')) {
+                subjects = subjects.filter(s => s.id !== id);
+                saveToStorage();
+                render();
+                populateSimulationDropdown();
+                runSimulation();
+            }
+        }
+
+        function loadSampleData() {
+            if (confirm('Load standard sample college subjects? (Replaces current list)')) {
+                subjects = JSON.parse(JSON.stringify(defaultSubjects));
+                saveToStorage();
+                render();
+                populateSimulationDropdown();
+                runSimulation();
+            }
+        }
+
+        function resetAllData() {
+            if (confirm('Clear all subjects from the tracker?')) {
+                subjects = [];
+                saveToStorage();
+                render();
+                populateSimulationDropdown();
+                runSimulation();
+            }
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                targetThreshold,
+                subjects
+            }, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `mits_attendance_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+        }
+
+        // What-If Simulation
+        function populateSimulationDropdown() {
+            const select = document.getElementById('simSubjectSelect');
+            select.innerHTML = '<option value="overall">All Subjects (Combined Semester)</option>';
+            subjects.forEach(sub => {
+                const opt = document.createElement('option');
+                opt.value = sub.id;
+                opt.innerText = `${sub.code ? sub.code + ' - ' : ''}${sub.name}`;
+                select.appendChild(opt);
+            });
+        }
+
+        function adjustSimAttend(delta) {
+            const inp = document.getElementById('simAttendInput');
+            inp.value = Math.max(0, parseInt(inp.value || 0, 10) + delta);
+            runSimulation();
+        }
+
+        function adjustSimBunk(delta) {
+            const inp = document.getElementById('simBunkInput');
+            inp.value = Math.max(0, parseInt(inp.value || 0, 10) + delta);
+            runSimulation();
+        }
+
+        function runSimulation() {
+            const selectedVal = document.getElementById('simSubjectSelect').value;
+            const extraAttend = parseInt(document.getElementById('simAttendInput').value || 0, 10);
+            const extraBunk = parseInt(document.getElementById('simBunkInput').value || 0, 10);
+            const totalExtra = extraAttend + extraBunk;
+
+            let curAttended = 0;
+            let curTotal = 0;
+
+            if (selectedVal === 'overall') {
+                subjects.forEach(s => {
+                    curAttended += s.attended;
+                    curTotal += s.total;
+                });
+            } else {
+                const sub = subjects.find(s => s.id === selectedVal);
+                if (sub) {
+                    curAttended = sub.attended;
+                    curTotal = sub.total;
+                }
+            }
+
+            const curPerc = curTotal > 0 ? (curAttended / curTotal) * 100 : 0;
+            const projAttended = curAttended + extraAttend;
+            const projTotal = curTotal + totalExtra;
+            const projPerc = projTotal > 0 ? (projAttended / projTotal) * 100 : 0;
+
+            document.getElementById('simCurrentPerc').innerText = curPerc.toFixed(1) + '%';
+            document.getElementById('simCurrentCount').innerText = `${curAttended}/${curTotal} classes`;
+            document.getElementById('simProjectedPerc').innerText = projPerc.toFixed(1) + '%';
+
+            const diff = projPerc - curPerc;
+            const diffEl = document.getElementById('simDiffLabel');
+            if (diff >= 0) {
+                diffEl.innerText = `+${diff.toFixed(1)}% Gain`;
+                diffEl.className = 'text-[11px] font-bold block mt-1 text-emerald-400';
+            } else {
+                diffEl.innerText = `${diff.toFixed(1)}% Drop`;
+                diffEl.className = 'text-[11px] font-bold block mt-1 text-red-400';
+            }
+
+            const verdictBadge = document.getElementById('simVerdictBadge');
+            const verdictText = document.getElementById('simVerdictText');
+
+            if (projPerc >= targetThreshold) {
+                verdictBadge.className = 'inline-block mt-1 status-safe text-xs font-bold px-3 py-1 rounded-full border';
+                verdictBadge.innerText = 'Safe Zone';
+                verdictText.innerText = `Meets your ${targetThreshold}% requirement`;
+            } else if (projPerc >= targetThreshold - 8) {
+                verdictBadge.className = 'inline-block mt-1 status-warning text-xs font-bold px-3 py-1 rounded-full border';
+                verdictBadge.innerText = 'Borderline Warning';
+                verdictText.innerText = `Below ${targetThreshold}% threshold`;
+            } else {
+                verdictBadge.className = 'inline-block mt-1 status-danger text-xs font-bold px-3 py-1 rounded-full border';
+                verdictBadge.innerText = 'Detention Risk';
+                verdictText.innerText = `Critical attendance deficit`;
+            }
+        }
+    </script>
+</body>
+</html>

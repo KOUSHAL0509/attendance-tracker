@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Attendance">
+    <title>Live Attendance - iOS App</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        /* iOS Status Bar */
+        .status-bar {
+            height: env(safe-area-inset-top, 44px);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        /* Header */
+        .app-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 16px 20px;
+            padding-top: max(16px, env(safe-area-inset-top));
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .app-title {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+        
+        .refresh-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .refresh-btn:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .refresh-btn.spinning {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        .student-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .student-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .student-details h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        
+        .student-details p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        /* Live Indicator */
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.15);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 12px;
+        }
+        
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #00ff00;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        /* Overall Stats */
+        .overall-stats {
+            background: #1c1c1e;
+            padding: 16px 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        
+        .stat-box {
+            text-align: center;
+            padding: 12px;
+            background: #2c2c2e;
+            border-radius: 12px;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        
+        .stat-value.success { color: #34c759; }
+        .stat-value.danger { color: #ff3b30; }
+        .stat-value.warning { color: #ff9500; }
+        
+        .stat-label {
+            font-size: 11px;
+            color: #8e8e93;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Today's Classes */
+        .today-section {
+            padding: 20px;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+        
+        .date-badge {
+            background: #2c2c2e;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #8e8e93;
+        }
+        
+        /* Class Cards */
+        .class-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .class-card {
+            background: #1c1c1e;
+            border-radius: 16px;
+            padding: 16px;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .class-card.present {
+            border-color: #34c759;
+            background: linear-gradient(135deg, rgba(52,199,89,0.1) 0%, rgba(52,199,89,0.05) 100%);
+        }
+        
+        .class-card.absent {
+            border-color: #ff3b30;
+            background: linear-gradient(135deg, rgba(255,59,48,0.1) 0%, rgba(255,59,48,0.05) 100%);
+        }
+        
+        .class-card.pending {
+            border-color: #8e8e93;
+        }
+        
+        .class-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 12px;
+        }
+        
+        .class-time {
+            font-size: 13px;
+            color: #8e8e93;
+            margin-bottom: 4px;
+        }
+        
+        .class-name {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .class-code {
+            font-size: 12px;
+            color: #8e8e93;
+        }
+        
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .status-badge.present {
+            background: #34c759;
+            color: #fff;
+        }
+        
+        .status-badge.absent {
+            background: #ff3b30;
+            color: #fff;
+        }
+        
+        .status-badge.pending {
+            background: #8e8e93;
+            color: #fff;
+        }
+        
+        .class-details {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #2c2c2e;
+        }
+        
+        .detail-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8e8e93;
+        }
+        
+        /* Live Update Animation */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .class-card.new-update {
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        
+        .empty-text {
+            color: #8e8e93;
+            font-size: 16px;
+        }
+        
+        /* Bottom Safe Area */
+        .bottom-safe-area {
+            height: env(safe-area-inset-bottom, 20px);
+            background: #000;
+        }
+        
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .loading-overlay.active {
+            display: flex;
+        }
+        
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #2c2c2e;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <!-- Status Bar -->
+    <div class="status-bar"></div>
+    
+    <!-- Header -->
+    <div class="app-header">
+        <div class="header-top">
+            <div class="app-title">📊 Live Attendance</div>
+            <button class="refresh-btn" onclick="refreshAttendance()">🔄</button>
+        </div>
+        
+        <div class="student-info">
+            <div class="student-avatar">P</div>
+            <div class="student-details">
+                <h2>Prudhviraj</h2>
+                <p>Roll: 24691A28C9</p>
+            </div>
+        </div>
+        
+        <div class="live-indicator">
+            <div class="live-dot"></div>
+            <span>LIVE - Auto-updating</span>
+        </div>
+    </div>
+    
+    <!-- Overall Stats -->
+    <div class="overall-stats">
+        <div class="stat-box">
+            <div class="stat-value success" id="totalPresent">0</div>
+            <div class="stat-label">Present</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value danger" id="totalAbsent">0</div>
+            <div class="stat-label">Absent</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value warning" id="overallPercent">0%</div>
+            <div class="stat-label">Overall</div>
+        </div>
+    </div>
+    
+    <!-- Today's Classes -->
+    <div class="today-section">
+        <div class="section-header">
+            <div class="section-title">Today's Classes</div>
+            <div class="date-badge" id="currentDate"></div>
+        </div>
+        
+        <div class="class-list" id="classList">
+            <!-- Classes will be injected here -->
+        </div>
+    </div>
+    
+    <!-- Bottom Safe Area -->
+    <div class="bottom-safe-area"></div>
+    
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loader"></div>
+    </div>
+    
+    <!-- Socket.IO Client -->
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    
+    <script>
+        // Get credentials from sessionStorage
+        const username = sessionStorage.getItem('username');
+        const password = sessionStorage.getItem('password');
+        
+        // Redirect to login if no credentials
+        if (!username || !password) {
+            window.location.href = '/mobile-live-login';
+        }
+        
+        // Initialize Socket.IO connection
+        const socket = io();
+        
+        socket.on('connect', function() {
+            console.log('✅ Connected to live attendance server');
+            
+            // Request initial attendance data with credentials
+            socket.emit('request_attendance', {
+                username: username,
+                password: password
+            });
+        });
+        
+        socket.on('connected', function(data) {
+            console.log('Server says:', data.data);
+        });
+        
+        socket.on('attendance_update', function(data) {
+            console.log('📊 Attendance update received:', data);
+            if (data.attendance) {
+                // Update todaysClasses with real data
+                todaysClasses = data.attendance.map((item, index) => ({
+                    id: index + 1,
+                    name: item.subject,
+                    code: item.subject.substring(0, 6).toUpperCase(),
+                    time: item.time || 'N/A',
+                    teacher: 'Faculty',
+                    room: 'Classroom',
+                    status: item.status.toLowerCase(),
+                    markedAt: new Date(item.date).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    }),
+                    percentage: item.percentage
+                }));
+                
+                renderClasses();
+                updateStats();
+            }
+        });
+        
+        socket.on('attendance_change', function(data) {
+            console.log('🆕 Attendance changed:', data);
+            
+            // Show notification
+            showNotification(data);
+            
+            // Request fresh data
+            socket.emit('request_attendance', {
+                username: username,
+                password: password
+            });
+        });
+        
+        socket.on('error', function(data) {
+            console.error('❌ Error:', data);
+            alert('Error: ' + data.message);
+        });
+        
+        socket.on('disconnect', function() {
+            console.log('❌ Disconnected from server');
+        });
+        
+        // Sample data structure (will be replaced with real data from IMS)
+        let todaysClasses = [];
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDate();
+            renderClasses();
+            updateStats();
+            startAutoRefresh();
+        });
+        
+        // Update current date
+        function updateDate() {
+            const options = { weekday: 'short', month: 'short', day: 'numeric' };
+            const date = new Date().toLocaleDateString('en-US', options);
+            document.getElementById('currentDate').textContent = date;
+        }
+        
+        // Render classes
+        function renderClasses() {
+            const classList = document.getElementById('classList');
+            classList.innerHTML = '';
+            
+            if (todaysClasses.length === 0) {
+                classList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📅</div>
+                        <div class="empty-text">No classes today</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            todaysClasses.forEach(cls => {
+                const card = createClassCard(cls);
+                classList.appendChild(card);
+            });
+        }
+        
+        // Create class card
+        function createClassCard(cls) {
+            const card = document.createElement('div');
+            card.className = `class-card ${cls.status}`;
+            card.id = `class-${cls.id}`;
+            
+            let statusIcon = '⏳';
+            let statusText = 'Pending';
+            
+            if (cls.status === 'present') {
+                statusIcon = '✓';
+                statusText = 'Present';
+            } else if (cls.status === 'absent') {
+                statusIcon = '✗';
+                statusText = 'Absent';
+            }
+            
+            card.innerHTML = `
+                <div class="class-header">
+                    <div>
+                        <div class="class-time">${cls.time}</div>
+                        <div class="class-name">${cls.name}</div>
+                        <div class="class-code">${cls.code}</div>
+                    </div>
+                    <div class="status-badge ${cls.status}">
+                        <span>${statusIcon}</span>
+                        <span>${statusText}</span>
+                    </div>
+                </div>
+                <div class="class-details">
+                    <div class="detail-item">
+                        <span>👨‍🏫</span>
+                        <span>${cls.teacher}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>📍</span>
+                        <span>${cls.room}</span>
+                    </div>
+                    ${cls.markedAt ? `
+                    <div class="detail-item">
+                        <span>🕒</span>
+                        <span>${cls.markedAt}</span>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+            
+            return card;
+        }
+        
+        // Update statistics
+        function updateStats() {
+            const present = todaysClasses.filter(c => c.status === 'present').length;
+            const absent = todaysClasses.filter(c => c.status === 'absent').length;
+            const total = present + absent;
+            const percent = total > 0 ? Math.round((present / total) * 100) : 0;
+            
+            document.getElementById('totalPresent').textContent = present;
+            document.getElementById('totalAbsent').textContent = absent;
+            document.getElementById('overallPercent').textContent = percent + '%';
+        }
+        
+        // Simulate live attendance update (This would be WebSocket in real app)
+        function simulateLiveUpdate() {
+            const pendingClasses = todaysClasses.filter(c => c.status === 'pending');
+            
+            if (pendingClasses.length > 0 && Math.random() > 0.7) {
+                const randomClass = pendingClasses[Math.floor(Math.random() * pendingClasses.length)];
+                const isPresent = Math.random() > 0.3;
+                
+                randomClass.status = isPresent ? 'present' : 'absent';
+                randomClass.markedAt = new Date().toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                // Update UI with animation
+                const card = document.getElementById(`class-${randomClass.id}`);
+                if (card) {
+                    card.classList.add('new-update');
+                    card.remove();
+                    setTimeout(() => {
+                        renderClasses();
+                        updateStats();
+                        showNotification(randomClass);
+                    }, 100);
+                }
+            }
+        }
+        
+        // Show notification
+        function showNotification(cls) {
+            // iOS-style haptic feedback (if available)
+            if (window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(50);
+            }
+            
+            // You could add iOS notification here
+            console.log(`Attendance marked: ${cls.name} - ${cls.status}`);
+        }
+        
+        // Refresh attendance
+        function refreshAttendance() {
+            const btn = document.querySelector('.refresh-btn');
+            btn.classList.add('spinning');
+            
+            // Request updated attendance via WebSocket
+            socket.emit('request_attendance', {
+                username: username,
+                password: password
+            });
+            
+            setTimeout(() => {
+                btn.classList.remove('spinning');
+            }, 1000);
+        }
+        
+        // Auto-refresh every 30 seconds via WebSocket
+        function startAutoRefresh() {
+            setInterval(() => {
+                socket.emit('request_attendance', {
+                    username: username,
+                    password: password
+                });
+            }, 30000); // 30 seconds
+        }
+        
+        // Add to Home Screen prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+        });
+    </script>
+</body>
+</html>

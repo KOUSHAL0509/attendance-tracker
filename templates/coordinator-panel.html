@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coordinator Console | MITS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000;
+            color: #fff;
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .counter-ring {
+            width: 140px;
+            height: 140px;
+            border-radius: 100%;
+            border: 4px solid rgba(255, 255, 255, 0.06);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .counter-ring-fill {
+            position: absolute;
+            inset: -4px;
+            border-radius: 100%;
+            border: 4px solid transparent;
+            border-top-color: #22c55e;
+            transition: transform 0.5s ease;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 1000;
+            background: #22c55e;
+            color: black;
+            padding: 1rem 1.5rem;
+            border-radius: 1rem;
+            font-weight: 600;
+            font-size: 14px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        @keyframes checkmark {
+            0% {
+                transform: scale(0);
+            }
+
+            50% {
+                transform: scale(1.2);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .check-animate {
+            animation: checkmark 0.5s ease forwards;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+    <div class="bg-grid"></div>
+    <div id="toast" class="toast"><i class="fas fa-check-circle mr-2"></i><span id="toast-msg"></span></div>
+
+    <!-- Navbar -->
+    <nav class="border-b border-white/10 bg-black/50 backdrop-blur-xl sticky top-0 z-50">
+        <div class="container mx-auto px-6 h-20 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 border border-white/20 rounded-xl flex items-center justify-center text-white">
+                    <i class="fas fa-terminal"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">Coordinator<span class="text-gray-500">Console</span>
+                    </h1>
+                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">On-site Attendance Verification</p>
+                </div>
+            </div>
+            <div id="session-info" class="hidden text-xs text-gray-500 font-mono">
+                <i class="fas fa-circle text-green-500 text-[8px] mr-1 animate-pulse"></i> SESSION ACTIVE — <span
+                    id="coord-event-name"></span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-6 py-12 max-w-4xl flex-1">
+
+        <!-- Login Form -->
+        <div id="login-section" class="max-w-md mx-auto">
+            <div class="border border-white/10 rounded-3xl p-10 bg-zinc-900/30 backdrop-blur-xl text-center">
+                <div
+                    class="w-20 h-20 bg-white/5 border border-white/10 rounded-full mx-auto flex items-center justify-center mb-8">
+                    <i class="fas fa-fingerprint text-3xl text-gray-400"></i>
+                </div>
+                <h2 class="text-2xl font-black mb-2">Access Console</h2>
+                <p class="text-gray-500 text-sm mb-10">Enter the credentials provided by your HOD</p>
+
+                <form id="login-form" class="space-y-6 text-left">
+                    <div>
+                        <label class="block text-xs uppercase font-bold text-gray-500 mb-2">Username</label>
+                        <input type="text" id="login-user"
+                            class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none font-mono"
+                            placeholder="coord_01" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase font-bold text-gray-500 mb-2">Secure PIN</label>
+                        <input type="password" id="login-pin"
+                            class="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:border-white outline-none font-mono"
+                            placeholder="****" required>
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-white text-black font-bold py-4 rounded-xl uppercase tracking-widest hover:bg-gray-200 transition-colors text-sm">
+                        <i class="fas fa-sign-in-alt mr-2"></i> Authenticate
+                    </button>
+                    <div id="login-error" class="hidden text-center text-red-400 text-sm mt-2"></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Console View (hidden until login) -->
+        <div id="console-section" class="hidden">
+
+            <!-- Live Counter -->
+            <div class="flex items-center justify-center gap-10 mb-12">
+                <div class="counter-ring">
+                    <div class="counter-ring-fill" id="ring-fill" style="transform: rotate(0deg)"></div>
+                    <span class="text-4xl font-black" id="marked-count">0</span>
+                    <span class="text-xs text-gray-500 uppercase tracking-widest">Marked</span>
+                </div>
+                <div class="text-center">
+                    <p class="text-6xl font-black text-gray-700">/</p>
+                </div>
+                <div class="counter-ring">
+                    <span class="text-4xl font-black text-gray-400" id="total-count">0</span>
+                    <span class="text-xs text-gray-500 uppercase tracking-widest">Total</span>
+                </div>
+            </div>
+
+            <!-- Student List -->
+            <div class="border border-white/10 rounded-2xl overflow-hidden">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="text-xs uppercase text-gray-500 border-b border-white/10 bg-zinc-900/50">
+                            <th class="p-5 font-bold tracking-wider">Student</th>
+                            <th class="p-5 font-bold tracking-wider">Ticket</th>
+                            <th class="p-5 font-bold tracking-wider text-center">Status</th>
+                            <th class="p-5 font-bold tracking-wider text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="students-body" class="divide-y divide-white/5">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let coordToken = null;
+        let eventId = null;
+        let students = [];
+
+        function showToast(msg) {
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast').classList.add('show');
+            setTimeout(() => document.getElementById('toast').classList.remove('show'), 3000);
+        }
+
+        // LOGIN
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-user').value;
+            const pin = document.getElementById('login-pin').value;
+
+            try {
+                const res = await fetch('/api/events/coordinator/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, pin })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    coordToken = data.access_token || `${username}:${pin}`;
+                    eventId = data.event_id;
+                    document.getElementById('login-section').classList.add('hidden');
+                    document.getElementById('console-section').classList.remove('hidden');
+                    document.getElementById('session-info').classList.remove('hidden');
+                    document.getElementById('coord-event-name').textContent = data.event_name || `Event #${eventId}`;
+                    loadStudents();
+                } else {
+                    document.getElementById('login-error').textContent = data.error || 'Invalid credentials';
+                    document.getElementById('login-error').classList.remove('hidden');
+                }
+            } catch (e) {
+                alert('Connection error');
+            }
+        });
+
+        // LOAD APPROVED STUDENTS
+        async function loadStudents() {
+            try {
+                const res = await fetch(`/api/events/registrations/${eventId}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    // Only show approved registrations
+                    students = data.registrations.filter(r => r.approval_status === 'approved');
+                    renderStudents();
+                    updateCounter();
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function renderStudents() {
+            const tbody = document.getElementById('students-body');
+            tbody.innerHTML = '';
+
+            if (students.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-8 text-center text-gray-600">No approved students found for this event</td></tr>';
+                return;
+            }
+
+            students.forEach(s => {
+                const marked = s.attendance_marked;
+                const actionCell = marked
+                    ? `<span class="text-green-400 font-bold text-xs uppercase tracking-widest check-animate"><i class="fas fa-check-circle mr-1"></i>Present</span>`
+                    : `<button onclick="markPresent('${s.student_id}', ${s.id})" class="bg-white text-black font-bold text-xs px-5 py-2 rounded-lg uppercase tracking-widest hover:bg-gray-200 transition-colors">Mark Present</button>`;
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-white/5 transition-colors ${marked ? 'opacity-50' : ''}" id="row-${s.id}">
+                        <td class="p-5">
+                            <span class="font-mono text-sm">${s.student_id}</span>
+                        </td>
+                        <td class="p-5 text-sm text-gray-500 font-mono">${s.ticket_number}</td>
+                        <td class="p-5 text-center">
+                            <span class="text-xs font-bold uppercase tracking-widest ${marked ? 'text-green-400' : 'text-gray-500'}">${marked ? '✓ VERIFIED' : '— WAITING'}</span>
+                        </td>
+                        <td class="p-5 text-right" id="action-${s.id}">${actionCell}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // MARK PRESENT
+        async function markPresent(studentId, regId) {
+            try {
+                const res = await fetch('/api/events/mark-attendance', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        student_id: studentId,
+                        event_id: eventId,
+                        coordinator_token: coordToken
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    // Update UI
+                    const student = students.find(s => s.id === regId);
+                    if (student) student.attendance_marked = true;
+
+                    const actionCell = document.getElementById(`action-${regId}`);
+                    actionCell.innerHTML = `<span class="text-green-400 font-bold text-xs uppercase tracking-widest check-animate"><i class="fas fa-check-circle mr-1"></i>Present</span>`;
+
+                    const row = document.getElementById(`row-${regId}`);
+                    row.classList.add('opacity-50');
+                    row.querySelector('td:nth-child(3) span').textContent = '✓ VERIFIED';
+                    row.querySelector('td:nth-child(3) span').classList.remove('text-gray-500');
+                    row.querySelector('td:nth-child(3) span').classList.add('text-green-400');
+
+                    updateCounter();
+                    showToast(`${studentId} marked present!`);
+                } else {
+                    alert(data.error);
+                }
+            } catch (e) { alert('Error marking attendance'); }
+        }
+
+        // UPDATE COUNTER
+        function updateCounter() {
+            const marked = students.filter(s => s.attendance_marked).length;
+            const total = students.length;
+            document.getElementById('marked-count').textContent = marked;
+            document.getElementById('total-count').textContent = total;
+
+            // Rotate fill ring
+            const deg = total > 0 ? (marked / total) * 360 : 0;
+            document.getElementById('ring-fill').style.transform = `rotate(${deg}deg)`;
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Optimizer • Smart Dashboard</title>
+    {%- if show_ads %}
+    <meta name="google-adsense-account" content="ca-pub-9236610331494664">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664" crossorigin="anonymous"></script>
+    {%- endif %}
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js for beautiful charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            /* Vibrant Modern Theme */
+            --bg-primary: #0a0b0d;
+            --bg-secondary: #12141a;
+            --bg-tertiary: #1a1d26;
+            --bg-card: #1e2230;
+            
+            /* Gradient Colors */
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --gradient-4: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            --gradient-5: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            
+            /* Status Colors */
+            --color-success: #10b981;
+            --color-warning: #f59e0b;
+            --color-danger: #ef4444;
+            --color-info: #3b82f6;
+            
+            /* Text */
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            /* Borders */
+            --border-color: rgba(255, 255, 255, 0.1);
+            
+            /* Shadows */
+            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
+            --shadow-glow: 0 0 20px rgba(102, 126, 234, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated Background */
+        .background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .background-gradient {
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 20% 50%, rgba(102, 126, 234, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(240, 147, 251, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 20%, rgba(67, 233, 123, 0.1) 0%, transparent 50%);
+            animation: gradient-shift 20s ease infinite;
+        }
+
+        @keyframes gradient-shift {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(-50px, -50px); }
+        }
+
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            transition: opacity 0.5s, visibility 0.5s;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-logo {
+            font-size: 80px;
+            filter: drop-shadow(0 0 20px rgba(102, 126, 234, 0.6));
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .loading-text {
+            margin-top: 24px;
+            font-size: 24px;
+            font-weight: 600;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .loading-bar {
+            margin-top: 30px;
+            width: 200px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .loading-bar-fill {
+            height: 100%;
+            background: var(--gradient-1);
+            width: 60%;
+            animation: loading 1.5s ease-in-out infinite;
+        }
+
+        @keyframes loading {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(350%); }
+        }
+
+        /* Container */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            background: rgba(30, 34, 48, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 24px 32px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow-md);
+            position: sticky;
+            top: 20px;
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-icon {
+            font-size: 48px;
+            filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
+        }
+
+        .header-info h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 4px;
+        }
+
+        .header-info p {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: none;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--gradient-1);
+            color: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: rgba(30, 34, 48, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: var(--shadow-md);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+
+        .stat-card.success::before { background: var(--color-success); }
+        .stat-card.warning::before { background: var(--color-warning); }
+        .stat-card.danger::before { background: var(--color-danger); }
+        .stat-card.info::before { background: var(--color-info); }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            opacity: 0.6;
+        }
+
+        .stat-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 48px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .stat-sublabel {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .stat-progress {
+            margin-top: 16px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .stat-progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        .stat-progress-fill.success { background: var(--color-success); }
+        .stat-progress-fill.warning { background: var(--color-warning); }
+        .stat-progress-fill.danger { background: var(--color-danger); }
+
+        /* AI Message Banner */
+        .ai-banner {
+            background: rgba(30, 34, 48, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 24px 32px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-md);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .ai-icon {
+            font-size: 48px;
+            filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
+        }
+
+        .ai-content h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .ai-message {
+            font-size: 16px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Main Content Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Section Card */
+        .section-card {
+            background: rgba(30, 34, 48, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: rgba(102, 126, 234, 0.2);
+            color: #667eea;
+        }
+
+        /* Subject List */
+        .subject-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .subject-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .subject-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            transform: translateX(4px);
+        }
+
+        .subject-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .subject-name {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .subject-code {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .subject-percentage {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .subject-stats {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-top: 12px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .subject-progress {
+            margin-top: 12px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .subject-progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 1s ease;
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+        }
+
+        /* Today's Classes */
+        .classes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .class-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-left: 4px solid;
+            border-radius: 12px;
+            padding: 16px;
+            transition: all 0.3s;
+        }
+
+        .class-item.must-attend {
+            border-left-color: var(--color-danger);
+        }
+
+        .class-item.can-bunk {
+            border-left-color: var(--color-success);
+        }
+
+        .class-item.risky {
+            border-left-color: var(--color-warning);
+        }
+
+        .class-time {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .class-subject {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .class-recommendation {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+        }
+
+        .class-recommendation.must-attend {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        .class-recommendation.can-bunk {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .class-recommendation.risky {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        /* XP Card */
+        .xp-card {
+            text-align: center;
+            padding: 32px 24px;
+        }
+
+        .xp-level {
+            font-size: 72px;
+            margin-bottom: 16px;
+        }
+
+        .xp-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .xp-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        .xp-bar {
+            height: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .xp-bar-fill {
+            height: 100%;
+            background: var(--gradient-1);
+            border-radius: 6px;
+            transition: width 1s ease;
+        }
+
+        .xp-text {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Achievements */
+        .achievements-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .achievement {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .achievement:hover {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .achievement.locked {
+            opacity: 0.3;
+            filter: grayscale(1);
+        }
+
+        .achievement-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .achievement-name {
+            font-size: 11px;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 12px;
+            }
+
+            .header {
+                padding: 16px 20px;
+                flex-direction: column;
+                gap: 16px;
+            }
+
+            .header-left {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .header-actions {
+                width: 100%;
+            }
+
+            .header-actions .btn {
+                flex: 1;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stat-value {
+                font-size: 36px;
+            }
+
+            .ai-banner {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .section-card {
+                padding: 20px;
+            }
+        }
+
+        /* Animations */
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .slide-in-left {
+            animation: slideInLeft 0.5s ease-out;
+        }
+
+        @keyframes slideInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Scroll Animations */
+        [data-animate] {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.6s ease-out;
+        }
+
+        [data-animate].visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="background">
+        <div class="background-gradient"></div>
+        <div class="grid-overlay"></div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loading-logo">📊</div>
+        <div class="loading-text">Loading Your Dashboard</div>
+        <div class="loading-bar">
+            <div class="loading-bar-fill"></div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Header -->
+        <div class="header" data-animate>
+            <div class="header-left">
+                <div class="header-icon">📊</div>
+                <div class="header-info">
+                    <h1>Attendance Optimizer</h1>
+                    <p id="studentName">Loading...</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="window.location.href='/analytics'">
+                    📊 Analytics
+                </button>
+                <button class="btn btn-secondary" onclick="refreshData()">
+                    🔄 Refresh
+                </button>
+                <button class="btn btn-primary" onclick="exportData()">
+                    📥 Export
+                </button>
+                <button class="btn btn-secondary" onclick="logout()">
+                    🚪 Logout
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid" data-animate>
+            <div class="stat-card success" id="overallCard">
+                <div class="stat-header">
+                    <span class="stat-label">Overall Attendance</span>
+                    <span class="stat-icon">📈</span>
+                </div>
+                <div class="stat-value" id="overallPercentage">--</div>
+                <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
+                <div class="stat-progress">
+                    <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="stat-card info" id="todayCard">
+                <div class="stat-header">
+                    <span class="stat-label">Today's Classes</span>
+                    <span class="stat-icon">📅</span>
+                </div>
+                <div class="stat-value" id="todayCount">--</div>
+                <div class="stat-sublabel">Classes scheduled</div>
+            </div>
+
+            <div class="stat-card warning" id="lowCard">
+                <div class="stat-header">
+                    <span class="stat-label">Need Attention</span>
+                    <span class="stat-icon">⚠️</span>
+                </div>
+                <div class="stat-value" id="lowCount">--</div>
+                <div class="stat-sublabel">Subjects below 75%</div>
+            </div>
+
+            <div class="stat-card danger" id="streakCard">
+                <div class="stat-header">
+                    <span class="stat-label">Current Streak</span>
+                    <span class="stat-icon">🔥</span>
+                </div>
+                <div class="stat-value" id="streakDays">--</div>
+                <div class="stat-sublabel">Days of good attendance</div>
+            </div>
+        </div>
+
+        <!-- AI Message Banner -->
+        <div class="ai-banner" data-animate id="aiBanner">
+            <div class="ai-icon">🤖</div>
+            <div class="ai-content">
+                <h3>AI Bunk Advisor</h3>
+                <div class="ai-message" id="aiMessage">Analyzing your attendance...</div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="main-grid">
+            <!-- Left Column: Subjects & Chart -->
+            <div>
+                <!-- Subjects Section -->
+                <div class="section-card fade-in" data-animate>
+                    <div class="section-header">
+                        <div class="section-title">
+                            📚 My Subjects
+                            <span class="section-badge" id="subjectCount">0 subjects</span>
+                        </div>
+                    </div>
+                    <div class="subject-list" id="subjectList">
+                        <!-- Subjects will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Chart Section -->
+                <div class="section-card fade-in" data-animate style="margin-top: 24px;">
+                    <div class="section-header">
+                        <div class="section-title">📊 Attendance Trends</div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Today's Classes & XP -->
+            <div>
+                <!-- Today's Classes -->
+                <div class="section-card fade-in" data-animate>
+                    <div class="section-header">
+                        <div class="section-title">⏰ Today's Schedule</div>
+                    </div>
+                    <div class="classes-list" id="todayClasses">
+                        <p style="color: var(--text-secondary); text-align: center;">Loading today's classes...</p>
+                    </div>
+                </div>
+
+                <!-- XP & Level -->
+                <div class="section-card xp-card fade-in" data-animate style="margin-top: 24px;">
+                    <div class="xp-level">⭐</div>
+                    <div class="xp-title" id="xpLevel">Level 1</div>
+                    <div class="xp-subtitle" id="xpTitle">Attendance Warrior</div>
+                    <div class="xp-bar">
+                        <div class="xp-bar-fill" id="xpProgress" style="width: 0%"></div>
+                    </div>
+                    <div class="xp-text" id="xpText">0 / 100 XP</div>
+                </div>
+
+                <!-- Achievements -->
+                <div class="section-card fade-in" data-animate style="margin-top: 24px;">
+                    <div class="section-header">
+                        <div class="section-title">🏆 Achievements</div>
+                    </div>
+                    <div class="achievements-grid">
+                        <div class="achievement">
+                            <div class="achievement-icon">🎯</div>
+                            <div class="achievement-name">First Login</div>
+                        </div>
+                        <div class="achievement locked">
+                            <div class="achievement-icon">📈</div>
+                            <div class="achievement-name">75% Club</div>
+                        </div>
+                        <div class="achievement locked">
+                            <div class="achievement-icon">💯</div>
+                            <div class="achievement-name">Perfect Week</div>
+                        </div>
+                        <div class="achievement locked">
+                            <div class="achievement-icon">🔥</div>
+                            <div class="achievement-name">10 Day Streak</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let attendanceData = null;
+        let attendanceChart = null;
+
+        // Initialize on page load
+        window.addEventListener('load', async () => {
+            // Check if logged in
+            const credentials = localStorage.getItem('gemsCredentials');
+            if (!credentials) {
+                window.location.href = '/';
+                return;
+            }
+
+            // Load data
+            await loadDashboardData();
+            
+            // Hide loading screen
+            setTimeout(() => {
+                document.getElementById('loadingScreen').classList.add('hidden');
+            }, 1000);
+
+            // Initialize scroll animations
+            initScrollAnimations();
+        });
+
+        // Load dashboard data
+        async function loadDashboardData() {
+            const credentials = JSON.parse(localStorage.getItem('gemsCredentials'));
+            
+            try {
+                const response = await fetch('/api/gems-scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(credentials)
+                });
+
+                if (response.ok) {
+                    attendanceData = await response.json();
+                    renderDashboard();
+                } else {
+                    alert('Failed to load attendance data. Please login again.');
+                    logout();
+                }
+            } catch (error) {
+                console.error('Error loading data:', error);
+                alert('Network error. Please check your connection.');
+            }
+        }
+
+        // Render dashboard
+        function renderDashboard() {
+            if (!attendanceData) return;
+
+            // Update student name
+            document.getElementById('studentName').textContent = attendanceData.student.name;
+
+            // Update stats
+            const overall = attendanceData.overallAttendance;
+            document.getElementById('overallPercentage').textContent = overall.percentage + '%';
+            document.getElementById('overallStats').textContent = `${overall.attended} / ${overall.conducted} classes`;
+            document.getElementById('overallProgress').style.width = overall.percentage + '%';
+
+            // Update overall card status
+            const overallCard = document.getElementById('overallCard');
+            overallCard.className = 'stat-card';
+            if (overall.percentage >= 85) overallCard.classList.add('success');
+            else if (overall.percentage >= 75) overallCard.classList.add('info');
+            else if (overall.percentage >= 65) overallCard.classList.add('warning');
+            else overallCard.classList.add('danger');
+
+            // Count subjects needing attention
+            const lowSubjects = attendanceData.attendance.filter(s => s.percentage < 75).length;
+            document.getElementById('lowCount').textContent = lowSubjects;
+
+            // Update XP
+            const xp = attendanceData.xp || { level: 1, xp: 0, streak: 0, next_level_xp: 100 };
+            document.getElementById('xpLevel').textContent = `Level ${xp.level}`;
+            document.getElementById('xpText').textContent = `${xp.xp} / ${xp.next_level_xp} XP`;
+            document.getElementById('xpProgress').style.width = ((xp.xp / xp.next_level_xp) * 100) + '%';
+            document.getElementById('streakDays').textContent = xp.streak;
+
+            // Update AI message
+            const aiMsg = attendanceData.ai_message || 'Looking good! Keep up the attendance! 📚';
+            document.getElementById('aiMessage').textContent = aiMsg;
+
+            // Render subjects
+            renderSubjects();
+
+            // Render chart
+            renderChart();
+
+            // Fetch and render today's classes
+            fetchTodayClasses();
+        }
+
+        // Render subjects list
+        function renderSubjects() {
+            const subjectList = document.getElementById('subjectList');
+            const subjects = attendanceData.attendance;
+            
+            document.getElementById('subjectCount').textContent = `${subjects.length} subjects`;
+            
+            subjectList.innerHTML = subjects.map(subject => {
+                const percentage = subject.percentage;
+                let statusClass = 'success';
+                if (percentage < 75) statusClass = 'danger';
+                else if (percentage < 85) statusClass = 'warning';
+
+                const safeBunks = subject.safe_bunks || 0;
+
+                return `
+                    <div class="subject-item">
+                        <div class="subject-header">
+                            <div>
+                                <div class="subject-name">${subject.subjectName}</div>
+                                <div class="subject-code">${subject.code}</div>
+                            </div>
+                            <div class="subject-percentage" style="color: var(--color-${statusClass})">${percentage}%</div>
+                        </div>
+                        <div class="subject-stats">
+                            <span>📊 ${subject.attended}/${subject.conducted}</span>
+                            <span>•</span>
+                            <span>✅ Can skip: ${safeBunks}</span>
+                        </div>
+                        <div class="subject-progress">
+                            <div class="subject-progress-fill ${statusClass}" style="width: ${percentage}%; background: var(--color-${statusClass})"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render chart
+        function renderChart() {
+            const ctx = document.getElementById('attendanceChart').getContext('2d');
+            
+            const subjects = attendanceData.attendance.slice(0, 8); // Top 8 subjects
+            const labels = subjects.map(s => s.code);
+            const percentages = subjects.map(s => s.percentage);
+            const colors = percentages.map(p => {
+                if (p >= 85) return 'rgba(16, 185, 129, 0.8)';
+                if (p >= 75) return 'rgba(59, 130, 246, 0.8)';
+                if (p >= 65) return 'rgba(245, 158, 11, 0.8)';
+                return 'rgba(239, 68, 68, 0.8)';
+            });
+
+            if (attendanceChart) {
+                attendanceChart.destroy();
+            }
+
+            attendanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Attendance %',
+                        data: percentages,
+                        backgroundColor: colors,
+                        borderColor: colors,
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Fetch today's classes
+        async function fetchTodayClasses() {
+            try {
+                const response = await fetch('/api/today-bunk-advisor', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ attendance: attendanceData.attendance })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    renderTodayClasses(data);
+                }
+            } catch (error) {
+                console.error('Error fetching today classes:', error);
+            }
+        }
+
+        // Render today's classes
+        function renderTodayClasses(data) {
+            const todayClasses = document.getElementById('todayClasses');
+            const todayCount = document.getElementById('todayCount');
+            
+            if (!data.success || data.classes.length === 0) {
+                todayClasses.innerHTML = '<p style="color: var(--text-secondary); text-align: center;">No classes today! 🎉</p>';
+                todayCount.textContent = '0';
+                return;
+            }
+
+            todayCount.textContent = data.classes.length;
+
+            todayClasses.innerHTML = data.classes.map(cls => {
+                const rec = cls.recommendation || 'unknown';
+                return `
+                    <div class="class-item ${rec}">
+                        <div class="class-time">${cls.time}</div>
+                        <div class="class-subject">${cls.subject_name || cls.subject}</div>
+                        <span class="class-recommendation ${rec}">
+                            ${cls.emoji} ${rec === 'can_bunk' ? 'Can Skip' : rec === 'must_attend' ? 'Must Attend' : 'Risky'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Scroll animations
+        function initScrollAnimations() {
+            const elements = document.querySelectorAll('[data-animate]');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            elements.forEach(el => observer.observe(el));
+        }
+
+        // Refresh data
+        async function refreshData() {
+            document.getElementById('loadingScreen').classList.remove('hidden');
+            await loadDashboardData();
+            setTimeout(() => {
+                document.getElementById('loadingScreen').classList.add('hidden');
+            }, 1000);
+        }
+
+        // Export data
+        function exportData() {
+            if (!attendanceData) {
+                alert('No data to export. Please refresh first!');
+                return;
+            }
+
+            // Create CSV content
+            let csvContent = "Attendance Report\n\n";
+            csvContent += `Student: ${attendanceData.student.name}\n`;
+            csvContent += `Student ID: ${attendanceData.student.usn}\n`;
+            csvContent += `Generated: ${new Date().toLocaleString()}\n\n`;
+            
+            csvContent += `Overall Attendance: ${attendanceData.overallAttendance.percentage}%\n`;
+            csvContent += `Total Classes: ${attendanceData.overallAttendance.attended}/${attendanceData.overallAttendance.conducted}\n\n`;
+            
+            csvContent += "Subject-wise Attendance\n";
+            csvContent += "Subject,Code,Attended,Conducted,Percentage,Safe Bunks\n";
+            
+            attendanceData.attendance.forEach(subject => {
+                const safeBunks = subject.safe_bunks || 0;
+                csvContent += `"${subject.subjectName}",${subject.code},${subject.attended},${subject.conducted},${subject.percentage}%,${safeBunks}\n`;
+            });
+
+            // Create download link
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `attendance_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            // Also show option to share
+            if (navigator.share) {
+                navigator.share({
+                    title: 'My Attendance Report',
+                    text: `Overall Attendance: ${attendanceData.overallAttendance.percentage}%`,
+                    url: window.location.href
+                }).catch(() => {});
+            }
+        }
+
+        // Logout
+        function logout() {
+            localStorage.removeItem('gemsCredentials');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
+
