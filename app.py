@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Flask app with GEMS API integration - BUNK AI v2.0
-Features: Weather, Holidays, XP System, Telugu AI Bunk Advisor, Faculty Rating, Argument System
+Flask app with GEMS API integration - BUNK AI v3.0
+Features: Weather, Holidays, Telugu AI Bunk Advisor, Permissions & Subject Absent Dates, Argument System
 """
 
 from flask import Flask, render_template, request, jsonify, send_from_directory, session, redirect, url_for
@@ -23,11 +23,11 @@ from gems_api_working import GemsAPIClient
 # Import Argument System
 from argument_system.argument_routes import argument_bp
 
-# Import Event Management System
-from event_management import event_bp
-
 # Import QR Attendance System
 from qr_attendance import qr_bp
+
+# Import Permissions & Subject Absent Dates Module
+from attendance_dates_module import dates_bp, init_dates_module, record_absent_date, remove_absent_date_by_key
 
 app = Flask(__name__)
 
@@ -190,15 +190,20 @@ def sanitize_input(data):
 
 # ==================== END SECURITY CONFIGURATION ====================
 
-# Register Argument System Blueprint
+# Register Blueprints
 app.register_blueprint(argument_bp)
-
-# Register Event Management Blueprint
-app.register_blueprint(event_bp)
 app.register_blueprint(qr_bp)
+app.register_blueprint(dates_bp)
 
 # Create GEMS API client instance
 gems_client = GemsAPIClient()
+init_dates_module(gems_client)
+
+
+@app.route('/favicon.ico')
+def favicon():
+    """Handle browser favicon request to prevent 404"""
+    return ('', 204)
 
 
 # Serve ads.txt from project root so AdSense can verify publisher ID
@@ -215,9 +220,6 @@ def serve_ads_txt():
 # OpenWeather API (you can get free key at openweathermap.org)
 OPENWEATHER_API_KEY = "your_api_key_here"  # Get free at openweathermap.org
 OPENWEATHER_BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
-
-# XP Storage (in production, use database)
-user_xp_data = defaultdict(lambda: {"level": 1, "xp": 0, "streak": 0, "last_attendance": None})
 
 @app.route('/')
 def index():
@@ -240,24 +242,9 @@ def teacher_dashboard():
     """Serve Teacher Dashboard"""
     return render_template('teacher-dashboard.html')
 
-@app.route('/dashboard/hod')
-def hod_panel():
-    """Serve HOD Panel"""
-    return render_template('hod-panel.html')
-
-@app.route('/dashboard/coordinator')
-def coordinator_panel():
-    """Serve Coordinator Panel"""
-    return render_template('coordinator-panel.html')
-
-@app.route('/events')
-def student_events():
-    """Serve Student Events Page"""
-    return render_template('student-events.html')
-
 @app.route('/hub')
 def event_hub():
-    """Serve Event Hub Navigation Page"""
+    """Serve Campus Navigation Hub Page"""
     return render_template('hub.html')
 
 @app.route('/attend')
@@ -296,8 +283,8 @@ def portal_classic():
 
 @app.route('/analytics')
 def analytics():
-    """Advanced analytics dashboard"""
-    return render_template('analytics.html', show_ads=True)
+    """Advanced analytics tracker dashboard"""
+    return render_template('attendance-tracker.html')
 
 @app.route('/api/get-csrf-token', methods=['GET'])
 def get_csrf_token():
@@ -308,7 +295,6 @@ def get_csrf_token():
         'success': True,
         'csrf_token': session['csrf_token']
     })
-    return render_template('luxury-portal.html')
 
 @app.route('/api/gems-scrape', methods=['POST'])
 @rate_limit(max_requests=5, window_seconds=300)  # 5 requests per 5 minutes
@@ -372,7 +358,7 @@ def api_gems_scrape():
         }), 500
 
 def enhance_with_ai_features(result, username):
-    """Enhance attendance data with AI features: Weather, Holidays, XP, Bunk Advice"""
+    """Enhance attendance data with AI features: Weather, Holidays, Bunk Advice"""
     
     # Get weather for Guntur (MITS location)
     weather = get_weather("Guntur")
@@ -381,10 +367,6 @@ def enhance_with_ai_features(result, username):
     # Check if today is a holiday
     holiday = check_holiday()
     result['holiday'] = holiday
-    
-    # Calculate XP and level
-    xp_data = calculate_xp(username, result['overallAttendance']['percentage'])
-    result['xp'] = xp_data
     
     # Generate AI bunk advice
     bunk_advice = generate_bunk_advice(
@@ -503,36 +485,6 @@ def predict_after_bunk(attended, total, planned_bunks):
     
     new_total = total + planned_bunks
     return round((attended / new_total) * 100, 2)
-
-def calculate_xp(username, attendance_percentage):
-    """Calculate XP, level, and streak"""
-    user_data = user_xp_data[username]
-    
-    # Base XP on attendance
-    if attendance_percentage >= 90:
-        user_data['xp'] = max(user_data['xp'], 500)
-        user_data['level'] = 5
-    elif attendance_percentage >= 80:
-        user_data['xp'] = max(user_data['xp'], 300)
-        user_data['level'] = 4
-    elif attendance_percentage >= 75:
-        user_data['xp'] = max(user_data['xp'], 200)
-        user_data['level'] = 3
-    elif attendance_percentage >= 65:
-        user_data['xp'] = max(user_data['xp'], 100)
-        user_data['level'] = 2
-    else:
-        user_data['level'] = 1
-    
-    # Mock streak (in production, track actual attendance days)
-    user_data['streak'] = random.randint(0, 15)
-    
-    return {
-        "level": user_data['level'],
-        "xp": user_data['xp'],
-        "streak": user_data['streak'],
-        "next_level_xp": user_data['level'] * 100
-    }
 
 def generate_bunk_advice(attendance, weather, holiday):
     """Generate smart AI-powered bunk advice with Telugu style"""
@@ -710,40 +662,6 @@ def bunk_advice():
     except Exception as e:
         return jsonify({'error': str(e)}), 400
 
-@app.route('/api/xp-update', methods=['POST'])
-def xp_update():
-    """Update XP based on action"""
-    try:
-        data = request.get_json()
-        username = data.get('username')
-        action = data.get('action')  # 'attend', 'safe_bunk', 'unsafe_bunk'
-        
-        user_data = user_xp_data[username]
-        
-        if action == 'attend':
-            user_data['xp'] += 10
-            message = "Respect ✊ +10 XP"
-        elif action == 'safe_bunk':
-            user_data['xp'] += 5
-            message = "Smart bunk bro 😎 +5 XP"
-        elif action == 'unsafe_bunk':
-            user_data['xp'] -= 10
-            message = "Attendance devudu kopam padutadu 💀 -10 XP"
-        else:
-            message = "Unknown action"
-        
-        # Update level based on XP
-        user_data['level'] = (user_data['xp'] // 50) + 1
-        
-        return jsonify({
-            'xp': user_data['xp'],
-            'level': user_data['level'],
-            'streak': user_data['streak'],
-            'message': message
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 400
-
 # ========================================
 # 🎯 INTERACTIVE ATTENDANCE MARKING SYSTEM
 # ========================================
@@ -839,6 +757,16 @@ def mark_attendance():
             'status': status,
             'timestamp': datetime.now().isoformat()
         }
+
+        if status == 'absent':
+            record_absent_date(
+                user_id=user_id,
+                subject_code=subject_code,
+                subject_name=subject.get('name', subject_code),
+                date_str=date,
+                reason='Marked Absent from Dashboard',
+                source='manual'
+            )
         
         return jsonify({
             'ok': True,
@@ -909,6 +837,9 @@ def undo_attendance():
         cache_key = f"{last_action['subject_code']}_{last_action['date']}"
         if cache_key in user_attendance_cache[user_id]:
             del user_attendance_cache[user_id][cache_key]
+
+        if last_action.get('status') == 'absent':
+            remove_absent_date_by_key(user_id, subject_code, last_action['date'])
         
         # Recalculate overall
         overall = recalc_overall_attendance(user_id)
@@ -1556,269 +1487,6 @@ def today_bunk_advisor():
             'error': str(e)
         }), 500
 
-# ==================== FACULTY RATING SYSTEM ====================
-
-# In-memory storage for faculty ratings (in production, use a database)
-faculty_ratings = []
-next_rating_id = 1
-
-# Faculty data structure
-faculty_database = {}
-
-@app.route('/api/faculty/get-from-attendance', methods=['POST'])
-def get_faculty_from_attendance():
-    """Extract faculty information from student's attendance data"""
-    try:
-        data = request.get_json()
-        attendance = data.get('attendance', [])
-        
-        # Extract unique faculty from subjects
-        faculty_list = []
-        seen = set()
-        
-        for subject in attendance:
-            subject_name = subject.get('subjectName', '')
-            subject_code = subject.get('code', '')
-            
-            # Create a faculty entry (in real scenario, this would come from GEMS)
-            # For now, we'll create placeholder faculty based on subject
-            if subject_name and subject_code not in seen:
-                faculty_list.append({
-                    'id': subject_code,
-                    'name': f'Faculty of {subject_name}',
-                    'subject': subject_name,
-                    'subject_code': subject_code,
-                    'department': 'CST',  # Can be extracted from student data
-                    'average_rating': 0,
-                    'total_ratings': 0
-                })
-                seen.add(subject_code)
-        
-        # Calculate existing ratings for each faculty
-        for faculty in faculty_list:
-            faculty_ratings_list = [r for r in faculty_ratings if r['faculty_id'] == faculty['id']]
-            if faculty_ratings_list:
-                avg_rating = sum(r['rating'] for r in faculty_ratings_list) / len(faculty_ratings_list)
-                faculty['average_rating'] = round(avg_rating, 1)
-                faculty['total_ratings'] = len(faculty_ratings_list)
-        
-        return jsonify({
-            'success': True,
-            'faculty': faculty_list
-        })
-        
-    except Exception as e:
-        print(f"Error getting faculty from attendance: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-@app.route('/api/faculty/rate', methods=['POST'])
-def rate_faculty():
-    """Submit a rating for a faculty member"""
-    global next_rating_id
-    
-    try:
-        data = request.get_json()
-        faculty_id = data.get('faculty_id')
-        student_id = data.get('student_id')
-        rating = data.get('rating')
-        comment = data.get('comment', '')
-        
-        if not faculty_id or not student_id or not rating:
-            return jsonify({
-                'success': False,
-                'error': 'Missing required fields'
-            }), 400
-        
-        if rating < 1 or rating > 10:
-            return jsonify({
-                'success': False,
-                'error': 'Rating must be between 1 and 10'
-            }), 400
-        
-        # Check if student already rated this faculty
-        existing_rating = next((r for r in faculty_ratings 
-                               if r['faculty_id'] == faculty_id and r['student_id'] == student_id), None)
-        
-        if existing_rating:
-            # Update existing rating
-            existing_rating['rating'] = rating
-            existing_rating['comment'] = comment
-            existing_rating['timestamp'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            message = 'Rating updated successfully!'
-        else:
-            # Add new rating
-            new_rating = {
-                'id': next_rating_id,
-                'faculty_id': faculty_id,
-                'student_id': student_id,
-                'rating': rating,
-                'comment': comment,
-                'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            }
-            faculty_ratings.append(new_rating)
-            next_rating_id += 1
-            message = 'Rating submitted successfully!'
-        
-        return jsonify({
-            'success': True,
-            'message': message
-        })
-        
-    except Exception as e:
-        print(f"Error submitting rating: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-@app.route('/api/faculty/rankings', methods=['GET'])
-def get_faculty_rankings():
-    """Get ranked list of all faculty"""
-    try:
-        # Calculate ratings for all faculty
-        faculty_stats = {}
-        
-        for rating in faculty_ratings:
-            faculty_id = rating['faculty_id']
-            if faculty_id not in faculty_stats:
-                faculty_stats[faculty_id] = {
-                    'ratings': [],
-                    'total': 0,
-                    'sum': 0
-                }
-            faculty_stats[faculty_id]['ratings'].append(rating)
-            faculty_stats[faculty_id]['total'] += 1
-            faculty_stats[faculty_id]['sum'] += rating['rating']
-        
-        # Build ranked list
-        ranked_faculty = []
-        for faculty_id, stats in faculty_stats.items():
-            avg_rating = stats['sum'] / stats['total'] if stats['total'] > 0 else 0
-            
-            # Get faculty info (from database or create placeholder)
-            faculty_info = faculty_database.get(faculty_id, {
-                'id': faculty_id,
-                'name': f'Faculty {faculty_id}',
-                'subject': 'Unknown',
-                'department': 'Unknown'
-            })
-            
-            ranked_faculty.append({
-                'faculty_id': faculty_id,
-                'name': faculty_info.get('name', f'Faculty {faculty_id}'),
-                'subject': faculty_info.get('subject', 'Unknown'),
-                'department': faculty_info.get('department', 'Unknown'),
-                'average_rating': round(avg_rating, 1),
-                'total_ratings': stats['total']
-            })
-        
-        # Sort by average rating (descending)
-        ranked_faculty.sort(key=lambda x: x['average_rating'], reverse=True)
-        
-        return jsonify({
-            'success': True,
-            'rankings': ranked_faculty
-        })
-        
-    except Exception as e:
-        print(f"Error getting rankings: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-@app.route('/api/faculty/my-ratings', methods=['POST'])
-def get_my_ratings():
-    """Get all ratings submitted by a student"""
-    try:
-        data = request.get_json()
-        student_id = data.get('student_id')
-        
-        if not student_id:
-            return jsonify({
-                'success': False,
-                'error': 'Student ID required'
-            }), 400
-        
-        # Get all ratings by this student
-        my_ratings = [r for r in faculty_ratings if r['student_id'] == student_id]
-        
-        # Sort by timestamp (most recent first)
-        my_ratings.sort(key=lambda x: x['timestamp'], reverse=True)
-        
-        return jsonify({
-            'success': True,
-            'ratings': my_ratings
-        })
-        
-    except Exception as e:
-        print(f"Error getting my ratings: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-@app.route('/api/faculty/reviews', methods=['POST'])
-def get_faculty_reviews():
-    """Get all reviews for a specific faculty"""
-    try:
-        data = request.get_json()
-        faculty_id = data.get('faculty_id')
-        
-        if not faculty_id:
-            return jsonify({
-                'success': False,
-                'error': 'Faculty ID required'
-            }), 400
-        
-        # Get all ratings for this faculty
-        reviews = [r for r in faculty_ratings if r['faculty_id'] == faculty_id]
-        
-        # Sort by timestamp (most recent first)
-        reviews.sort(key=lambda x: x['timestamp'], reverse=True)
-        
-        # Calculate statistics
-        if reviews:
-            avg_rating = sum(r['rating'] for r in reviews) / len(reviews)
-            rating_distribution = {i: 0 for i in range(1, 11)}
-            for r in reviews:
-                rating_distribution[r['rating']] += 1
-        else:
-            avg_rating = 0
-            rating_distribution = {i: 0 for i in range(1, 11)}
-        
-        return jsonify({
-            'success': True,
-            'reviews': reviews,
-            'stats': {
-                'average_rating': round(avg_rating, 1),
-                'total_reviews': len(reviews),
-                'distribution': rating_distribution
-            }
-        })
-        
-    except Exception as e:
-        print(f"Error getting reviews: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'error': str(e)
-        }), 500
-
-# ==================== END FACULTY RATING SYSTEM ====================
-
 # ==================== AI INSIGHTS ENDPOINT ====================
 @app.route('/api/teacher/ai-insights', methods=['POST'])
 def ai_insights():
@@ -1863,111 +1531,9 @@ def ai_insights():
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
-# ==================== DEMO EVENT SEEDING ====================
-def seed_demo_events():
-    """Seed demo events on startup so dashboards aren't empty"""
-    from event_management.models import get_all_events, add_event, Event, add_registration, Registration
-    
-    if len(get_all_events()) > 0:
-        return  # Already seeded
-    
-    print("🎉 Seeding demo events...")
-    
-    events_data = [
-        {
-            'name': 'Python Workshop',
-            'description': 'Learn Python programming basics with hands-on exercises. Perfect for beginners! Covers data structures, OOP, and web scraping.',
-            'entry_fee': 0.0,
-            'coordinator_id': 1,
-            'venue': 'Computer Lab - Block A',
-            'event_date': (datetime.now() + timedelta(days=3)).strftime('%Y-%m-%d'),
-            'max_participants': 50,
-            'category': 'Workshop',
-            'credit_value': 1,
-            'department': 'CSE',
-            'banner_url': 'https://images.unsplash.com/photo-1526379095098-d400fd0bf935?w=800&q=80',
-        },
-        {
-            'name': '24-Hour Hackathon',
-            'description': 'Build innovative solutions to real-world problems. Win prizes worth ₹50,000! Teams of 2-4 members.',
-            'entry_fee': 300.0,
-            'coordinator_id': 1,
-            'venue': 'Main Auditorium',
-            'event_date': (datetime.now() + timedelta(days=7)).strftime('%Y-%m-%d'),
-            'max_participants': 100,
-            'category': 'Competition',
-            'credit_value': 2,
-            'department': 'All',
-            'banner_url': 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&q=80',
-        },
-        {
-            'name': 'AI & Machine Learning Seminar',
-            'description': 'Industry experts share insights on latest trends in AI and ML. Networking opportunities included.',
-            'entry_fee': 0.0,
-            'coordinator_id': 1,
-            'venue': 'Seminar Hall',
-            'event_date': (datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d'),
-            'max_participants': 200,
-            'category': 'Seminar',
-            'credit_value': 1,
-            'department': 'CSE',
-            'banner_url': 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=800&q=80',
-        },
-        {
-            'name': 'TechFest 2026',
-            'description': 'Annual technical and cultural festival with performances, competitions, and food stalls. Three days of excitement!',
-            'entry_fee': 150.0,
-            'coordinator_id': 1,
-            'venue': 'College Grounds',
-            'event_date': (datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d'),
-            'max_participants': 500,
-            'category': 'Festival',
-            'credit_value': 3,
-            'department': 'All',
-            'banner_url': 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800&q=80',
-        },
-    ]
-    
-    for ed in events_data:
-        event = Event(
-            name=ed['name'],
-            description=ed['description'],
-            entry_fee=ed['entry_fee'],
-            coordinator_id=ed['coordinator_id'],
-            venue=ed['venue'],
-            event_date=ed['event_date'],
-            max_participants=ed['max_participants'],
-            category=ed['category'],
-            credit_value=ed['credit_value'],
-            department=ed['department'],
-            banner_url=ed['banner_url'],
-        )
-        add_event(event)
-        print(f"  ✓ {event.name} ({'Free' if event.entry_fee == 0 else f'₹{event.entry_fee}'}")
-    
-    # Seed some demo registrations for the free events  
-    demo_students = ['24691A0501', '24691A0512', '24691A0545', '24691A0518', '24691A0533']
-    for sid in demo_students[:3]:
-        reg = Registration(student_id=sid, event_id=1)
-        reg.approval_status = 'approved'
-        reg.payment_status = 'completed'
-        add_registration(reg)
-    
-    # Add pending registrations for paid event
-    for i, sid in enumerate(demo_students[:2]):
-        reg = Registration(student_id=sid, event_id=2, utr_number=f'UTR00000{i+1}')
-        add_registration(reg)
-    
-    print(f"  ✓ Seeded {len(demo_students[:3])} demo registrations")
-    print("✅ Demo events ready!\n")
-
-
 if __name__ == '__main__':
     # Security configuration for production
     is_production = os.environ.get('FLASK_ENV') == 'production'
-    
-    # Seed demo events for hackathon demo
-    seed_demo_events()
     
     print("\n" + "=" * 70)
     print("🚀 Starting Attendance Optimizer")

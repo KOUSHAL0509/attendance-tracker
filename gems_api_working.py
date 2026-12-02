@@ -201,6 +201,147 @@ class GemsAPIClient:
             traceback.print_exc()
             return None
     
+    def _parse_dashboard_response(self, text):
+        """Parse GEMS dashboard.action JavaScript-style JSON safely."""
+        text = re.sub(r'\s+', ' ', text)
+        text = text.replace("'", '"')
+        text = re.sub(r'"(\d{2}):(\d{2}):(\d{2})"', r'"\1|\2|\3"', text)
+        text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r'\1"\2":', text)
+        text = text.replace('|', ':')
+
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as e:
+            if 'control character' in str(e).lower():
+                text = sanitize_json_text(text)
+                data = json.loads(text)
+            else:
+                raise
+        if data.get('status') == 'success':
+            return data.get('classDetails', data.get('todayClasses', data.get('classes', [])))
+        return []
+
+    def get_classes_for_date(self, student_details, date_str_ddmmyy):
+        """Fetch class details and statuses for a specific DD/MM/YY date from GEMS."""
+        student_id = student_details['id']
+        auth_token = student_details['authToken']
+        url = f"{self.base_url}//studentApp/dashboard.action"
+        params = {
+            'tkn': auth_token,
+            'stdnt.id': student_id,
+            'studentId': student_id,
+            'studentType': 'student',
+            'dateString': date_str_ddmmyy
+        }
+        try:
+            response = requests.get(
+                url,
+                params=params,
+                headers=dict(self.session.headers),
+                timeout=12
+            )
+            response.encoding = 'utf-8'
+            if response.status_code == 200:
+                return self._parse_dashboard_response(response.text)
+            return []
+        except Exception as e:
+            print(f"⚠️ Error fetching classes for {date_str_ddmmyy}: {e}")
+            return []
+
+    def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=30):
+        """Scan GEMS dashboard.action across a date range to extract absent and permission dates."""
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from datetime import datetime, timedelta
+
+        student_details = self.login(username, password)
+        if not student_details:
+            return {'success': False, 'error': 'Invalid GEMS credentials or portal unreachable'}
+
+        today = datetime.now().date()
+        try:
+            end_dt = datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else today
+        except ValueError:
+            end_dt = today
+        try:
+            start_dt = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else (end_dt - timedelta(days=max(1, min(days_back, 60))))
+        except ValueError:
+            start_dt = end_dt - timedelta(days=30)
+
+        if start_dt > end_dt:
+            start_dt, end_dt = end_dt, start_dt
+
+        # Cap range to 62 days per sync to keep scans fast
+        if (end_dt - start_dt).days > 62:
+            start_dt = end_dt - timedelta(days=62)
+
+        dates_to_scan = []
+        cur = start_dt
+        while cur <= end_dt:
+            # Skip Sundays (weekday() == 6)
+            if cur.weekday() != 6:
+                dates_to_scan.append(cur)
+            cur += timedelta(days=1)
+
+        absent_records = []
+        permission_records = []
+        present_count = 0
+
+        def _fetch_one(target_date):
+            ddmmyy = target_date.strftime('%d/%m/%y')
+            classes = self.get_classes_for_date(student_details, ddmmyy)
+            return target_date.strftime('%Y-%m-%d'), classes
+
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            futures = [executor.submit(_fetch_one, d) for d in dates_to_scan]
+            for fut in as_completed(futures):
+                iso_date, classes = fut.result()
+                for cls in classes:
+                    raw_status = str(cls.get('status', 'NC')).strip().upper()
+                    code = str(cls.get('code', '')).strip()
+                    subj_name = str(cls.get('subjectName', '')).strip()
+                    cls_time = str(cls.get('time', '')).strip()
+                    faculty = str(cls.get('facultyName', '')).strip()
+
+                    if raw_status in ('A', 'ABSENT'):
+                        absent_records.append({
+                            'date': iso_date,
+                            'subject_code': code,
+                            'subject_name': subj_name,
+                            'time': cls_time,
+                            'faculty': faculty,
+                            'reason': 'Marked Absent in GEMS',
+                            'source': 'gems'
+                        })
+                    elif raw_status in ('OD', 'PR', 'PER', 'PERMISSION', 'L', 'LEAVE', 'ML', 'CO', 'P*'):
+                        permission_records.append({
+                            'date': iso_date,
+                            'end_date': iso_date,
+                            'subject_code': code,
+                            'subject_name': subj_name,
+                            'all_subjects': False,
+                            'permission_type': raw_status,
+                            'hours': cls_time or 'Scheduled Period',
+                            'reason': f'Synced from GEMS ({raw_status})',
+                            'status': 'approved',
+                            'source': 'gems'
+                        })
+                    elif raw_status in ('P', 'PRESENT'):
+                        present_count += 1
+
+        absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
+        permission_records.sort(key=lambda x: x['date'], reverse=True)
+
+        return {
+            'success': True,
+            'student_id': student_details.get('usn') or username,
+            'scanned_days': len(dates_to_scan),
+            'start_date': start_dt.strftime('%Y-%m-%d'),
+            'end_date': end_dt.strftime('%Y-%m-%d'),
+            'present_classes_found': present_count,
+            'absent_dates': absent_records,
+            'permission_dates': permission_records
+        }
+
     def get_todays_classes(self, student_details):
         """
         Get today's classes using the REAL GEMS API endpoint
@@ -233,42 +374,19 @@ class GemsAPIClient:
             if response.status_code == 200:
                 text = response.text
                 print(f"📄 Today's classes raw: {text[:500]}")
-                
-                # Fix JavaScript-style JSON
-                # 1. Normalize whitespace
-                text = re.sub(r'\s+', ' ', text)
-                # 2. Fix single quotes to double quotes FIRST
-                text = text.replace("'", '"')
-                # 3. Protect time values (HH:MM:SS) by temporarily replacing : with |
-                text = re.sub(r'"(\d{2}):(\d{2}):(\d{2})"', r'"\1|\2|\3"', text)
-                # 4. Add quotes around unquoted keys
-                text = re.sub(r'(\w+)\s*:', r'"\1":', text)
-                # 5. Restore colons in time values
-                text = text.replace('|', ':')
-                
-                # Try parsing - if control character error, sanitize and retry
                 try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as e:
-                    if 'control character' in str(e).lower():
-                        print("⚠️ Control character error - applying sanitization for 3rd year student data")
-                        text = sanitize_json_text(text)
-                        data = json.loads(text)
-                    else:
-                        raise
+                    classes = self._parse_dashboard_response(text)
                 except Exception as e:
                     print(f"⚠️ JSON parse error: {e}")
                     print(f"📄 Processed text: {text[:1000]}")
                     return []
                 
-                if data.get('status') == 'success':
-                    # Try different field names
-                    classes = data.get('classDetails', data.get('todayClasses', data.get('classes', [])))
+                if classes:
                     print(f"✅ Found {len(classes)} classes today!")
                     print(f"📋 Classes: {json.dumps(classes, indent=2)}")
                     return classes
                 else:
-                    print(f"❌ Failed to get today's classes")
+                    print(f"❌ Failed to get today's classes or none scheduled")
                     return []
             else:
                 print(f"❌ HTTP Error: {response.status_code}")

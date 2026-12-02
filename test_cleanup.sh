@@ -20,7 +20,7 @@ if [ -f "app.py" ]; then
     echo -e "${GREEN}✓${NC} app.py exists"
     TESTS_PASSED=$((TESTS_PASSED+1))
 else
-    echo -e "${RED}✗${NC} app.py not found"
+    echo -e "${RED}✗${NC} app.py not found"cul
     TESTS_FAILED=$((TESTS_FAILED+1))
 fi
 

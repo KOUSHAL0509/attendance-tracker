@@ -571,94 +571,96 @@
             color: #f59e0b;
         }
 
-        /* XP Card */
-        .xp-card {
-            text-align: center;
-            padding: 32px 24px;
-        }
-
-        .xp-level {
-            font-size: 72px;
+        /* Permissions & Absent Dates Panels */
+        .dates-form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
             margin-bottom: 16px;
-        }
-
-        .xp-title {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 32px;
-            font-weight: 700;
-            background: var(--gradient-1);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 8px;
-        }
-
-        .xp-subtitle {
-            font-size: 14px;
-            color: var(--text-secondary);
-            margin-bottom: 24px;
-        }
-
-        .xp-bar {
-            height: 12px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 6px;
-            overflow: hidden;
-            margin-bottom: 12px;
-        }
-
-        .xp-bar-fill {
-            height: 100%;
-            background: var(--gradient-1);
-            border-radius: 6px;
-            transition: width 1s ease;
-        }
-
-        .xp-text {
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        /* Achievements */
-        .achievements-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-            gap: 12px;
-            margin-top: 20px;
-        }
-
-        .achievement {
-            aspect-ratio: 1;
+            padding: 14px;
             background: rgba(255, 255, 255, 0.03);
             border: 1px solid var(--border-color);
             border-radius: 12px;
+        }
+
+        .dates-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .dates-input {
+            width: 100%;
+            background: rgba(10, 11, 13, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            color: var(--text-primary);
+            font-size: 12px;
+            font-family: inherit;
+        }
+
+        .dates-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .dates-list {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s;
-            cursor: pointer;
+            gap: 8px;
+            max-height: 280px;
+            overflow-y: auto;
         }
 
-        .achievement:hover {
-            transform: translateY(-4px);
-            background: rgba(255, 255, 255, 0.05);
+        .date-record-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
         }
 
-        .achievement.locked {
-            opacity: 0.3;
-            filter: grayscale(1);
-        }
-
-        .achievement-icon {
-            font-size: 32px;
-            margin-bottom: 8px;
-        }
-
-        .achievement-name {
+        .date-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
             font-size: 11px;
-            text-align: center;
-            color: var(--text-secondary);
+            font-weight: 700;
+        }
+
+        .date-pill.perm {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+
+        .date-pill.absent {
+            background: rgba(239, 68, 68, 0.18);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+
+        .date-pill.covered {
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .del-mini-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 13px;
+            padding: 2px 6px;
+        }
+
+        .del-mini-btn:hover {
+            color: var(--color-danger);
         }
 
         /* Responsive */
@@ -823,13 +825,13 @@
                 <div class="stat-sublabel">Subjects below 75%</div>
             </div>
 
-            <div class="stat-card danger" id="streakCard">
+            <div class="stat-card info" id="permStatCard" style="cursor: pointer;" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
                 <div class="stat-header">
-                    <span class="stat-label">Current Streak</span>
-                    <span class="stat-icon">🔥</span>
+                    <span class="stat-label">Permissions Logged</span>
+                    <span class="stat-icon">🛡️</span>
                 </div>
-                <div class="stat-value" id="streakDays">--</div>
-                <div class="stat-sublabel">Days of good attendance</div>
+                <div class="stat-value" id="permCountStat">0</div>
+                <div class="stat-sublabel">Permission dates tracked</div>
             </div>
         </div>
 
@@ -870,7 +872,7 @@
                 </div>
             </div>
 
-            <!-- Right Column: Today's Classes & XP -->
+            <!-- Right Column: Today's Classes, Permissions & Subject Absent Dates -->
             <div>
                 <!-- Today's Classes -->
                 <div class="section-card fade-in" data-animate>
@@ -882,39 +884,58 @@
                     </div>
                 </div>
 
-                <!-- XP & Level -->
-                <div class="section-card xp-card fade-in" data-animate style="margin-top: 24px;">
-                    <div class="xp-level">⭐</div>
-                    <div class="xp-title" id="xpLevel">Level 1</div>
-                    <div class="xp-subtitle" id="xpTitle">Attendance Warrior</div>
-                    <div class="xp-bar">
-                        <div class="xp-bar-fill" id="xpProgress" style="width: 0%"></div>
+                <!-- Module 1: Permissions with Dates -->
+                <div class="section-card fade-in" data-animate id="permissionsModuleCard" style="margin-top: 24px;">
+                    <div class="section-header">
+                        <div class="section-title">🛡️ Permissions (With Dates)</div>
+                        <span class="section-badge" id="modernPermBadge">0</span>
                     </div>
-                    <div class="xp-text" id="xpText">0 / 100 XP</div>
+                    <form class="dates-form" onsubmit="submitModernPermission(event)">
+                        <div class="dates-row">
+                            <input type="date" id="modPermDate" class="dates-input" required title="Permission Date">
+                            <input type="date" id="modPermEndDate" class="dates-input" title="End Date (Optional)">
+                        </div>
+                        <select id="modPermSubject" class="dates-input">
+                            <option value="ALL">All Subjects (Full Day Permission)</option>
+                        </select>
+                        <div class="dates-row">
+                            <select id="modPermType" class="dates-input">
+                                <option value="On-Duty (OD)">On-Duty (OD)</option>
+                                <option value="Medical Leave">Medical Leave</option>
+                                <option value="Workshop / Hackathon">Workshop / Hackathon</option>
+                                <option value="Personal Permission">Personal Permission</option>
+                            </select>
+                            <input type="text" id="modPermHours" class="dates-input" placeholder="Hours (e.g. Full Day)" value="Full Day">
+                        </div>
+                        <input type="text" id="modPermReason" class="dates-input" placeholder="Reason (e.g. Sports / Tech Event / Medical)" required>
+                        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">+ Save Permission Date</button>
+                    </form>
+                    <div class="dates-list" id="modernPermissionsList">
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions logged yet.</p>
+                    </div>
                 </div>
 
-                <!-- Achievements -->
-                <div class="section-card fade-in" data-animate style="margin-top: 24px;">
+                <!-- Module 2: Subject Absent & Permission Dates -->
+                <div class="section-card fade-in" data-animate id="absentsModuleCard" style="margin-top: 24px;">
                     <div class="section-header">
-                        <div class="section-title">🏆 Achievements</div>
+                        <div class="section-title">📅 Subject Absent & Permission Dates</div>
                     </div>
-                    <div class="achievements-grid">
-                        <div class="achievement">
-                            <div class="achievement-icon">🎯</div>
-                            <div class="achievement-name">First Login</div>
+                    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                        <select id="modAbsentSubjectFilter" class="dates-input" style="flex: 1;" onchange="loadModernSubjectDates()">
+                            <option value="ALL">All Subjects</option>
+                        </select>
+                        <button type="button" class="btn btn-secondary" onclick="syncModernGemsDates()" id="modSyncBtn" style="padding: 8px 12px; font-size: 12px;">🔄 Sync GEMS</button>
+                    </div>
+                    <form class="dates-form" onsubmit="submitModernAbsent(event)">
+                        <div class="dates-row">
+                            <input type="date" id="modAbsentDate" class="dates-input" required>
+                            <input type="text" id="modAbsentReason" class="dates-input" placeholder="Note (e.g. Missed lecture)">
                         </div>
-                        <div class="achievement locked">
-                            <div class="achievement-icon">📈</div>
-                            <div class="achievement-name">75% Club</div>
-                        </div>
-                        <div class="achievement locked">
-                            <div class="achievement-icon">💯</div>
-                            <div class="achievement-name">Perfect Week</div>
-                        </div>
-                        <div class="achievement locked">
-                            <div class="achievement-icon">🔥</div>
-                            <div class="achievement-name">10 Day Streak</div>
-                        </div>
+                        <button type="submit" class="btn btn-secondary" style="width: 100%; justify-content: center;">+ Log Absent Date for Selected Subject</button>
+                    </form>
+                    <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
+                    <div class="dates-list" id="modernSubjectDatesList">
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Select a subject to see absent & permission dates.</p>
                     </div>
                 </div>
             </div>
@@ -926,8 +947,23 @@
         let attendanceData = null;
         let attendanceChart = null;
 
+        function getModernUserId() {
+            if (attendanceData?.student?.usn) return attendanceData.student.usn;
+            try {
+                const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+                if (creds.username) return creds.username;
+            } catch (e) {}
+            return 'default_student';
+        }
+
         // Initialize on page load
         window.addEventListener('load', async () => {
+            const todayIso = new Date().toISOString().split('T')[0];
+            const pd = document.getElementById('modPermDate');
+            const ad = document.getElementById('modAbsentDate');
+            if (pd) pd.value = todayIso;
+            if (ad) ad.value = todayIso;
+
             // Check if logged in
             const credentials = localStorage.getItem('gemsCredentials');
             if (!credentials) {
@@ -996,16 +1032,14 @@
             const lowSubjects = attendanceData.attendance.filter(s => s.percentage < 75).length;
             document.getElementById('lowCount').textContent = lowSubjects;
 
-            // Update XP
-            const xp = attendanceData.xp || { level: 1, xp: 0, streak: 0, next_level_xp: 100 };
-            document.getElementById('xpLevel').textContent = `Level ${xp.level}`;
-            document.getElementById('xpText').textContent = `${xp.xp} / ${xp.next_level_xp} XP`;
-            document.getElementById('xpProgress').style.width = ((xp.xp / xp.next_level_xp) * 100) + '%';
-            document.getElementById('streakDays').textContent = xp.streak;
-
             // Update AI message
             const aiMsg = attendanceData.ai_message || 'Looking good! Keep up the attendance! 📚';
             document.getElementById('aiMessage').textContent = aiMsg;
+
+            // Populate subject dropdowns for Permissions & Absent Dates
+            populateModernSubjectDropdowns();
+            loadModernPermissions();
+            loadModernSubjectDates();
 
             // Render subjects
             renderSubjects();
@@ -1015,6 +1049,208 @@
 
             // Fetch and render today's classes
             fetchTodayClasses();
+        }
+
+        function populateModernSubjectDropdowns() {
+            if (!attendanceData?.attendance) return;
+            const permSel = document.getElementById('modPermSubject');
+            const absSel = document.getElementById('modAbsentSubjectFilter');
+            const prevAbs = absSel.value || 'ALL';
+
+            permSel.innerHTML = '<option value="ALL">All Subjects (Full Day Permission)</option>';
+            absSel.innerHTML = '<option value="ALL">All Subjects</option>';
+
+            attendanceData.attendance.forEach(s => {
+                const label = `${s.code} - ${s.subjectName}`;
+                const opt1 = document.createElement('option');
+                opt1.value = s.code;
+                opt1.textContent = label;
+                opt1.dataset.name = s.subjectName;
+                permSel.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = s.code;
+                opt2.textContent = label;
+                opt2.dataset.name = s.subjectName;
+                absSel.appendChild(opt2);
+            });
+            absSel.value = prevAbs;
+        }
+
+        async function loadModernPermissions() {
+            const userId = encodeURIComponent(getModernUserId());
+            const res = await fetch(`/api/permissions?user_id=${userId}`);
+            const data = await res.json();
+            const perms = data.permissions || [];
+            document.getElementById('permCountStat').textContent = perms.length;
+            document.getElementById('modernPermBadge').textContent = perms.length;
+
+            const listEl = document.getElementById('modernPermissionsList');
+            if (perms.length === 0) {
+                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions logged yet.</p>';
+                return;
+            }
+            listEl.innerHTML = perms.map(p => `
+                <div class="date-record-card">
+                    <div>
+                        <span class="date-pill perm">${p.date}${p.end_date && p.end_date !== p.date ? ' → ' + p.end_date : ''}</span>
+                        <span style="font-size: 11px; color: var(--text-secondary); margin-left: 6px;">${p.permission_type}</span>
+                        <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${p.all_subjects ? 'All Subjects (Full Day)' : `${p.subject_name} (${p.subject_code})`}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${p.hours} • ${p.reason}</div>
+                    </div>
+                    <button class="del-mini-btn" onclick="deleteModernPermission('${p.id}')" title="Delete">✕</button>
+                </div>
+            `).join('');
+        }
+
+        async function submitModernPermission(e) {
+            e.preventDefault();
+            const sel = document.getElementById('modPermSubject');
+            const code = sel.value;
+            const name = sel.options[sel.selectedIndex]?.dataset?.name || code;
+            const date = document.getElementById('modPermDate').value;
+            const end_date = document.getElementById('modPermEndDate').value || date;
+
+            const res = await fetch('/api/permissions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getModernUserId(),
+                    date,
+                    end_date,
+                    all_subjects: code === 'ALL',
+                    subject_code: code,
+                    subject_name: name,
+                    permission_type: document.getElementById('modPermType').value,
+                    hours: document.getElementById('modPermHours').value,
+                    reason: document.getElementById('modPermReason').value
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('modPermReason').value = '';
+                await loadModernPermissions();
+                await loadModernSubjectDates();
+            } else {
+                alert(data.error || 'Could not save permission');
+            }
+        }
+
+        async function deleteModernPermission(id) {
+            await fetch(`/api/permissions/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
+            await loadModernPermissions();
+            await loadModernSubjectDates();
+        }
+
+        async function loadModernSubjectDates() {
+            const subjectCode = document.getElementById('modAbsentSubjectFilter').value || 'ALL';
+            const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}&subject_code=${encodeURIComponent(subjectCode)}`);
+            const data = await res.json();
+
+            const summaryEl = document.getElementById('modernSubjectDatesSummary');
+            const listEl = document.getElementById('modernSubjectDatesList');
+            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent date(s) & <strong>${data.permission_count || 0}</strong> permission date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}.`;
+
+            const timeline = data.timeline || [];
+            if (timeline.length === 0) {
+                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection yet.</p>';
+                return;
+            }
+            listEl.innerHTML = timeline.map(item => `
+                <div class="date-record-card">
+                    <div>
+                        <span class="date-pill ${item.kind === 'absent' ? 'absent' : 'perm'}">${item.kind === 'absent' ? 'ABSENT' : 'PERMISSION'}</span>
+                        <strong style="font-size: 12px; margin-left: 6px;">${item.date_range || item.date}</strong>
+                        ${item.has_permission ? '<span class="date-pill covered" style="margin-left:6px;">Covered by Permission</span>' : ''}
+                        <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${item.subject_name || item.subject_code}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ' + item.time : ''}</div>
+                    </div>
+                    <button class="del-mini-btn" onclick="${item.kind === 'absent' ? `deleteModernAbsent('${item.id}')` : `deleteModernPermission('${item.id}')`}" title="Delete">✕</button>
+                </div>
+            `).join('');
+        }
+
+        async function submitModernAbsent(e) {
+            e.preventDefault();
+            const sel = document.getElementById('modAbsentSubjectFilter');
+            let code = sel.value;
+            let name = sel.options[sel.selectedIndex]?.dataset?.name || code;
+            if (code === 'ALL') {
+                if (attendanceData?.attendance?.length) {
+                    code = attendanceData.attendance[0].code;
+                    name = attendanceData.attendance[0].subjectName;
+                    sel.value = code;
+                } else {
+                    alert('Please select a specific subject first.');
+                    return;
+                }
+            }
+            const res = await fetch('/api/absents', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getModernUserId(),
+                    date: document.getElementById('modAbsentDate').value,
+                    subject_code: code,
+                    subject_name: name,
+                    reason: document.getElementById('modAbsentReason').value || 'Absent'
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('modAbsentReason').value = '';
+                await loadModernSubjectDates();
+            } else {
+                alert(data.error || 'Could not log absent date');
+            }
+        }
+
+        async function deleteModernAbsent(id) {
+            await fetch(`/api/absents/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
+            await loadModernSubjectDates();
+        }
+
+        async function syncModernGemsDates() {
+            const btn = document.getElementById('modSyncBtn');
+            const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+            if (!creds.username || !creds.password) {
+                alert('Login credentials not found.');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Syncing...';
+            try {
+                const res = await fetch('/api/gems/sync-dates', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: creds.username,
+                        password: creds.password,
+                        user_id: getModernUserId(),
+                        days_back: 30
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    await loadModernPermissions();
+                    await loadModernSubjectDates();
+                    alert(`Synced ${data.scanned_days} days! Added ${data.newly_added_absents} absent date(s) & ${data.newly_added_permissions} permission date(s).`);
+                } else {
+                    alert(data.error || 'Sync failed');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 Sync GEMS';
+            }
+        }
+
+        function inspectModernSubjectDates(code) {
+            const sel = document.getElementById('modAbsentSubjectFilter');
+            if (sel) {
+                sel.value = code;
+                loadModernSubjectDates();
+                document.getElementById('absentsModuleCard').scrollIntoView({ behavior: 'smooth' });
+            }
         }
 
         // Render subjects list
@@ -1045,9 +1281,16 @@
                             <span>📊 ${subject.attended}/${subject.conducted}</span>
                             <span>•</span>
                             <span>✅ Can skip: ${safeBunks}</span>
+                            <span>•</span>
+                            <span style="color: #f87171;">❌ Missed: ${Math.max(0, subject.conducted - subject.attended)}</span>
                         </div>
                         <div class="subject-progress">
                             <div class="subject-progress-fill ${statusClass}" style="width: ${percentage}%; background: var(--color-${statusClass})"></div>
+                        </div>
+                        <div style="margin-top: 10px; text-align: right;">
+                            <button type="button" onclick="inspectModernSubjectDates('${subject.code}')" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;">
+                                📅 View Absent & Permission Dates
+                            </button>
                         </div>
                     </div>
                 `;

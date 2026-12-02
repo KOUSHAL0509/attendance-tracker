@@ -66,14 +66,18 @@
                     <i class="fas fa-th-large"></i>
                 </div>
                 <div>
-                    <h1 class="text-lg font-bold tracking-tight">Event<span class="text-gray-500">Hub</span></h1>
-                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">Smart Attendance Governance</p>
+                    <h1 class="text-lg font-bold tracking-tight">Attendance<span class="text-gray-500">Hub</span></h1>
+                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">Smart Attendance & Date Tracking</p>
                 </div>
             </div>
             <div class="flex items-center gap-3">
                 <a href="/tracker"
                     class="text-xs font-bold uppercase tracking-widest text-indigo-400 hover:text-white transition border border-indigo-500/30 px-4 py-2 rounded-full hover:bg-indigo-500/20">
                     <i class="fas fa-calculator mr-1"></i> Attendance Tracker
+                </a>
+                <a href="/portal-classic"
+                    class="text-xs font-bold uppercase tracking-widest text-emerald-400 hover:text-white transition border border-emerald-500/30 px-4 py-2 rounded-full hover:bg-emerald-500/20">
+                    <i class="fas fa-calendar-check mr-1"></i> Permissions & Absents
                 </a>
                 <a href="/dashboard"
                     class="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition border border-white/10 px-4 py-2 rounded-full hover:bg-white/5">
@@ -86,8 +90,8 @@
     <main class="flex-1 flex items-center justify-center px-6 py-16">
         <div class="max-w-5xl w-full">
             <div class="text-center mb-16">
-                <h2 class="text-5xl font-black tracking-tight mb-3">Choose Your Role</h2>
-                <p class="text-gray-500 text-lg">Access event management, attendance tracking, and analytics</p>
+                <h2 class="text-5xl font-black tracking-tight mb-3">Choose Your Workspace</h2>
+                <p class="text-gray-500 text-lg">Track subject attendance, permissions with dates, and absent dates</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -101,7 +105,7 @@
                             <i class="fas fa-calculator"></i>
                         </div>
                         <h3 class="text-2xl font-black mb-2">Attendance Tracker</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Subject-wise balance, 75% threshold safety margin, bunk simulator, and quick one-tap attendance logging.</p>
+                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Subject-wise balance, 75% threshold safety margin, bunk simulator, and permission & absent date logs.</p>
                         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-400">
                             <span>Open Tracker</span>
                             <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
@@ -109,17 +113,16 @@
                     </div>
                 </a>
 
-                <!-- Student Card -->
-                <a href="/events" class="role-card rounded-3xl p-10 block group">
+                <!-- Classic GEMS Portal Card -->
+                <a href="/portal-classic" class="role-card rounded-3xl p-10 block group">
                     <div class="glow bg-green-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
                             class="w-16 h-16 bg-green-500/10 border border-green-500/20 rounded-2xl flex items-center justify-center text-green-400 text-2xl mb-6 group-hover:scale-110 transition-transform">
-                            <i class="fas fa-graduation-cap"></i>
+                            <i class="fas fa-calendar-check"></i>
                         </div>
-                        <h3 class="text-2xl font-black mb-2">Student Events</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Browse events, register, pay fees, and
-                            earn attendance credits. Track your event passes and status.</p>
+                        <h3 class="text-2xl font-black mb-2">Permissions & Absents</h3>
+                        <p class="text-gray-500 text-sm leading-relaxed mb-6">View live GEMS attendance, manage permissions with dates, and inspect subject-wise absent dates.</p>
                         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-green-400">
                             <span>Enter Portal</span>
                             <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
@@ -137,7 +140,7 @@
                         </div>
                         <h3 class="text-2xl font-black mb-2">Faculty Intelligence</h3>
                         <p class="text-gray-500 text-sm leading-relaxed mb-6">Class analytics, risk intelligence, AI
-                            insights, event impact analysis, and QR-based live attendance.</p>
+                            insights, and QR-based live attendance.</p>
                         <div
                             class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-400">
                             <span>Enter Dashboard</span>
@@ -146,38 +149,19 @@
                     </div>
                 </a>
 
-                <!-- HOD Card -->
-                <a href="/dashboard/hod" class="role-card rounded-3xl p-10 block group">
+                <!-- QR Scan Card -->
+                <a href="/attend" class="role-card rounded-3xl p-10 block group">
                     <div class="glow bg-yellow-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
                             class="w-16 h-16 bg-yellow-500/10 border border-yellow-500/20 rounded-2xl flex items-center justify-center text-yellow-400 text-2xl mb-6 group-hover:scale-110 transition-transform">
-                            <i class="fas fa-crown"></i>
+                            <i class="fas fa-qrcode"></i>
                         </div>
-                        <h3 class="text-2xl font-black mb-2">HOD Command Center</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Create events, approve registrations,
-                            manage coordinators, and monitor attendance impact across your department.</p>
+                        <h3 class="text-2xl font-black mb-2">QR Live Attendance</h3>
+                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Scan dynamic QR codes in class to mark real-time verified attendance instantly.</p>
                         <div
                             class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-yellow-400">
-                            <span>Enter Panel</span>
-                            <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
-                        </div>
-                    </div>
-                </a>
-
-                <!-- Coordinator Card -->
-                <a href="/dashboard/coordinator" class="role-card rounded-3xl p-10 block group">
-                    <div class="glow bg-red-500 -top-10 -right-10"></div>
-                    <div class="relative z-10">
-                        <div
-                            class="w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center text-red-400 text-2xl mb-6 group-hover:scale-110 transition-transform">
-                            <i class="fas fa-terminal"></i>
-                        </div>
-                        <h3 class="text-2xl font-black mb-2">Coordinator Console</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">On-site event attendance verification.
-                            Login with temporary credentials and mark students present in real-time.</p>
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-400">
-                            <span>Enter Console</span>
+                            <span>Scan QR</span>
                             <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
                         </div>
                     </div>
