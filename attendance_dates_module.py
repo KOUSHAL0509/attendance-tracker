@@ -50,9 +50,10 @@ def _save_store(store):
 def _get_user_bucket(store, user_id):
     uid = _normalize_user_id(user_id)
     if uid not in store or not isinstance(store[uid], dict):
-        store[uid] = {'permissions': [], 'absents': []}
+        store[uid] = {'permissions': [], 'absents': [], 'presents': []}
     store[uid].setdefault('permissions', [])
     store[uid].setdefault('absents', [])
+    store[uid].setdefault('presents', [])
     return store[uid]
 
 
@@ -125,8 +126,13 @@ def _build_subject_dates_payload(bucket, subject_code=''):
             dict(a) for a in bucket['absents']
             if str(a.get('subject_code', '')).strip().upper() == target_code.upper()
         ]
+        presents = [
+            dict(pr) for pr in bucket.get('presents', [])
+            if str(pr.get('subject_code', '')).strip().upper() == target_code.upper()
+        ]
     else:
         absents = [dict(a) for a in bucket['absents']]
+        presents = [dict(pr) for pr in bucket.get('presents', [])]
 
     permissions = [
         dict(p) for p in bucket['permissions']
@@ -159,6 +165,13 @@ def _build_subject_dates_payload(bucket, subject_code=''):
 
     absents.sort(key=lambda x: x.get('date', ''), reverse=True)
     permissions.sort(key=lambda x: x.get('date', ''), reverse=True)
+    presents.sort(key=lambda x: x.get('date', ''), reverse=True)
+
+    faculty_name = ''
+    for rec in absents + presents + permissions:
+        if rec.get('faculty'):
+            faculty_name = rec['faculty']
+            break
 
     timeline = []
     for a in absents:
@@ -167,6 +180,7 @@ def _build_subject_dates_payload(bucket, subject_code=''):
             'date': a.get('date', ''),
             'subject_code': a.get('subject_code', ''),
             'subject_name': a.get('subject_name', ''),
+            'faculty': a.get('faculty', ''),
             'title': f"Absent: {a.get('subject_name') or a.get('subject_code')}",
             'detail': a.get('reason', 'Marked Absent'),
             'time': a.get('time', ''),
@@ -184,6 +198,7 @@ def _build_subject_dates_payload(bucket, subject_code=''):
             'date_range': date_label,
             'subject_code': 'ALL' if p.get('all_subjects') else p.get('subject_code', ''),
             'subject_name': 'All Subjects (Full Day)' if p.get('all_subjects') else p.get('subject_name', ''),
+            'faculty': p.get('faculty', ''),
             'title': f"Permission ({p.get('permission_type', 'OD')})",
             'detail': p.get('reason', ''),
             'hours': p.get('hours', 'Full Day'),
@@ -191,15 +206,31 @@ def _build_subject_dates_payload(bucket, subject_code=''):
             'source': p.get('source', 'manual'),
             'id': p.get('id')
         })
+    for pr in presents:
+        timeline.append({
+            'kind': 'present',
+            'date': pr.get('date', ''),
+            'subject_code': pr.get('subject_code', ''),
+            'subject_name': pr.get('subject_name', ''),
+            'faculty': pr.get('faculty', ''),
+            'title': f"Present: {pr.get('subject_name') or pr.get('subject_code')}",
+            'detail': f"Marked Present by {pr.get('faculty') or 'Faculty'}",
+            'time': pr.get('time', ''),
+            'source': pr.get('source', 'gems'),
+            'id': pr.get('id')
+        })
 
     timeline.sort(key=lambda x: x.get('date', ''), reverse=True)
 
     return {
         'subject_code': target_code or 'ALL',
+        'faculty_name': faculty_name,
         'absent_dates': absents,
         'permission_dates': permissions,
+        'present_dates': presents,
         'absent_count': len(absents),
         'permission_count': len(permissions),
+        'present_count': len(presents),
         'covered_absent_count': covered_count,
         'timeline': timeline
     }

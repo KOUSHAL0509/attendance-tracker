@@ -284,7 +284,7 @@ class GemsAPIClient:
 
         absent_records = []
         permission_records = []
-        present_count = 0
+        present_records = []
 
         def _fetch_one(target_date):
             ddmmyy = target_date.strftime('%d/%m/%y')
@@ -309,7 +309,7 @@ class GemsAPIClient:
                             'subject_name': subj_name,
                             'time': cls_time,
                             'faculty': faculty,
-                            'reason': 'Marked Absent in GEMS',
+                            'reason': 'Marked Absent by Faculty in GEMS',
                             'source': 'gems'
                         })
                     elif raw_status in ('OD', 'PR', 'PER', 'PERMISSION', 'L', 'LEAVE', 'ML', 'CO', 'P*'):
@@ -321,15 +321,24 @@ class GemsAPIClient:
                             'all_subjects': False,
                             'permission_type': raw_status,
                             'hours': cls_time or 'Scheduled Period',
+                            'faculty': faculty,
                             'reason': f'Synced from GEMS ({raw_status})',
                             'status': 'approved',
                             'source': 'gems'
                         })
                     elif raw_status in ('P', 'PRESENT'):
-                        present_count += 1
+                        present_records.append({
+                            'date': iso_date,
+                            'subject_code': code,
+                            'subject_name': subj_name,
+                            'time': cls_time,
+                            'faculty': faculty,
+                            'source': 'gems'
+                        })
 
         absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
         permission_records.sort(key=lambda x: x['date'], reverse=True)
+        present_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
 
         return {
             'success': True,
@@ -337,7 +346,8 @@ class GemsAPIClient:
             'scanned_days': len(dates_to_scan),
             'start_date': start_dt.strftime('%Y-%m-%d'),
             'end_date': end_dt.strftime('%Y-%m-%d'),
-            'present_classes_found': present_count,
+            'present_classes_found': len(present_records),
+            'present_dates': present_records,
             'absent_dates': absent_records,
             'permission_dates': permission_records
         }
