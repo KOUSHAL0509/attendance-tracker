@@ -2201,11 +2201,11 @@
     <script>
         let fullData = null;
 
-        // Loading screen
+        // Hide loading screen fallback
         window.addEventListener('load', () => {
             setTimeout(() => {
-                document.getElementById('loadingScreen').classList.add('hidden');
-            }, 1500);
+                document.getElementById('loadingScreen')?.classList.add('hidden');
+            }, 2500);
         });
 
         // Toggle TT inclusion
@@ -2280,7 +2280,7 @@
         // Auto-refresh settings
         let autoRefreshInterval = null;
         let autoRefreshEnabled = true;
-        const REFRESH_INTERVAL = 60000; // 1 minute (60 seconds)
+        const REFRESH_INTERVAL = 300000; // 5 minutes
         let lastRefreshTime = null;
         let isRefreshing = false;
 
@@ -2567,7 +2567,7 @@
         }
 
         // Fetch attendance data
-        async function fetchAttendance(silent = false) {
+        async function fetchAttendance(silent = false, forceNetwork = false) {
             const rawCredentials = localStorage.getItem('gemsCredentials');
             const parsedCreds = rawCredentials ? JSON.parse(rawCredentials) : null;
             const useDemoMode = !parsedCreds || parsedCreds.demo === true;
@@ -2590,16 +2590,36 @@
                     const banner = document.getElementById('demoModeBanner');
                     if (banner) banner.style.display = 'flex';
                 } else {
-                    const { username, password } = parsedCreds;
-                    const response = await fetch('/api/gems-scrape', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ username, password })
-                    });
-                    data = await response.json();
-                    if (data.error) {
-                        if (!silent) showToast('❌ ' + data.error, 'error');
-                        return;
+                    // Instant render from recent login/session cache (< 5 minutes)
+                    let usedCache = false;
+                    if (!silent && !forceNetwork && parsedCreds.username) {
+                        try {
+                            const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
+                            if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance) {
+                                data = cached.data;
+                                usedCache = true;
+                            }
+                        } catch (e) {}
+                    }
+                    if (!usedCache) {
+                        const { username, password } = parsedCreds;
+                        const response = await fetch('/api/gems-scrape', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username, password })
+                        });
+                        data = await response.json();
+                        if (data.error) {
+                            if (!silent) showToast('❌ ' + data.error, 'error');
+                            return;
+                        }
+                        try {
+                            sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                                username: username.toUpperCase(),
+                                ts: Date.now(),
+                                data
+                            }));
+                        } catch (e) {}
                     }
                 }
 
@@ -2623,6 +2643,7 @@
             } finally {
                 isRefreshing = false;
                 hideRefreshIndicator();
+                document.getElementById('loadingScreen')?.classList.add('hidden');
             }
         }
 
@@ -2772,7 +2793,7 @@
         async function manualRefresh() {
             if (isRefreshing) return;
             console.log('🔄 Manual refresh triggered');
-            await fetchAttendance(false);
+            await fetchAttendance(false, true);
             await autoSyncGemsDatesOnce(true);
         }
 
@@ -3408,11 +3429,11 @@
 
         // Hook into renderUI
         const originalFetchAttendance = fetchAttendance;
-        fetchAttendance = async function(silent = false) {
-            await originalFetchAttendance(silent);
+        fetchAttendance = async function(silent = false, forceNetwork = false) {
+            await originalFetchAttendance(silent, forceNetwork);
             if (fullData && fullData.attendance) {
                 makeSubjectCardsInteractive(fullData);
-                autoSyncGemsDatesOnce();
+                autoSyncGemsDatesOnce(forceNetwork);
             }
         };
 
@@ -3479,8 +3500,9 @@
                 hasAutoSyncedGemsDates = true;
                 const quickPrev = document.getElementById('quickSubjectDatesPreview');
                 if (quickPrev) {
-                    quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Scanning full semester (last 180 days) from GEMS Portal...</div>';
+                    quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Checking recent GEMS dates...</div>';
                 }
+                // Stage 1: Fast incremental / 14-day scan (<1s)
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -3488,7 +3510,8 @@
                         username: creds.username,
                         password: creds.password,
                         user_id: getStudentUserId(),
-                        days_back: 180
+                        days_back: 14,
+                        mode: 'auto'
                     })
                 });
                 if (res.ok) {
@@ -3500,6 +3523,30 @@
                     }
                     if (document.getElementById('permissionsModal')?.classList.contains('active')) {
                         await loadPermissionsModalData();
+                    }
+                    // Stage 2: Full-semester backfill in background if not synced yet
+                    if (!syncData.full_sem_synced) {
+                        fetch('/api/gems/sync-dates', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                username: creds.username,
+                                password: creds.password,
+                                user_id: getStudentUserId(),
+                                days_back: 180,
+                                mode: 'full'
+                            })
+                        }).then(r => r.ok ? r.json() : null).then(async fullDataSync => {
+                            if (!fullDataSync) return;
+                            window._lastLuxuryGemsSync = fullDataSync;
+                            await refreshDatesOverview();
+                            if (document.getElementById('absentsModal')?.classList.contains('active')) {
+                                await loadSubjectDatesModalData();
+                            }
+                            if (document.getElementById('permissionsModal')?.classList.contains('active')) {
+                                await loadPermissionsModalData();
+                            }
+                        }).catch(() => {});
                     }
                 }
             } catch (e) {

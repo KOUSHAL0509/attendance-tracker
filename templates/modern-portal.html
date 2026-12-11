@@ -1156,7 +1156,7 @@
                         <select id="modPermFilterSubject" class="dates-input" style="flex: 1;" onchange="loadModernPermissions()">
                             <option value="ALL">All Subjects</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions()" style="padding: 8px 12px; font-size: 12px;">🔄 Refresh</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)" style="padding: 8px 12px; font-size: 12px;">🔄 Refresh</button>
                         <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)" style="padding: 8px 12px; font-size: 12px;">🏫 Sync GEMS</button>
                     </div>
                     <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
@@ -1225,20 +1225,19 @@
             // Apply saved theme & text size
             applyModernAccessibilityPrefs();
 
-            // Load data (Real GEMS or instant Demo Mode)
-            await loadDashboardData();
-            
-            // Hide loading screen
-            setTimeout(() => {
+            // Load data (Real GEMS or instant Demo Mode / cached login payload)
+            try {
+                await loadDashboardData(false);
+            } finally {
                 document.getElementById('loadingScreen').classList.add('hidden');
-            }, 1000);
+            }
 
             // Initialize scroll animations
             initScrollAnimations();
         });
 
         // Load dashboard data
-        async function loadDashboardData() {
+        async function loadDashboardData(forceNetwork = false) {
             const rawCredentials = localStorage.getItem('gemsCredentials');
             const parsedCreds = rawCredentials ? JSON.parse(rawCredentials) : null;
             const useDemoMode = !parsedCreds || parsedCreds.demo === true;
@@ -1252,8 +1251,20 @@
                     attendanceData = await demoRes.json();
                     const banner = document.getElementById('modernDemoBanner');
                     if (banner) banner.style.display = 'flex';
-                    renderDashboard();
+                    await renderDashboard();
                     return;
+                }
+
+                // Use cached scrape data from recent login (<5 min) for instant render
+                if (!forceNetwork && parsedCreds.username) {
+                    try {
+                        const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
+                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance) {
+                            attendanceData = cached.data;
+                            await renderDashboard();
+                            return;
+                        }
+                    } catch (e) {}
                 }
 
                 const response = await fetch('/api/gems-scrape', {
@@ -1264,7 +1275,16 @@
 
                 if (response.ok) {
                     attendanceData = await response.json();
-                    renderDashboard();
+                    try {
+                        if (parsedCreds.username) {
+                            sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                                username: parsedCreds.username.toUpperCase(),
+                                ts: Date.now(),
+                                data: attendanceData
+                            }));
+                        }
+                    } catch (e) {}
+                    await renderDashboard();
                 } else {
                     alert('Failed to load attendance data. Switching to Demo Mode or please login again.');
                     logout();
@@ -1276,7 +1296,7 @@
         }
 
         // Render dashboard
-        function renderDashboard() {
+        async function renderDashboard() {
             if (!attendanceData) return;
 
             // Update student name
@@ -1313,21 +1333,24 @@
             if (me && !me.value) me.value = todayIso;
 
             populateModernSubjectDropdowns();
-            await loadModernPermissions();
-            await loadModernSubjectDates();
 
-            // Render subjects
+            // Paint core dashboard immediately before waiting on secondary network calls
             renderSubjects();
-            await refreshModernAllSubjectBadges();
-
-            // Automatically sync full semester (180 days) of faculty entries from GEMS Portal
-            autoSyncModernGemsDates(false);
-
-            // Render chart
             renderChart();
 
-            // Fetch and render today's classes
-            fetchTodayClasses();
+            // Two-stage GEMS date sync in background (fast recent sync -> full sem backfill if needed)
+            autoSyncModernGemsDates(false);
+
+            // Fetch stored permission/subject dates (1 call shared across cards & widgets) and today's schedule in parallel
+            await Promise.all([
+                (async () => {
+                    await loadModernAllDatesOnce(true);
+                    await loadModernPermissions(false);
+                    await loadModernSubjectDates(false);
+                    await refreshModernAllSubjectBadges(false);
+                })(),
+                fetchTodayClasses()
+            ]);
         }
 
         function populateModernSubjectDropdowns() {
@@ -1362,12 +1385,85 @@
             if (absSel) absSel.value = prevAbs;
         }
 
-        async function loadModernPermissions() {
-            const userId = encodeURIComponent(getModernUserId());
+        let cachedModernAllDates = null;
+        let modernAllDatesPromise = null;
+
+        async function loadModernAllDatesOnce(forceRefresh = false) {
+            if (!forceRefresh && cachedModernAllDates) return cachedModernAllDates;
+            if (!forceRefresh && modernAllDatesPromise) return modernAllDatesPromise;
+            modernAllDatesPromise = (async () => {
+                try {
+                    const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}`);
+                    const data = await res.json();
+                    cachedModernAllDates = data;
+                    return data;
+                } finally {
+                    modernAllDatesPromise = null;
+                }
+            })();
+            return modernAllDatesPromise;
+        }
+
+        function filterModernDatesPayload(allData, subjectCode = 'ALL') {
+            const code = (subjectCode || 'ALL').trim().toUpperCase();
+            const isAll = !code || code === 'ALL';
+            const allAbsents = allData?.absent_dates || [];
+            const allPerms = allData?.permission_dates || [];
+            const allPresents = allData?.present_dates || [];
+            const allTimeline = allData?.timeline || [];
+
+            if (isAll) {
+                return {
+                    subject_code: 'ALL',
+                    faculty_name: allData?.faculty_name || '',
+                    absent_dates: allAbsents,
+                    permission_dates: allPerms,
+                    present_dates: allPresents,
+                    absent_count: allAbsents.length,
+                    permission_count: allPerms.length,
+                    present_count: allPresents.length,
+                    covered_absent_count: allData?.covered_absent_count ?? allAbsents.filter(a => a.has_permission).length,
+                    timeline: allTimeline
+                };
+            }
+
+            const absent_dates = allAbsents.filter(a => (a.subject_code || '').trim().toUpperCase() === code);
+            const present_dates = allPresents.filter(pr => (pr.subject_code || '').trim().toUpperCase() === code);
+            const permission_dates = allPerms.filter(p => p.all_subjects || (p.subject_code || '').trim().toUpperCase() === code);
+            const timeline = allTimeline.filter(item => {
+                const itemCode = (item.subject_code || '').trim().toUpperCase();
+                if (item.kind === 'permission') {
+                    return itemCode === 'ALL' || itemCode === code;
+                }
+                return itemCode === code;
+            });
+
+            let faculty_name = '';
+            for (const rec of [...absent_dates, ...present_dates, ...permission_dates]) {
+                if (rec.faculty) {
+                    faculty_name = rec.faculty;
+                    break;
+                }
+            }
+
+            return {
+                subject_code: code,
+                faculty_name,
+                absent_dates,
+                permission_dates,
+                present_dates,
+                absent_count: absent_dates.length,
+                permission_count: permission_dates.length,
+                present_count: present_dates.length,
+                covered_absent_count: absent_dates.filter(a => a.has_permission).length,
+                timeline
+            };
+        }
+
+        async function loadModernPermissions(forceRefresh = false) {
+            const allData = await loadModernAllDatesOnce(forceRefresh);
             const subjectFilter = document.getElementById('modPermFilterSubject')?.value || 'ALL';
-            const res = await fetch(`/api/permissions?user_id=${userId}&subject_code=${encodeURIComponent(subjectFilter)}`);
-            const data = await res.json();
-            const perms = data.permissions || [];
+            const perms = filterModernDatesPayload(allData, subjectFilter).permission_dates || [];
             document.getElementById('permCountStat').textContent = perms.length;
             document.getElementById('modernPermBadge').textContent = perms.length;
 
@@ -1415,8 +1511,10 @@
             const data = await res.json();
             if (data.success) {
                 document.getElementById('modPermReason').value = '';
-                await loadModernPermissions();
-                await loadModernSubjectDates();
+                await loadModernAllDatesOnce(true);
+                await loadModernPermissions(false);
+                await loadModernSubjectDates(false);
+                await refreshModernAllSubjectBadges(false);
             } else {
                 alert(data.error || 'Could not save permission');
             }
@@ -1424,14 +1522,16 @@
 
         async function deleteModernPermission(id) {
             await fetch(`/api/permissions/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
-            await loadModernPermissions();
-            await loadModernSubjectDates();
+            await loadModernAllDatesOnce(true);
+            await loadModernPermissions(false);
+            await loadModernSubjectDates(false);
+            await refreshModernAllSubjectBadges(false);
         }
 
-        async function loadModernSubjectDates() {
+        async function loadModernSubjectDates(forceRefresh = false) {
             const subjectCode = document.getElementById('modAbsentSubjectFilter').value || 'ALL';
-            const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}&subject_code=${encodeURIComponent(subjectCode)}`);
-            const data = await res.json();
+            const allData = await loadModernAllDatesOnce(forceRefresh);
+            const data = filterModernDatesPayload(allData, subjectCode);
 
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
@@ -1494,7 +1594,9 @@
             const data = await res.json();
             if (data.success) {
                 document.getElementById('modAbsentReason').value = '';
-                await loadModernSubjectDates();
+                await loadModernAllDatesOnce(true);
+                await loadModernSubjectDates(false);
+                await refreshModernAllSubjectBadges(false);
             } else {
                 alert(data.error || 'Could not log absent date');
             }
@@ -1502,7 +1604,9 @@
 
         async function deleteModernAbsent(id) {
             await fetch(`/api/absents/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
-            await loadModernSubjectDates();
+            await loadModernAllDatesOnce(true);
+            await loadModernSubjectDates(false);
+            await refreshModernAllSubjectBadges(false);
         }
 
         let hasAutoSyncedModernGems = false;
@@ -1513,10 +1617,17 @@
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
             if (!creds.username || !creds.password || creds.demo) return;
             hasAutoSyncedModernGems = true;
-            await syncModernGemsDates(true, 180);
+
+            // Stage 1: Fast incremental / recent 14-day scan (<1s)
+            const quickData = await syncModernGemsDates(true, 14, 'auto', false);
+
+            // Stage 2: If full semester wasn't previously synced, backfill 180 days in background
+            if (quickData && !quickData.full_sem_synced) {
+                syncModernGemsDates(true, 180, 'full', false).catch(() => {});
+            }
         }
 
-        async function syncModernGemsDates(silent = false, daysBack = 180) {
+        async function syncModernGemsDates(silent = false, daysBack = 180, mode = 'full', useRangeInputs = true) {
             const btn = document.getElementById('modSyncBtn');
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
@@ -1524,18 +1635,18 @@
                 if (!silent) {
                     alert('Sync GEMS requires your real GEMS login. In Demo Mode, sample permission, absent & faculty present dates are already loaded!');
                 }
-                return;
+                return null;
             }
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = '⏳ Syncing Full Sem...';
+                btn.textContent = mode === 'auto' ? '⏳ Checking recent...' : '⏳ Syncing Full Sem...';
             }
-            if (summaryEl) {
+            if (summaryEl && !silent) {
                 summaryEl.innerHTML = '⏳ <strong>Scanning full semester dates from GEMS Portal...</strong> Please wait a few seconds.';
             }
             try {
-                const startDate = document.getElementById('modScanStart')?.value || null;
-                const endDate = document.getElementById('modScanEnd')?.value || null;
+                const startDate = useRangeInputs ? (document.getElementById('modScanStart')?.value || null) : null;
+                const endDate = useRangeInputs ? (document.getElementById('modScanEnd')?.value || null) : null;
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1545,15 +1656,17 @@
                         user_id: getModernUserId(),
                         start_date: startDate,
                         end_date: endDate,
-                        days_back: daysBack
+                        days_back: daysBack,
+                        mode
                     })
                 });
                 const data = await res.json();
                 if (data.success) {
                     lastGemsSyncStats = data;
-                    await loadModernPermissions();
-                    await loadModernSubjectDates();
-                    await refreshModernAllSubjectBadges();
+                    cachedModernAllDates = data;
+                    await loadModernPermissions(false);
+                    await loadModernSubjectDates(false);
+                    await refreshModernAllSubjectBadges(false);
                     const modal = document.getElementById('modernSubjectDatesModal');
                     if (modal && !modal.classList.contains('hidden')) {
                         const mCode = modal.getAttribute('data-active-code') || 'ALL';
@@ -1562,13 +1675,16 @@
                     if (!silent) {
                         alert(`Full Semester Synced (${data.start_date} to ${data.end_date})!\nScanned ${data.scanned_days} class days (${data.days_with_faculty_marks || 0} with faculty marks).\nFound ${data.absent_count} absent, ${data.permission_count} permission & ${data.present_count} faculty-present dates.`);
                     }
+                    return data;
                 } else {
-                    if (summaryEl) summaryEl.innerHTML = `⚠️ <span style="color:#f87171;">${data.error || 'GEMS sync failed'}</span>`;
+                    if (summaryEl && !silent) summaryEl.innerHTML = `⚠️ <span style="color:#f87171;">${data.error || 'GEMS sync failed'}</span>`;
                     if (!silent) alert(data.error || 'Sync failed');
+                    return null;
                 }
             } catch (e) {
-                if (summaryEl) summaryEl.innerHTML = '⚠️ <span style="color:#f87171;">Network error during GEMS date scan. Click Sync Full Semester to retry.</span>';
+                if (summaryEl && !silent) summaryEl.innerHTML = '⚠️ <span style="color:#f87171;">Network error during GEMS date scan. Click Sync Full Semester to retry.</span>';
                 if (!silent) console.error('GEMS sync failed:', e);
+                return null;
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -1577,10 +1693,9 @@
             }
         }
 
-        async function refreshModernAllSubjectBadges() {
+        async function refreshModernAllSubjectBadges(forceRefresh = false) {
             try {
-                const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}`);
-                const data = await res.json();
+                const data = await loadModernAllDatesOnce(forceRefresh);
                 const absents = data.absent_dates || [];
                 const perms = data.permission_dates || [];
                 const presents = data.present_dates || [];
@@ -1628,10 +1743,8 @@
 
             const subj = (attendanceData?.attendance || []).find(s => (s.code || '').toUpperCase() === code.toUpperCase());
             if (titleEl) titleEl.textContent = subj ? `${subj.subjectName} (${subj.code})` : `Subject Dates (${code})`;
-            if (bodyEl) bodyEl.innerHTML = '<p style="text-align:center;color:var(--text-secondary);padding:20px;">Loading full semester dates...</p>';
-
-            const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}&subject_code=${encodeURIComponent(code)}`);
-            const data = await res.json();
+            const allData = await loadModernAllDatesOnce(false);
+            const data = filterModernDatesPayload(allData, code);
 
             if (metaEl) {
                 const attInfo = subj ? `Attendance: ${subj.attended}/${subj.conducted} (${subj.percentage}%)` : '';
@@ -1854,10 +1967,11 @@
         async function refreshData() {
             document.getElementById('loadingScreen').classList.remove('hidden');
             hasAutoSyncedModernGems = false;
-            await loadDashboardData();
-            setTimeout(() => {
+            try {
+                await loadDashboardData(true);
+            } finally {
                 document.getElementById('loadingScreen').classList.add('hidden');
-            }, 1000);
+            }
         }
 
         // Export data

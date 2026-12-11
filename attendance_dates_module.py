@@ -51,10 +51,11 @@ def _get_user_bucket(store, user_id):
     uid = _normalize_user_id(user_id)
     matched_key = next((k for k in store if k.upper() == uid.upper()), uid)
     if matched_key not in store or not isinstance(store[matched_key], dict):
-        store[matched_key] = {'permissions': [], 'absents': [], 'presents': []}
+        store[matched_key] = {'permissions': [], 'absents': [], 'presents': [], 'sync_meta': {}}
     store[matched_key].setdefault('permissions', [])
     store[matched_key].setdefault('absents', [])
     store[matched_key].setdefault('presents', [])
+    store[matched_key].setdefault('sync_meta', {})
     return store[matched_key]
 
 
@@ -734,10 +735,25 @@ def sync_gems_dates():
     user_id = str(data.get('user_id') or username or 'default_student').strip()
     start_date = data.get('start_date')
     end_date = data.get('end_date')
-    days_back = int(data.get('days_back') or 180)
+    mode = str(data.get('mode') or 'full').strip().lower()
+    requested_days_back = int(data.get('days_back') or 180)
 
     if not username or not password:
         return jsonify({'success': False, 'error': 'GEMS username and password are required to sync date history'}), 400
+
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+        sync_meta = bucket.get('sync_meta') or {}
+        already_full_synced = bool(sync_meta.get('full_sem_synced'))
+
+    # Incremental fast refresh: once full semester was synced, auto mode only re-scans recent 7 days (<0.5s)
+    if mode == 'auto' and already_full_synced and not start_date:
+        days_back = 7
+        is_incremental = True
+    else:
+        days_back = requested_days_back
+        is_incremental = False
 
     scan_result = _gems_client_ref.scan_date_wise_attendance(
         username=username,
@@ -757,8 +773,24 @@ def sync_gems_dates():
         present_records=scan_result.get('present_dates', [])
     )
 
+    marked_full = already_full_synced or (not start_date and days_back >= 90) or (
+        bool(start_date and end_date and scan_result.get('scanned_days', 0) >= 60)
+    )
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+        bucket['sync_meta'] = {
+            'full_sem_synced': marked_full,
+            'last_synced_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'start_date': scan_result['start_date'],
+            'end_date': scan_result['end_date']
+        }
+        _save_store(store)
+
     return jsonify({
         'success': True,
+        'incremental': is_incremental,
+        'full_sem_synced': marked_full,
         'scanned_days': scan_result['scanned_days'],
         'days_with_schedule': scan_result.get('days_with_schedule', 0),
         'days_with_faculty_marks': scan_result.get('days_with_faculty_marks', 0),

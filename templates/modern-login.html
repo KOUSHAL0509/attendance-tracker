@@ -693,16 +693,24 @@
                 });
 
                 if (response.ok) {
+                    const data = await response.json();
                     // Show success animation
                     successCheckmark.classList.add('show');
                     
-                    // Save credentials
+                    // Save credentials and cache scraped dashboard data so /portal renders instantaneously
                     localStorage.setItem('gemsCredentials', JSON.stringify({ username, password }));
+                    try {
+                        sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                            username: username.toUpperCase(),
+                            ts: Date.now(),
+                            data
+                        }));
+                    } catch (e) {}
                     
-                    // Redirect after animation
+                    // Redirect promptly without artificial 1.5s wait
                     setTimeout(() => {
                         window.location.href = '/portal';
-                    }, 1500);
+                    }, 150);
                 } else {
                     // Invalid credentials
                     const data = await response.json();

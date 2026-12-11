@@ -512,8 +512,16 @@
                 });
 
                 if (response.ok) {
-                    // Save credentials
+                    const data = await response.json();
+                    // Save credentials and cache scraped data for instant /portal render
                     localStorage.setItem('gemsCredentials', JSON.stringify({ username, password }));
+                    try {
+                        sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                            username: username.toUpperCase(),
+                            ts: Date.now(),
+                            data
+                        }));
+                    } catch (e) {}
                     
                     // Success - redirect to portal
                     window.location.href = '/portal';

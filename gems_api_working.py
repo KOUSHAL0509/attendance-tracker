@@ -6,9 +6,13 @@ Uses the REAL endpoints discovered from the official GEMS app
 
 import requests
 from requests.adapters import HTTPAdapter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import json
 import re
 import ast  # For parsing Python-style dictionaries
+import threading
+import time
 import unicodedata
 
 def has_control_characters(text):
@@ -49,14 +53,57 @@ class GemsAPIClient:
     def __init__(self):
         # Use HTTP (not HTTPS) as discovered in HAR file
         self.base_url = "http://mitsims.in"
-        self.session = requests.Session()
-        # Set user agent like the real GEMS app
-        self.session.headers.update({
+        self.session = self._make_pooled_session()
+        self._auth_cache = {}
+        self._auth_lock = threading.Lock()
+
+    @staticmethod
+    def _make_pooled_session():
+        s = requests.Session()
+        adapter = HTTPAdapter(pool_connections=20, pool_maxsize=20)
+        s.mount('http://', adapter)
+        s.mount('https://', adapter)
+        s.headers.update({
             'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 15; SM-G990B2 Build/AP3A.240905.015.A2)',
             'Connection': 'Keep-Alive',
             'Accept-Encoding': 'gzip',
             'Accept-Charset': 'UTF-8'  # Support Telugu characters
         })
+        return s
+
+    def _login_for_task(self, username, password, task_session=None, ttl_seconds=600):
+        """Return (student_details, cookies_dict) using a short-TTL auth cache to avoid redundant login round-trips."""
+        uname = str(username).strip()
+        pw = str(password).strip()
+        pw_hash = hashlib.sha256(pw.encode('utf-8')).hexdigest()
+        login_obj = getattr(self.login, '__func__', self.login)
+        cache_key = (uname.upper(), pw_hash, id(login_obj))
+
+        with self._auth_lock:
+            cached = self._auth_cache.get(cache_key)
+            if cached and cached['expires_at'] > time.time():
+                if task_session is not None and cached['cookies']:
+                    task_session.cookies.update(cached['cookies'])
+                return cached['details'], dict(cached['cookies'])
+
+        orig_session = self.session
+        if task_session is not None:
+            self.session = task_session
+        try:
+            details = self.login(uname, pw)
+            cookies_dict = self.session.cookies.get_dict() if self.session else {}
+        finally:
+            self.session = orig_session
+
+        if details:
+            with self._auth_lock:
+                self._auth_cache[cache_key] = {
+                    'details': details,
+                    'cookies': dict(cookies_dict),
+                    'expires_at': time.time() + ttl_seconds
+                }
+            return details, cookies_dict
+        return None, {}
     
     def login(self, username, password):
         """
@@ -131,7 +178,7 @@ class GemsAPIClient:
             traceback.print_exc()
             return None
     
-    def get_attendance(self, student_details):
+    def get_attendance(self, student_details, session_obj=None):
         """
         Get attendance using the REAL GEMS API endpoint
         Discovered from HAR file
@@ -154,7 +201,8 @@ class GemsAPIClient:
         }
         
         try:
-            response = self.session.get(url, params=params, timeout=15)
+            client = session_obj or self.session
+            response = client.get(url, params=params, timeout=12)
             # Set UTF-8 encoding to handle Telugu characters
             response.encoding = 'utf-8'
             print(f"Status: {response.status_code}")
@@ -319,7 +367,7 @@ class GemsAPIClient:
         client = session_obj or requests
         for attempt in range(2):
             try:
-                kwargs = {'params': params, 'timeout': 12}
+                kwargs = {'params': params, 'timeout': 8}
                 if session_obj is None:
                     kwargs['headers'] = dict(self.session.headers)
                     kwargs['cookies'] = self.session.cookies.get_dict()
@@ -335,25 +383,14 @@ class GemsAPIClient:
         return []
 
     def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=180):
-        """Scan GEMS dashboard.action across up to a full semester (180-240 days) to extract all dates."""
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        """Scan GEMS dashboard.action backwards across up to a full semester (180-240 days) using pooled parallel waves."""
         from datetime import datetime, timedelta
 
-        scan_session = requests.Session()
-        adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
-        scan_session.mount('http://', adapter)
-        scan_session.mount('https://', adapter)
-        scan_session.headers.update(dict(self.session.headers))
-
-        student_details = None
-        orig_session = self.session
-        try:
-            self.session = scan_session
-            student_details = self.login(username, password)
-        finally:
-            self.session = orig_session
+        scan_session = self._make_pooled_session()
+        student_details, _ = self._login_for_task(username, password, task_session=scan_session)
 
         if not student_details:
+            scan_session.close()
             return {'success': False, 'error': 'Invalid GEMS credentials or portal unreachable'}
 
         today = datetime.now().date()
@@ -374,43 +411,61 @@ class GemsAPIClient:
         if (end_dt - start_dt).days > 240:
             start_dt = end_dt - timedelta(days=240)
 
+        # Build dates newest-first so backward waves can stop early past semester start
         dates_to_scan = []
-        cur = start_dt
-        while cur <= end_dt:
-            # Skip Sundays (weekday() == 6)
-            if cur.weekday() != 6:
+        cur = end_dt
+        while cur >= start_dt:
+            if cur.weekday() != 6:  # Skip Sundays
                 dates_to_scan.append(cur)
-            cur += timedelta(days=1)
+            cur -= timedelta(days=1)
 
         absent_records = []
         permission_records = []
         present_records = []
         days_with_schedule = 0
         days_with_faculty_marks = 0
+        scanned_actual = 0
+        oldest_scanned = end_dt
         raw_statuses_seen = set()
 
         def _fetch_one(target_date):
             ddmmyy = target_date.strftime('%d/%m/%y')
             classes = self.get_classes_for_date(student_details, ddmmyy, session_obj=scan_session)
-            return target_date.strftime('%Y-%m-%d'), classes
+            return target_date, classes
 
-        with ThreadPoolExecutor(max_workers=12) as executor:
-            futures = [executor.submit(_fetch_one, d) for d in dates_to_scan]
-            for fut in as_completed(futures):
-                iso_date, classes = fut.result()
-                if classes:
-                    days_with_schedule += 1
-                    for cls in classes:
-                        st = str(cls.get('status') or cls.get('attStatus') or cls.get('attendanceStatus') or 'NC').strip().upper()
-                        raw_statuses_seen.add(st)
-                abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
-                if abs_r or perm_r or pres_r:
-                    days_with_faculty_marks += 1
-                absent_records.extend(abs_r)
-                permission_records.extend(perm_r)
-                present_records.extend(pres_r)
+        wave_size = 32
+        found_active_schedule = False
+        try:
+            with ThreadPoolExecutor(max_workers=16) as executor:
+                for start_idx in range(0, len(dates_to_scan), wave_size):
+                    wave = dates_to_scan[start_idx:start_idx + wave_size]
+                    wave_has_schedule = False
+                    futures = [executor.submit(_fetch_one, d) for d in wave]
+                    for fut in as_completed(futures):
+                        target_date, classes = fut.result()
+                        scanned_actual += 1
+                        if target_date < oldest_scanned:
+                            oldest_scanned = target_date
+                        iso_date = target_date.strftime('%Y-%m-%d')
+                        if classes:
+                            days_with_schedule += 1
+                            wave_has_schedule = True
+                            found_active_schedule = True
+                            for cls in classes:
+                                st = str(cls.get('status') or cls.get('attStatus') or cls.get('attendanceStatus') or 'NC').strip().upper()
+                                raw_statuses_seen.add(st)
+                        abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
+                        if abs_r or perm_r or pres_r:
+                            days_with_faculty_marks += 1
+                        absent_records.extend(abs_r)
+                        permission_records.extend(perm_r)
+                        present_records.extend(pres_r)
 
-        scan_session.close()
+                    # Stop early only after finding semester classes and then hitting an empty ~5-week pre-semester wave
+                    if not start_date_str and found_active_schedule and not wave_has_schedule:
+                        break
+        finally:
+            scan_session.close()
 
         absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
         permission_records.sort(key=lambda x: x['date'], reverse=True)
@@ -419,11 +474,11 @@ class GemsAPIClient:
         return {
             'success': True,
             'student_id': student_details.get('usn') or username,
-            'scanned_days': len(dates_to_scan),
+            'scanned_days': scanned_actual,
             'days_with_schedule': days_with_schedule,
             'days_with_faculty_marks': days_with_faculty_marks,
             'raw_statuses_seen': sorted(raw_statuses_seen),
-            'start_date': start_dt.strftime('%Y-%m-%d'),
+            'start_date': oldest_scanned.strftime('%Y-%m-%d'),
             'end_date': end_dt.strftime('%Y-%m-%d'),
             'present_classes_found': len(present_records),
             'present_dates': present_records,
@@ -431,7 +486,7 @@ class GemsAPIClient:
             'permission_dates': permission_records
         }
 
-    def get_todays_classes(self, student_details):
+    def get_todays_classes(self, student_details, session_obj=None):
         """
         Get today's classes using the REAL GEMS API endpoint
         This returns classes scheduled for today with time and status
@@ -457,7 +512,8 @@ class GemsAPIClient:
         }
         
         try:
-            response = self.session.get(url, params=params, timeout=15)
+            client = session_obj or self.session
+            response = client.get(url, params=params, timeout=10)
             response.encoding = 'utf-8'
             
             if response.status_code == 200:
@@ -559,24 +615,35 @@ class GemsAPIClient:
     
     def scrape_full_data(self, username, password):
         """
-        Complete scraping: Login + Attendance + Timetable
+        Complete scraping: Cached Login + Parallel Attendance & Today's Classes
         """
         print("=" * 70)
-        print("🚀 STARTING GEMS API SCRAPE (WORKING METHOD)")
+        print("🚀 STARTING GEMS API SCRAPE (FAST PARALLEL METHOD)")
         print("=" * 70)
         
-        # Step 1: Login
-        student_details = self.login(username, password)
+        # Step 1: Login (uses 10-min token cache when repeated)
+        req_session = self._make_pooled_session()
+        student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session)
         if not student_details:
+            req_session.close()
             return None
-        
-        # Step 2: Get Attendance
-        attendance = self.get_attendance(student_details)
+
+        # Clone lightweight session with same cookies so attendance + today's classes run concurrently
+        today_session = self._make_pooled_session()
+        today_session.cookies.update(cookies_dict)
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_att = pool.submit(self.get_attendance, student_details, req_session)
+                fut_today = pool.submit(self.get_todays_classes, student_details, today_session)
+                attendance = fut_att.result()
+                todays_classes = fut_today.result()
+        finally:
+            req_session.close()
+            today_session.close()
+
         if not attendance:
             return None
-        
-        # Step 3: Get Today's Classes (better than full timetable)
-        todays_classes = self.get_todays_classes(student_details)
         
         # Format result
         result = {
