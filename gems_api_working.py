@@ -221,6 +221,75 @@ class GemsAPIClient:
             return data.get('classDetails', data.get('todayClasses', data.get('classes', [])))
         return []
 
+    @staticmethod
+    def classify_gems_status(raw_status):
+        """Classify raw GEMS status string into present, absent, permission, or not_updated."""
+        s = str(raw_status or 'NC').strip().upper()
+        if s in ('P', 'PRESENT'):
+            return 'present'
+        if s in ('A', 'ABSENT', 'AB'):
+            return 'absent'
+        if s in ('OD', 'O.D', 'ON DUTY', 'ONDUTY', 'PR', 'PER', 'PERM', 'PERMISSION', 'P*', 'L', 'LEAVE', 'ML', 'CL', 'CO', 'DUTY', 'EC', 'CA'):
+            return 'permission'
+        return 'not_updated'
+
+    @classmethod
+    def extract_date_records(cls, classes, iso_date):
+        """Extract absent, permission, and present records from a GEMS classDetails list for one ISO date."""
+        absent_records = []
+        permission_records = []
+        present_records = []
+
+        for item in (classes or []):
+            raw_status = str(
+                item.get('status') or item.get('attStatus') or item.get('attendanceStatus') or 'NC'
+            ).strip().upper()
+            kind = cls.classify_gems_status(raw_status)
+            if kind == 'not_updated':
+                continue
+
+            code = str(item.get('code', '')).strip()
+            subj_name = str(item.get('subjectName', '')).strip()
+            cls_time = str(item.get('time', '')).strip()
+            faculty = str(item.get('facultyName', '')).strip()
+            extra_note = str(item.get('remarks') or item.get('reason') or item.get('leaveType') or '').strip()
+
+            if kind == 'absent':
+                absent_records.append({
+                    'date': iso_date,
+                    'subject_code': code,
+                    'subject_name': subj_name,
+                    'time': cls_time,
+                    'faculty': faculty,
+                    'reason': extra_note or 'Marked Absent by Faculty in GEMS',
+                    'source': 'gems'
+                })
+            elif kind == 'permission':
+                permission_records.append({
+                    'date': iso_date,
+                    'end_date': iso_date,
+                    'subject_code': code,
+                    'subject_name': subj_name,
+                    'all_subjects': False,
+                    'permission_type': raw_status,
+                    'hours': cls_time or 'Scheduled Period',
+                    'faculty': faculty,
+                    'reason': extra_note or f'Permission synced from GEMS ({raw_status})',
+                    'status': 'approved',
+                    'source': 'gems'
+                })
+            elif kind == 'present':
+                present_records.append({
+                    'date': iso_date,
+                    'subject_code': code,
+                    'subject_name': subj_name,
+                    'time': cls_time,
+                    'faculty': faculty,
+                    'source': 'gems'
+                })
+
+        return absent_records, permission_records, present_records
+
     def get_classes_for_date(self, student_details, date_str_ddmmyy):
         """Fetch class details and statuses for a specific DD/MM/YY date from GEMS."""
         student_id = student_details['id']
@@ -238,6 +307,7 @@ class GemsAPIClient:
                 url,
                 params=params,
                 headers=dict(self.session.headers),
+                cookies=self.session.cookies.get_dict(),
                 timeout=12
             )
             response.encoding = 'utf-8'
@@ -248,8 +318,8 @@ class GemsAPIClient:
             print(f"⚠️ Error fetching classes for {date_str_ddmmyy}: {e}")
             return []
 
-    def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=30):
-        """Scan GEMS dashboard.action across a date range to extract absent and permission dates."""
+    def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=45):
+        """Scan GEMS dashboard.action across a date range to extract absent, permission, and present dates."""
         from concurrent.futures import ThreadPoolExecutor, as_completed
         from datetime import datetime, timedelta
 
@@ -263,9 +333,9 @@ class GemsAPIClient:
         except ValueError:
             end_dt = today
         try:
-            start_dt = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else (end_dt - timedelta(days=max(1, min(days_back, 60))))
+            start_dt = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else (end_dt - timedelta(days=max(1, min(days_back, 62))))
         except ValueError:
-            start_dt = end_dt - timedelta(days=30)
+            start_dt = end_dt - timedelta(days=45)
 
         if start_dt > end_dt:
             start_dt, end_dt = end_dt, start_dt
@@ -291,50 +361,14 @@ class GemsAPIClient:
             classes = self.get_classes_for_date(student_details, ddmmyy)
             return target_date.strftime('%Y-%m-%d'), classes
 
-        with ThreadPoolExecutor(max_workers=6) as executor:
+        with ThreadPoolExecutor(max_workers=10) as executor:
             futures = [executor.submit(_fetch_one, d) for d in dates_to_scan]
             for fut in as_completed(futures):
                 iso_date, classes = fut.result()
-                for cls in classes:
-                    raw_status = str(cls.get('status', 'NC')).strip().upper()
-                    code = str(cls.get('code', '')).strip()
-                    subj_name = str(cls.get('subjectName', '')).strip()
-                    cls_time = str(cls.get('time', '')).strip()
-                    faculty = str(cls.get('facultyName', '')).strip()
-
-                    if raw_status in ('A', 'ABSENT'):
-                        absent_records.append({
-                            'date': iso_date,
-                            'subject_code': code,
-                            'subject_name': subj_name,
-                            'time': cls_time,
-                            'faculty': faculty,
-                            'reason': 'Marked Absent by Faculty in GEMS',
-                            'source': 'gems'
-                        })
-                    elif raw_status in ('OD', 'PR', 'PER', 'PERMISSION', 'L', 'LEAVE', 'ML', 'CO', 'P*'):
-                        permission_records.append({
-                            'date': iso_date,
-                            'end_date': iso_date,
-                            'subject_code': code,
-                            'subject_name': subj_name,
-                            'all_subjects': False,
-                            'permission_type': raw_status,
-                            'hours': cls_time or 'Scheduled Period',
-                            'faculty': faculty,
-                            'reason': f'Synced from GEMS ({raw_status})',
-                            'status': 'approved',
-                            'source': 'gems'
-                        })
-                    elif raw_status in ('P', 'PRESENT'):
-                        present_records.append({
-                            'date': iso_date,
-                            'subject_code': code,
-                            'subject_name': subj_name,
-                            'time': cls_time,
-                            'faculty': faculty,
-                            'source': 'gems'
-                        })
+                abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
+                absent_records.extend(abs_r)
+                permission_records.extend(perm_r)
+                present_records.extend(pres_r)
 
         absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
         permission_records.sort(key=lambda x: x['date'], reverse=True)

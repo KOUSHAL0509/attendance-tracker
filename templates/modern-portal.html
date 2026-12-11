@@ -1146,10 +1146,10 @@
                     </div>
                 </div>
 
-                <!-- Module 1: Faculty-Entered Permissions with Dates -->
+                <!-- Module 1: Permissions with Dates (Synced from GEMS Portal Faculty Entries) -->
                 <div class="section-card fade-in" data-animate id="permissionsModuleCard" style="margin-top: 24px;">
                     <div class="section-header">
-                        <div class="section-title">🛡️ Faculty Permission Dates</div>
+                        <div class="section-title">🛡️ GEMS Permission Dates</div>
                         <span class="section-badge" id="modernPermBadge">0</span>
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;">
@@ -1157,13 +1157,13 @@
                             <option value="ALL">All Subjects</option>
                         </select>
                         <button type="button" class="btn btn-secondary" onclick="loadModernPermissions()" style="padding: 8px 12px; font-size: 12px;">🔄 Refresh</button>
-                        <a href="/dashboard/teacher" class="btn btn-secondary" style="padding: 8px 12px; font-size: 12px; text-decoration: none;">👨‍🏫 Faculty Portal</a>
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)" style="padding: 8px 12px; font-size: 12px;">🏫 Sync GEMS</button>
                     </div>
                     <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                        Permission dates recorded by Faculty or GEMS appear automatically below.
+                        Automatically shows On-Duty (OD) &amp; Leave permission dates entered by Faculty in GEMS Portal.
                     </p>
                     <div class="dates-list" id="modernPermissionsList">
-                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions entered by faculty yet.</p>
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No GEMS permission dates found yet.</p>
                     </div>
                 </div>
 
@@ -1296,6 +1296,9 @@
             populateModernSubjectDropdowns();
             loadModernPermissions();
             loadModernSubjectDates();
+
+            // Automatically sync past 45 days of faculty entries from GEMS Portal
+            autoSyncModernGemsDates(false);
 
             // Render subjects
             renderSubjects();
@@ -1479,15 +1482,29 @@
             await loadModernSubjectDates();
         }
 
-        async function syncModernGemsDates() {
+        let hasAutoSyncedModernGems = false;
+
+        async function autoSyncModernGemsDates(force = false) {
+            if (hasAutoSyncedModernGems && !force) return;
+            const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+            if (!creds.username || !creds.password || creds.demo) return;
+            hasAutoSyncedModernGems = true;
+            await syncModernGemsDates(true);
+        }
+
+        async function syncModernGemsDates(silent = false) {
             const btn = document.getElementById('modSyncBtn');
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
-            if (!creds.username || !creds.password) {
-                alert('Sync GEMS requires your real GEMS login. In Demo Mode, sample permission, absent & faculty present dates are already loaded!');
+            if (!creds.username || !creds.password || creds.demo) {
+                if (!silent) {
+                    alert('Sync GEMS requires your real GEMS login. In Demo Mode, sample permission, absent & faculty present dates are already loaded!');
+                }
                 return;
             }
-            btn.disabled = true;
-            btn.textContent = 'Syncing...';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Syncing GEMS...';
+            }
             try {
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
@@ -1496,20 +1513,26 @@
                         username: creds.username,
                         password: creds.password,
                         user_id: getModernUserId(),
-                        days_back: 30
+                        days_back: 45
                     })
                 });
                 const data = await res.json();
                 if (data.success) {
                     await loadModernPermissions();
                     await loadModernSubjectDates();
-                    alert(`Synced ${data.scanned_days} days! Added ${data.newly_added_absents} absent date(s) & ${data.newly_added_permissions} permission date(s).`);
-                } else {
+                    if (!silent) {
+                        alert(`Synced ${data.scanned_days} days from GEMS! Found ${data.absent_count} absent, ${data.permission_count} permission & ${data.present_count} faculty-present dates.`);
+                    }
+                } else if (!silent) {
                     alert(data.error || 'Sync failed');
                 }
+            } catch (e) {
+                if (!silent) console.error('GEMS sync failed:', e);
             } finally {
-                btn.disabled = false;
-                btn.textContent = '🔄 Sync GEMS';
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '🔄 Sync GEMS';
+                }
             }
         }
 
@@ -1698,6 +1721,7 @@
         // Refresh data
         async function refreshData() {
             document.getElementById('loadingScreen').classList.remove('hidden');
+            hasAutoSyncedModernGems = false;
             await loadDashboardData();
             setTimeout(() => {
                 document.getElementById('loadingScreen').classList.add('hidden');

@@ -468,9 +468,263 @@ def get_subject_dates():
     return jsonify({'success': True, **payload}), 200
 
 
+def merge_gems_date_records(user_id, absent_records, permission_records, present_records):
+    """Merge GEMS-fetched absent, permission, and present records into user store and reconcile stale slots."""
+    added_absents = 0
+    added_permissions = 0
+    added_presents = 0
+
+    incoming_present_keys = {
+        (r['date'], str(r.get('subject_code', '')).upper(), r.get('time', ''))
+        for r in (present_records or [])
+    }
+    incoming_absent_keys = {
+        (r['date'], str(r.get('subject_code', '')).upper(), r.get('time', ''))
+        for r in (absent_records or [])
+    }
+
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+
+        # Reconcile when faculty updates an existing GEMS slot (e.g., A -> P or P -> A)
+        if incoming_present_keys:
+            bucket['absents'] = [
+                a for a in bucket['absents']
+                if not (
+                    a.get('source') == 'gems'
+                    and (a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', '')) in incoming_present_keys
+                )
+            ]
+        if incoming_absent_keys:
+            bucket['presents'] = [
+                pr for pr in bucket['presents']
+                if not (
+                    pr.get('source') == 'gems'
+                    and (pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', '')) in incoming_absent_keys
+                )
+            ]
+
+        existing_abs_keys = {
+            (a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', ''))
+            for a in bucket['absents']
+        }
+        for rec in (absent_records or []):
+            key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('time', ''))
+            if key not in existing_abs_keys:
+                bucket['absents'].append({
+                    'id': f"abs_{secrets.token_hex(4)}",
+                    **rec,
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+                existing_abs_keys.add(key)
+                added_absents += 1
+
+        existing_perm_keys = {
+            (p.get('date'), str(p.get('subject_code', '')).upper(), p.get('hours', ''))
+            for p in bucket['permissions']
+        }
+        for rec in (permission_records or []):
+            key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('hours', ''))
+            if key not in existing_perm_keys:
+                bucket['permissions'].append({
+                    'id': f"perm_{secrets.token_hex(4)}",
+                    **rec,
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+                existing_perm_keys.add(key)
+                added_permissions += 1
+
+        existing_prs_keys = {
+            (pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', ''))
+            for pr in bucket['presents']
+        }
+        for rec in (present_records or []):
+            key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('time', ''))
+            if key not in existing_prs_keys:
+                bucket['presents'].append({
+                    'id': f"prs_{secrets.token_hex(4)}",
+                    **rec,
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+                existing_prs_keys.add(key)
+                added_presents += 1
+
+        bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        _save_store(store)
+        payload = _build_subject_dates_payload(bucket, '')
+
+    return added_absents, added_permissions, added_presents, payload
+
+
+def sync_todays_classes_from_gems(user_id, todays_classes):
+    """Capture today's P, A, and OD/Permission statuses from GEMS todaysClasses directly into storage."""
+    from gems_api_working import GemsAPIClient
+    iso_today = datetime.now().strftime('%Y-%m-%d')
+    abs_r, perm_r, pres_r = GemsAPIClient.extract_date_records(todays_classes or [], iso_today)
+    _, _, _, payload = merge_gems_date_records(user_id, abs_r, perm_r, pres_r)
+    return {
+        'absent_count': payload['absent_count'],
+        'permission_count': payload['permission_count'],
+        'present_count': payload['present_count'],
+        'covered_absent_count': payload['covered_absent_count']
+    }
+
+
+def analyze_today_classes_bunk(todays_classes_raw, attendance_list):
+    """Build today's class advisory using real faculty statuses from GEMS dashboard.action."""
+    from gems_api_working import GemsAPIClient
+
+    today = datetime.now()
+    day_name = today.strftime('%A')
+    todays_classes = []
+
+    for i, cls in enumerate(todays_classes_raw or [], 1):
+        time_str = str(cls.get('time', '00:00:00')).strip()
+        try:
+            formatted_time = datetime.strptime(time_str, '%H:%M:%S').strftime('%I:%M %p')
+        except ValueError:
+            formatted_time = time_str
+
+        raw_status = str(cls.get('status') or cls.get('gems_status') or 'NC').strip()
+        todays_classes.append({
+            'period': i,
+            'time': formatted_time,
+            'subject': cls.get('subjectName') or cls.get('subject') or 'Unknown',
+            'code': str(cls.get('code') or 'UNKNOWN').strip(),
+            'faculty': cls.get('facultyName') or cls.get('faculty') or 'Unknown',
+            'room': cls.get('roomNo') or cls.get('room') or '',
+            'gems_status': raw_status
+        })
+
+    if not todays_classes:
+        return {
+            'success': True,
+            'day': day_name,
+            'date': today.strftime('%d %B %Y'),
+            'classes': [],
+            'summary': {
+                'total': 0,
+                'can_bunk': 0,
+                'must_attend': 0,
+                'message': '🎉 No classes today! Enjoy your day off.'
+            }
+        }
+
+    subject_lookup = {str(s.get('code', '')).strip().upper(): s for s in (attendance_list or [])}
+    analyzed_classes = []
+    can_bunk_count = 0
+    must_attend_count = 0
+
+    for cls in todays_classes:
+        code_upper = cls['code'].upper()
+        subject = subject_lookup.get(code_upper)
+        raw_status = cls['gems_status'].upper()
+        kind = GemsAPIClient.classify_gems_status(raw_status)
+
+        if kind == 'present':
+            attendance_status = 'present'
+            status_text = 'Present'
+        elif kind == 'absent':
+            attendance_status = 'absent'
+            status_text = 'Absent'
+        elif kind == 'permission':
+            attendance_status = 'permission'
+            status_text = f'Permission ({raw_status})'
+        else:
+            attendance_status = 'not_updated'
+            status_text = 'Not Updated'
+
+        if not subject:
+            analyzed_classes.append({
+                **cls,
+                'subject_name': cls['subject'],
+                'recommendation': 'unknown',
+                'can_bunk': False,
+                'reason': 'Subject not found in attendance data',
+                'emoji': 'ℹ️',
+                'current_percent': 0,
+                'after_bunk_percent': 0,
+                'after_attend_percent': 0,
+                'impact': 0,
+                'current_stats': '0/0',
+                'priority': 'high',
+                'attendance_status': attendance_status,
+                'status_text': status_text
+            })
+            continue
+
+        current_attended = subject.get('attended', 0)
+        current_total = subject.get('conducted', subject.get('total', 0))
+        current_percent = subject.get('percentage', 0)
+
+        after_bunk_total = current_total + 1
+        after_bunk_percent = (current_attended / after_bunk_total) * 100 if after_bunk_total > 0 else 0
+        after_attend_percent = ((current_attended + 1) / after_bunk_total) * 100 if after_bunk_total > 0 else 0
+        impact = current_percent - after_bunk_percent
+
+        if after_bunk_percent >= 75:
+            recommendation = 'can_bunk'
+            can_bunk = True
+            reason = f'✅ Safe! After bunk: {after_bunk_percent:.1f}% (still above 75%)'
+            emoji = '✅'
+            can_bunk_count += 1
+        elif current_percent >= 75 and after_bunk_percent >= 70:
+            recommendation = 'risky'
+            can_bunk = True
+            reason = f'⚠️ Risky! After bunk: {after_bunk_percent:.1f}% (drops but recoverable)'
+            emoji = '⚠️'
+            can_bunk_count += 1
+        else:
+            recommendation = 'must_attend'
+            can_bunk = False
+            reason = f'🚨 MUST ATTEND! After bunk: {after_bunk_percent:.1f}% (too low)'
+            emoji = '🚨'
+            must_attend_count += 1
+
+        analyzed_classes.append({
+            **cls,
+            'subject_name': subject.get('subjectName', cls['subject']),
+            'recommendation': recommendation,
+            'can_bunk': can_bunk,
+            'reason': reason,
+            'emoji': emoji,
+            'current_percent': round(current_percent, 1),
+            'after_bunk_percent': round(after_bunk_percent, 1),
+            'after_attend_percent': round(after_attend_percent, 1),
+            'impact': round(impact, 2),
+            'current_stats': f"{current_attended}/{current_total}",
+            'priority': 'low' if can_bunk else 'high',
+            'attendance_status': attendance_status,
+            'status_text': status_text
+        })
+
+    if can_bunk_count == len(todays_classes):
+        summary_message = f'🎉 Great day! You can safely bunk all {can_bunk_count} classes today.'
+    elif must_attend_count == len(todays_classes):
+        summary_message = f'📚 Important day! You must attend all {must_attend_count} classes.'
+    else:
+        summary_message = f'⚖️ Mixed day: Attend {must_attend_count}, can bunk {can_bunk_count} classes.'
+
+    return {
+        'success': True,
+        'day': day_name,
+        'date': today.strftime('%d %B %Y'),
+        'classes': analyzed_classes,
+        'summary': {
+            'total': len(todays_classes),
+            'can_bunk': can_bunk_count,
+            'must_attend': must_attend_count,
+            'message': summary_message
+        }
+    }
+
+
 @dates_bp.route('/api/gems/sync-dates', methods=['POST'])
 def sync_gems_dates():
-    """Scan GEMS date-wise records and merge discovered absent and permission dates."""
+    """Scan GEMS date-wise records and merge discovered absent, permission, and present dates."""
     if _gems_client_ref is None:
         return jsonify({'success': False, 'error': 'GEMS client not initialized'}), 500
 
@@ -480,7 +734,7 @@ def sync_gems_dates():
     user_id = str(data.get('user_id') or username or 'default_student').strip()
     start_date = data.get('start_date')
     end_date = data.get('end_date')
-    days_back = int(data.get('days_back') or 30)
+    days_back = int(data.get('days_back') or 45)
 
     if not username or not password:
         return jsonify({'success': False, 'error': 'GEMS username and password are required to sync date history'}), 400
@@ -496,64 +750,12 @@ def sync_gems_dates():
     if not scan_result.get('success'):
         return jsonify(scan_result), 400
 
-    added_absents = 0
-    added_permissions = 0
-    added_presents = 0
-
-    with _DATA_LOCK:
-        store = _load_store()
-        bucket = _get_user_bucket(store, user_id)
-
-        existing_abs_keys = {
-            (a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', ''))
-            for a in bucket['absents']
-        }
-        for rec in scan_result.get('absent_dates', []):
-            key = (rec['date'], rec['subject_code'].upper(), rec.get('time', ''))
-            if key not in existing_abs_keys:
-                bucket['absents'].append({
-                    'id': f"abs_{secrets.token_hex(4)}",
-                    **rec,
-                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                })
-                existing_abs_keys.add(key)
-                added_absents += 1
-
-        existing_perm_keys = {
-            (p.get('date'), str(p.get('subject_code', '')).upper(), p.get('hours', ''))
-            for p in bucket['permissions']
-        }
-        for rec in scan_result.get('permission_dates', []):
-            key = (rec['date'], rec['subject_code'].upper(), rec.get('hours', ''))
-            if key not in existing_perm_keys:
-                bucket['permissions'].append({
-                    'id': f"perm_{secrets.token_hex(4)}",
-                    **rec,
-                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                })
-                existing_perm_keys.add(key)
-                added_permissions += 1
-
-        existing_prs_keys = {
-            (pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', ''))
-            for pr in bucket['presents']
-        }
-        for rec in scan_result.get('present_dates', []):
-            key = (rec['date'], rec['subject_code'].upper(), rec.get('time', ''))
-            if key not in existing_prs_keys:
-                bucket['presents'].append({
-                    'id': f"prs_{secrets.token_hex(4)}",
-                    **rec,
-                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                })
-                existing_prs_keys.add(key)
-                added_presents += 1
-
-        bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        _save_store(store)
-        payload = _build_subject_dates_payload(bucket, '')
+    added_absents, added_permissions, added_presents, payload = merge_gems_date_records(
+        user_id=user_id,
+        absent_records=scan_result.get('absent_dates', []),
+        permission_records=scan_result.get('permission_dates', []),
+        present_records=scan_result.get('present_dates', [])
+    )
 
     return jsonify({
         'success': True,

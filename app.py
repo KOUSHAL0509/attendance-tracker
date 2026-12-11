@@ -34,6 +34,8 @@ from attendance_dates_module import (
     record_present_date,
     remove_absent_date_by_key,
     remove_present_date_by_key,
+    sync_todays_classes_from_gems,
+    analyze_today_classes_bunk,
 )
 
 app = Flask(__name__)
@@ -343,7 +345,13 @@ def api_gems_scrape():
             session['user_id'] = username
             session['authenticated'] = True
             session['login_time'] = datetime.now().isoformat()
-            
+
+            # Sync today's faculty P/A/Permission statuses directly from GEMS todaysClasses
+            student_uid = result.get('student', {}).get('usn') or username
+            result['dateSummary'] = sync_todays_classes_from_gems(
+                student_uid, result.get('todaysClasses', [])
+            )
+
             # Enhance with AI features
             result = enhance_with_ai_features(result, username)
             print(f"✅ Login successful for {username}")
@@ -1287,214 +1295,59 @@ def weekly_planner():
 @app.route('/api/today-bunk-advisor', methods=['POST'])
 def today_bunk_advisor():
     """
-    Smart bunking advisor for TODAY's classes
-    Shows which classes you CAN bunk and which you MUST attend
+    Smart bunking advisor for TODAY's classes using live GEMS statuses (P, A, OD/Permission, NC).
     """
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         attendance_list = data.get('attendance', [])
-        
-        # Get today's day name
-        today = datetime.now()
-        day_name = today.strftime('%A')
-        
-        # Timetable (same as weekly planner)
-        timetable = {
-            'Monday': [
-                {'period': 1, 'time': '09:00 AM', 'subject': 'UHV', 'code': '23HUM101'},
-                {'period': 2, 'time': '10:00 AM', 'subject': 'DBMS', 'code': '23CST102'},
-                {'period': 3, 'time': '11:00 AM', 'subject': 'MAT108', 'code': '23MAT108'},
-                {'period': 4, 'time': '12:00 PM', 'subject': 'Python', 'code': '23CST601'},
-                {'period': 5, 'time': '02:00 PM', 'subject': 'CST101', 'code': '23CST101'},
-                {'period': 6, 'time': '03:00 PM', 'subject': 'TT', 'code': 'TECHNICALTRAINING'}
-            ],
-            'Tuesday': [
-                {'period': 1, 'time': '09:00 AM', 'subject': 'DBMS', 'code': '23CST102'},
-                {'period': 2, 'time': '10:00 AM', 'subject': 'CST103', 'code': '23CST103'},
-                {'period': 3, 'time': '11:00 AM', 'subject': 'Java Lab', 'code': '23CST201'},
-                {'period': 4, 'time': '12:00 PM', 'subject': 'Java Lab', 'code': '23CST201'},
-                {'period': 5, 'time': '02:00 PM', 'subject': 'MAT108', 'code': '23MAT108'},
-                {'period': 6, 'time': '03:00 PM', 'subject': 'Aptitude', 'code': 'APTITUDE'}
-            ],
-            'Wednesday': [
-                {'period': 1, 'time': '09:00 AM', 'subject': 'Python', 'code': '23CST601'},
-                {'period': 2, 'time': '10:00 AM', 'subject': 'CST101', 'code': '23CST101'},
-                {'period': 3, 'time': '11:00 AM', 'subject': 'DBMS Lab', 'code': '23CST102L'},
-                {'period': 4, 'time': '12:00 PM', 'subject': 'DBMS Lab', 'code': '23CST102L'},
-                {'period': 5, 'time': '02:00 PM', 'subject': 'CST103', 'code': '23CST103'},
-                {'period': 6, 'time': '03:00 PM', 'subject': 'Soft Skills', 'code': 'SOFTSKILLS'}
-            ],
-            'Thursday': [
-                {'period': 1, 'time': '09:00 AM', 'subject': 'MAT108', 'code': '23MAT108'},
-                {'period': 2, 'time': '10:00 AM', 'subject': 'UHV', 'code': '23HUM101'},
-                {'period': 3, 'time': '11:00 AM', 'subject': 'Python', 'code': '23CST601'},
-                {'period': 4, 'time': '12:00 PM', 'subject': 'CST101', 'code': '23CST101'},
-                {'period': 5, 'time': '02:00 PM', 'subject': 'DBMS', 'code': '23CST102'},
-                {'period': 6, 'time': '03:00 PM', 'subject': 'CST103', 'code': '23CST103'}
-            ],
-            'Friday': [
-                {'period': 1, 'time': '09:00 AM', 'subject': 'CST101', 'code': '23CST101'},
-                {'period': 2, 'time': '10:00 AM', 'subject': 'Python', 'code': '23CST601'},
-                {'period': 3, 'time': '11:00 AM', 'subject': 'UHV', 'code': '23HUM101'},
-                {'period': 4, 'time': '12:00 PM', 'subject': 'MAT108', 'code': '23MAT108'},
-                {'period': 5, 'time': '02:00 PM', 'subject': 'DBMS', 'code': '23CST102'},
-                {'period': 6, 'time': '03:00 PM', 'subject': 'CST103', 'code': '23CST103'}
-            ]
-        }
-        
-        # Get today's classes
-        todays_classes = timetable.get(day_name, [])
-        
-        if not todays_classes:
-            return jsonify({
-                'success': True,
-                'day': day_name,
-                'classes': [],
-                'summary': {
-                    'total': 0,
-                    'can_bunk': 0,
-                    'must_attend': 0,
-                    'message': '🎉 No classes today! Enjoy your day off.'
-                }
-            })
-        
-        # Create subject lookup
-        subject_lookup = {s['code']: s for s in attendance_list}
-        
-        # Analyze each class
-        analyzed_classes = []
-        can_bunk_count = 0
-        must_attend_count = 0
-        
-        for cls in todays_classes:
-            code = cls['code']
-            subject = subject_lookup.get(code)
-            
-            if not subject:
-                # Subject not found in attendance (maybe new subject)
-                analyzed_classes.append({
-                    **cls,
-                    'recommendation': 'unknown',
-                    'can_bunk': False,
-                    'reason': 'Subject not found in attendance data',
-                    'current_percent': 0,
-                    'after_bunk_percent': 0,
-                    'impact': 0,
-                    'attendance_status': 'not_updated',
-                    'status_text': 'Not Updated'
-                })
-                continue
-            
-            current_attended = subject['attended']
-            current_total = subject['conducted']
-            current_percent = subject['percentage']
-            
-            # Determine attendance status for today
-            # Check if teacher has updated attendance for this class today
-            # We'll assume if the total conducted matches a whole number, it's either:
-            # - Not yet happened/updated (before class time)
-            # - Updated after class
-            # For now, we'll add a simple heuristic: if it's past the class time, check if total increased
-            
-            attendance_status = 'not_updated'  # Default
-            status_text = 'Not Updated'
-            
-            # Try to determine if attendance was marked
-            # If we had yesterday's data, we could compare, but for now:
-            # - If subject has entries, we'll mark as "not_updated" by default
-            # - Frontend can show "Not Updated" for all future classes
-            # In a real system, you'd compare with yesterday's conducted count
-            
-            # For demonstration, let's assume:
-            # - Random chance to show present/absent/not_updated
-            # In production, you'd track this properly
-            import random
-            rand = random.random()
-            if rand < 0.6:  # 60% chance already marked
-                if rand < 0.4:  # 40% present
-                    attendance_status = 'present'
-                    status_text = 'Present'
-                else:  # 20% absent
-                    attendance_status = 'absent'
-                    status_text = 'Absent'
-            else:  # 40% not updated
-                attendance_status = 'not_updated'
-                status_text = 'Not Updated'
-            
-            # Calculate what happens if you BUNK this class
-            after_bunk_attended = current_attended  # No change (you're absent)
-            after_bunk_total = current_total + 1
-            after_bunk_percent = (after_bunk_attended / after_bunk_total) * 100 if after_bunk_total > 0 else 0
-            
-            # Calculate what happens if you ATTEND this class
-            after_attend_attended = current_attended + 1
-            after_attend_total = current_total + 1
-            after_attend_percent = (after_attend_attended / after_attend_total) * 100 if after_attend_total > 0 else 0
-            
-            # Impact calculation
-            impact = current_percent - after_bunk_percent
-            
-            # Determine recommendation
-            if after_bunk_percent >= 75:
-                # Safe to bunk - still above 75%
-                recommendation = 'can_bunk'
-                can_bunk = True
-                reason = f'✅ Safe! After bunk: {after_bunk_percent:.1f}% (still above 75%)'
-                emoji = '✅'
-                can_bunk_count += 1
-            elif current_percent >= 75 and after_bunk_percent >= 70:
-                # Risky but manageable
-                recommendation = 'risky'
-                can_bunk = True
-                reason = f'⚠️ Risky! After bunk: {after_bunk_percent:.1f}% (drops but recoverable)'
-                emoji = '⚠️'
-                can_bunk_count += 1
-            else:
-                # Must attend - critical for 75%
-                recommendation = 'must_attend'
-                can_bunk = False
-                reason = f'🚨 MUST ATTEND! After bunk: {after_bunk_percent:.1f}% (too low)'
-                emoji = '🚨'
-                must_attend_count += 1
-            
-            analyzed_classes.append({
-                **cls,
-                'subject_name': subject.get('subjectName', cls['subject']),
-                'recommendation': recommendation,
-                'can_bunk': can_bunk,
-                'reason': reason,
-                'emoji': emoji,
-                'current_percent': round(current_percent, 1),
-                'after_bunk_percent': round(after_bunk_percent, 1),
-                'after_attend_percent': round(after_attend_percent, 1),
-                'impact': round(impact, 2),
-                'current_stats': f"{current_attended}/{current_total}",
-                'priority': 'low' if can_bunk else 'high',
-                'attendance_status': attendance_status,
-                'status_text': status_text
-            })
-        
-        # Generate summary message
-        if can_bunk_count == len(todays_classes):
-            summary_message = f'🎉 Great day! You can safely bunk all {can_bunk_count} classes today.'
-        elif must_attend_count == len(todays_classes):
-            summary_message = f'📚 Important day! You must attend all {must_attend_count} classes.'
-        else:
-            summary_message = f'⚖️ Mixed day: Attend {must_attend_count}, can bunk {can_bunk_count} classes.'
-        
-        return jsonify({
-            'success': True,
-            'day': day_name,
-            'date': today.strftime('%d %B %Y'),
-            'classes': analyzed_classes,
-            'summary': {
-                'total': len(todays_classes),
-                'can_bunk': can_bunk_count,
-                'must_attend': must_attend_count,
-                'message': summary_message
+        todays_classes_raw = data.get('todaysClasses')
+
+        if todays_classes_raw is None:
+            today = datetime.now()
+            day_name = today.strftime('%A')
+            fallback_timetable = {
+                'Monday': [
+                    {'time': '09:00 AM', 'subject': 'UHV', 'code': '23HUM101', 'status': 'NC'},
+                    {'time': '10:00 AM', 'subject': 'DBMS', 'code': '23CST102', 'status': 'NC'},
+                    {'time': '11:00 AM', 'subject': 'MAT108', 'code': '23MAT108', 'status': 'NC'},
+                    {'time': '12:00 PM', 'subject': 'Python', 'code': '23CST601', 'status': 'NC'},
+                    {'time': '02:00 PM', 'subject': 'CST101', 'code': '23CST101', 'status': 'NC'},
+                    {'time': '03:00 PM', 'subject': 'TT', 'code': 'TECHNICALTRAINING', 'status': 'NC'}
+                ],
+                'Tuesday': [
+                    {'time': '09:00 AM', 'subject': 'DBMS', 'code': '23CST102', 'status': 'NC'},
+                    {'time': '10:00 AM', 'subject': 'CST103', 'code': '23CST103', 'status': 'NC'},
+                    {'time': '11:00 AM', 'subject': 'Java Lab', 'code': '23CST201', 'status': 'NC'},
+                    {'time': '02:00 PM', 'subject': 'MAT108', 'code': '23MAT108', 'status': 'NC'},
+                    {'time': '03:00 PM', 'subject': 'Aptitude', 'code': 'APTITUDE', 'status': 'NC'}
+                ],
+                'Wednesday': [
+                    {'time': '09:00 AM', 'subject': 'Python', 'code': '23CST601', 'status': 'NC'},
+                    {'time': '10:00 AM', 'subject': 'CST101', 'code': '23CST101', 'status': 'NC'},
+                    {'time': '11:00 AM', 'subject': 'DBMS Lab', 'code': '23CST102L', 'status': 'NC'},
+                    {'time': '02:00 PM', 'subject': 'CST103', 'code': '23CST103', 'status': 'NC'},
+                    {'time': '03:00 PM', 'subject': 'Soft Skills', 'code': 'SOFTSKILLS', 'status': 'NC'}
+                ],
+                'Thursday': [
+                    {'time': '09:00 AM', 'subject': 'MAT108', 'code': '23MAT108', 'status': 'NC'},
+                    {'time': '10:00 AM', 'subject': 'UHV', 'code': '23HUM101', 'status': 'NC'},
+                    {'time': '11:00 AM', 'subject': 'Python', 'code': '23CST601', 'status': 'NC'},
+                    {'time': '12:00 PM', 'subject': 'CST101', 'code': '23CST101', 'status': 'NC'},
+                    {'time': '02:00 PM', 'subject': 'DBMS', 'code': '23CST102', 'status': 'NC'},
+                    {'time': '03:00 PM', 'subject': 'CST103', 'code': '23CST103', 'status': 'NC'}
+                ],
+                'Friday': [
+                    {'time': '09:00 AM', 'subject': 'CST101', 'code': '23CST101', 'status': 'NC'},
+                    {'time': '10:00 AM', 'subject': 'Python', 'code': '23CST601', 'status': 'NC'},
+                    {'time': '11:00 AM', 'subject': 'UHV', 'code': '23HUM101', 'status': 'NC'},
+                    {'time': '12:00 PM', 'subject': 'MAT108', 'code': '23MAT108', 'status': 'NC'},
+                    {'time': '02:00 PM', 'subject': 'DBMS', 'code': '23CST102', 'status': 'NC'},
+                    {'time': '03:00 PM', 'subject': 'CST103', 'code': '23CST103', 'status': 'NC'}
+                ]
             }
-        })
-        
+            todays_classes_raw = fallback_timetable.get(day_name, [])
+
+        return jsonify(analyze_today_classes_bunk(todays_classes_raw, attendance_list)), 200
     except Exception as e:
         print(f"Error in today bunk advisor: {e}")
         import traceback

@@ -27,6 +27,8 @@ from attendance_dates_module import (
     record_present_date,
     remove_absent_date_by_key,
     remove_present_date_by_key,
+    sync_todays_classes_from_gems,
+    analyze_today_classes_bunk,
 )
 
 app = Flask(__name__)
@@ -118,6 +120,11 @@ def api_gems_scrape():
         result = gems_client.scrape_full_data(username, password)
         
         if result:
+            student_uid = result.get('student', {}).get('usn') or username
+            result['dateSummary'] = sync_todays_classes_from_gems(
+                student_uid, result.get('todaysClasses', [])
+            )
+
             # Enhance with AI features
             result = enhance_with_ai_features(result, username)
             print(f"✅ Login successful for {username}")
@@ -1012,186 +1019,13 @@ def weekly_planner():
 @app.route('/api/today-bunk-advisor', methods=['POST'])
 def today_bunk_advisor():
     """
-    Smart bunking advisor for TODAY's classes
-    Shows which classes you CAN bunk and which you MUST attend
-    Uses ACTUAL today's classes from GEMS API
+    Smart bunking advisor for TODAY's classes using real GEMS API statuses (P, A, OD/Permission, NC).
     """
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         attendance_list = data.get('attendance', [])
         todays_classes_raw = data.get('todaysClasses', [])
-        
-        # Get today's info
-        today = datetime.now()
-        day_name = today.strftime('%A')
-        
-        # Parse today's classes from GEMS API format
-        # GEMS format: {subjectName, code, facultyName, attPercentage, time, roomNo, status}
-        todays_classes = []
-        for i, cls in enumerate(todays_classes_raw, 1):
-            # Convert time from "HH:MM:SS" to "HH:MM AM/PM"
-            time_str = cls.get('time', '00:00:00')
-            try:
-                time_obj = datetime.strptime(time_str, '%H:%M:%S')
-                formatted_time = time_obj.strftime('%I:%M %p')
-            except:
-                formatted_time = time_str
-            
-            todays_classes.append({
-                'period': i,
-                'time': formatted_time,
-                'subject': cls.get('subjectName', 'Unknown'),
-                'code': cls.get('code', 'UNKNOWN'),
-                'faculty': cls.get('facultyName', 'Unknown'),
-                'room': cls.get('roomNo', ''),
-                'gems_status': cls.get('status', 'NC')  # NC = Not Conducted/Not Updated
-            })
-        
-        if not todays_classes:
-            return jsonify({
-                'success': True,
-                'day': day_name,
-                'classes': [],
-                'summary': {
-                    'total': 0,
-                    'can_bunk': 0,
-                    'must_attend': 0,
-                    'message': '🎉 No classes today! Enjoy your day off.'
-                }
-            })
-        
-        # Create subject lookup
-        subject_lookup = {s['code']: s for s in attendance_list}
-        
-        # Analyze each class
-        analyzed_classes = []
-        can_bunk_count = 0
-        must_attend_count = 0
-        
-        for cls in todays_classes:
-            code = cls['code']
-            subject = subject_lookup.get(code)
-            
-            if not subject:
-                # Subject not found in attendance (maybe new subject)
-                # Use GEMS status for attendance status
-                gems_status = cls.get('gems_status', 'NC').upper()
-                # Handle both single letters (P/A/NC) and full words (Present/Absent)
-                if gems_status == 'P' or gems_status == 'PRESENT':
-                    attendance_status = 'present'
-                    status_text = 'Present'
-                elif gems_status == 'A' or gems_status == 'ABSENT':
-                    attendance_status = 'absent'
-                    status_text = 'Absent'
-                else:  # NC or Not Conducted or empty
-                    attendance_status = 'not_updated'
-                    status_text = 'Not Updated'
-                
-                analyzed_classes.append({
-                    **cls,
-                    'recommendation': 'unknown',
-                    'can_bunk': False,
-                    'reason': 'Subject not found in attendance data',
-                    'current_percent': 0,
-                    'after_bunk_percent': 0,
-                    'impact': 0,
-                    'attendance_status': attendance_status,
-                    'status_text': status_text
-                })
-                continue
-            
-            current_attended = subject['attended']
-            current_total = subject['conducted']
-            current_percent = subject['percentage']
-            
-            # Determine attendance status from GEMS status field
-            # GEMS status can be: P/Present, A/Absent, NC/Not Conducted/empty
-            gems_status = cls.get('gems_status', 'NC').upper()
-            # Handle both single letters (P/A/NC) and full words (Present/Absent)
-            if gems_status == 'P' or gems_status == 'PRESENT':
-                attendance_status = 'present'
-                status_text = 'Present'
-            elif gems_status == 'A' or gems_status == 'ABSENT':
-                attendance_status = 'absent'
-                status_text = 'Absent'
-            else:  # NC or Not Conducted or empty
-                attendance_status = 'not_updated'
-                status_text = 'Not Updated'
-            
-            # Calculate what happens if you BUNK this class
-            after_bunk_attended = current_attended  # No change (you're absent)
-            after_bunk_total = current_total + 1
-            after_bunk_percent = (after_bunk_attended / after_bunk_total) * 100 if after_bunk_total > 0 else 0
-            
-            # Calculate what happens if you ATTEND this class
-            after_attend_attended = current_attended + 1
-            after_attend_total = current_total + 1
-            after_attend_percent = (after_attend_attended / after_attend_total) * 100 if after_attend_total > 0 else 0
-            
-            # Impact calculation
-            impact = current_percent - after_bunk_percent
-            
-            # Determine recommendation
-            if after_bunk_percent >= 75:
-                # Safe to bunk - still above 75%
-                recommendation = 'can_bunk'
-                can_bunk = True
-                reason = f'✅ Safe! After bunk: {after_bunk_percent:.1f}% (still above 75%)'
-                emoji = '✅'
-                can_bunk_count += 1
-            elif current_percent >= 75 and after_bunk_percent >= 70:
-                # Risky but manageable
-                recommendation = 'risky'
-                can_bunk = True
-                reason = f'⚠️ Risky! After bunk: {after_bunk_percent:.1f}% (drops but recoverable)'
-                emoji = '⚠️'
-                can_bunk_count += 1
-            else:
-                # Must attend - critical for 75%
-                recommendation = 'must_attend'
-                can_bunk = False
-                reason = f'🚨 MUST ATTEND! After bunk: {after_bunk_percent:.1f}% (too low)'
-                emoji = '🚨'
-                must_attend_count += 1
-            
-            analyzed_classes.append({
-                **cls,
-                'subject_name': subject.get('subjectName', cls['subject']),
-                'recommendation': recommendation,
-                'can_bunk': can_bunk,
-                'reason': reason,
-                'emoji': emoji,
-                'current_percent': round(current_percent, 1),
-                'after_bunk_percent': round(after_bunk_percent, 1),
-                'after_attend_percent': round(after_attend_percent, 1),
-                'impact': round(impact, 2),
-                'current_stats': f"{current_attended}/{current_total}",
-                'priority': 'low' if can_bunk else 'high',
-                'attendance_status': attendance_status,  # present, absent, not_updated
-                'status_text': status_text  # For display
-            })
-        
-        # Generate summary message
-        if can_bunk_count == len(todays_classes):
-            summary_message = f'🎉 Great day! You can safely bunk all {can_bunk_count} classes today.'
-        elif must_attend_count == len(todays_classes):
-            summary_message = f'📚 Important day! You must attend all {must_attend_count} classes.'
-        else:
-            summary_message = f'⚖️ Mixed day: Attend {must_attend_count}, can bunk {can_bunk_count} classes.'
-        
-        return jsonify({
-            'success': True,
-            'day': day_name,
-            'date': today.strftime('%d %B %Y'),
-            'classes': analyzed_classes,
-            'summary': {
-                'total': len(todays_classes),
-                'can_bunk': can_bunk_count,
-                'must_attend': must_attend_count,
-                'message': summary_message
-            }
-        })
-        
+        return jsonify(analyze_today_classes_bunk(todays_classes_raw, attendance_list)), 200
     except Exception as e:
         print(f"Error in today bunk advisor: {e}")
         import traceback
