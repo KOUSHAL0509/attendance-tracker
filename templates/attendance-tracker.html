@@ -939,8 +939,9 @@
             try {
                 const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
                 if (creds.username) return creds.username;
+                if (creds.demo) return 'DEMO_STUDENT';
             } catch (e) {}
-            return localStorage.getItem('userRoll') || 'DEMO_STUDENT';
+            return localStorage.getItem('userRoll') || 'default_student';
         }
 
         function saveTrackerRollNoAndLoad() {
@@ -983,10 +984,16 @@
             try {
                 const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getTrackerUserId())}&subject_code=${encodeURIComponent(code)}`);
                 const data = await res.json();
-                statsEl.innerHTML = `<span class="text-red-400">Absent: ${data.absent_count || 0}</span> • <span class="text-sky-400">Permissions: ${data.permission_count || 0}</span> • <span class="text-emerald-400">Present: ${data.present_count || 0}</span>`;
+                const gemsMissed = code
+                    ? (data.reconciliation?.subject?.gems_missed_classes || 0)
+                    : (data.reconciliation?.overall?.total_gems_missed || 0);
+                statsEl.innerHTML = `<span class="text-red-400">Dated Absent: ${data.absent_count || 0}</span>${gemsMissed > 0 ? ` • <span class="text-rose-300">GEMS Missed Total: ${gemsMissed}</span>` : ''} • <span class="text-sky-400">Permissions: ${data.permission_count || 0}</span> • <span class="text-emerald-400">Present: ${data.present_count || 0}</span>`;
                 const timeline = data.timeline || [];
                 if (timeline.length === 0) {
-                    listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No absent, permission, or present dates entered by faculty for this Roll No &amp; subject yet.</p>';
+                    const msg = gemsMissed > 0
+                        ? `GEMS recorded ${gemsMissed} missed class(es) for this selection, without historical date tags exposed on GEMS.`
+                        : 'No absent, permission, or present dates recorded for this Roll No &amp; subject yet.';
+                    listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-4">${msg}</p>`;
                     return;
                 }
                 listEl.innerHTML = timeline.map(item => {

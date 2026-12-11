@@ -35,6 +35,7 @@ from attendance_dates_module import (
     remove_absent_date_by_key,
     remove_present_date_by_key,
     sync_todays_classes_from_gems,
+    record_gems_attendance_snapshot,
     analyze_today_classes_bunk,
 )
 
@@ -306,7 +307,7 @@ def get_csrf_token():
     })
 
 @app.route('/api/gems-scrape', methods=['POST'])
-@rate_limit(max_requests=5, window_seconds=300)  # 5 requests per 5 minutes
+@rate_limit(max_requests=20, window_seconds=300)  # 20 requests per 5 minutes
 def api_gems_scrape():
     """
     API endpoint to scrape attendance using GEMS API
@@ -348,6 +349,9 @@ def api_gems_scrape():
 
             # Sync today's faculty P/A/Permission statuses directly from GEMS todaysClasses
             student_uid = result.get('student', {}).get('usn') or username
+            result['snapshotSummary'] = record_gems_attendance_snapshot(
+                student_uid, result.get('attendance', [])
+            )
             result['dateSummary'] = sync_todays_classes_from_gems(
                 student_uid, result.get('todaysClasses', [])
             )

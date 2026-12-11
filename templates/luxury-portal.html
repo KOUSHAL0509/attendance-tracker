@@ -3445,6 +3445,17 @@
         let activeSubjectCodeInModal = 'ALL';
         let activeSubjectDetailTab = 'dates';
         let hasAutoSyncedGemsDates = false;
+        let isLuxuryGemsSyncing = false;
+
+        function getLuxurySubjectMissedCount(code) {
+            const list = fullData?.attendance || [];
+            const target = (code || 'ALL').trim().toUpperCase();
+            if (!target || target === 'ALL') {
+                return list.reduce((sum, s) => sum + Math.max(0, (Number(s.conducted) || 0) - (Number(s.attended) || 0)), 0);
+            }
+            const subj = list.find(s => (s.code || '').trim().toUpperCase() === target);
+            return subj ? Math.max(0, (Number(subj.conducted) || 0) - (Number(subj.attended) || 0)) : 0;
+        }
 
         function getStudentUserId() {
             if (fullData?.student?.usn) return fullData.student.usn;
@@ -3498,11 +3509,13 @@
                 const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
                 if (!creds.username || !creds.password || creds.demo) return;
                 hasAutoSyncedGemsDates = true;
+                isLuxuryGemsSyncing = true;
+                updateSubjectCardDateBadges();
                 const quickPrev = document.getElementById('quickSubjectDatesPreview');
                 if (quickPrev) {
-                    quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Checking recent GEMS dates...</div>';
+                    quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Checking GEMS absent & permission dates across semester...</div>';
                 }
-                // Stage 1: Fast incremental / 14-day scan (<1s)
+                // Stage 1: Fast incremental / 14-day scan
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -3524,9 +3537,9 @@
                     if (document.getElementById('permissionsModal')?.classList.contains('active')) {
                         await loadPermissionsModalData();
                     }
-                    // Stage 2: Full-semester backfill in background if not synced yet
+                    // Stage 2: Full-semester backfill if not cleanly synced yet
                     if (!syncData.full_sem_synced) {
-                        fetch('/api/gems/sync-dates', {
+                        const resFull = await fetch('/api/gems/sync-dates', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -3536,21 +3549,24 @@
                                 days_back: 180,
                                 mode: 'full'
                             })
-                        }).then(r => r.ok ? r.json() : null).then(async fullDataSync => {
-                            if (!fullDataSync) return;
+                        });
+                        if (resFull.ok) {
+                            const fullDataSync = await resFull.json();
                             window._lastLuxuryGemsSync = fullDataSync;
-                            await refreshDatesOverview();
-                            if (document.getElementById('absentsModal')?.classList.contains('active')) {
-                                await loadSubjectDatesModalData();
-                            }
-                            if (document.getElementById('permissionsModal')?.classList.contains('active')) {
-                                await loadPermissionsModalData();
-                            }
-                        }).catch(() => {});
+                        }
                     }
                 }
             } catch (e) {
                 console.warn('Background GEMS date sync skipped:', e);
+            } finally {
+                isLuxuryGemsSyncing = false;
+                await refreshDatesOverview();
+                if (document.getElementById('absentsModal')?.classList.contains('active')) {
+                    await loadSubjectDatesModalData();
+                }
+                if (document.getElementById('permissionsModal')?.classList.contains('active')) {
+                    await loadPermissionsModalData();
+                }
             }
         }
 
@@ -3566,8 +3582,9 @@
 
                 const permBadge = document.getElementById('headerPermissionsCount');
                 const absBadge = document.getElementById('headerAbsentsCount');
+                const totalGemsMissed = getLuxurySubjectMissedCount('ALL');
                 if (permBadge) permBadge.textContent = cachedPermissions.length;
-                if (absBadge) absBadge.textContent = cachedAbsents.length;
+                if (absBadge) absBadge.textContent = cachedAbsents.length > 0 ? cachedAbsents.length : totalGemsMissed;
 
                 renderQuickPermissionsPreview();
                 loadQuickSubjectDates();
@@ -3586,7 +3603,16 @@
                 const absCount = cachedAbsents.filter(a => (a.subject_code || '').toUpperCase() === code.toUpperCase()).length;
                 const permCount = cachedPermissions.filter(p => p.all_subjects || (p.subject_code || '').toUpperCase() === code.toUpperCase()).length;
                 const prsCount = cachedPresents.filter(pr => (pr.subject_code || '').toUpperCase() === code.toUpperCase()).length;
-                btn.innerHTML = `📅 Dates: <strong>${absCount}</strong> Absent • <strong>${permCount}</strong> Permission${prsCount ? ` • <strong>${prsCount}</strong> Present` : ''}`;
+                const missedTotal = getLuxurySubjectMissedCount(code);
+                if (isLuxuryGemsSyncing && absCount === 0 && permCount === 0) {
+                    btn.innerHTML = `⏳ ${missedTotal > 0 ? `Syncing dates (${missedTotal} missed)...` : 'Syncing GEMS dates...'}`;
+                } else if (absCount > 0) {
+                    btn.innerHTML = `📅 Dates: <strong>${absCount}</strong> Absent${missedTotal > absCount ? ` (${missedTotal} missed)` : ''} • <strong>${permCount}</strong> Permission${prsCount ? ` • <strong>${prsCount}</strong> Present` : ''}`;
+                } else if (missedTotal > 0) {
+                    btn.innerHTML = `📕 <strong>${missedTotal}</strong> Missed in GEMS (0 dated) • <strong>${permCount}</strong> Permission`;
+                } else {
+                    btn.innerHTML = `✅ <strong>0</strong> Absent (100%) • <strong>${permCount}</strong> Permission${prsCount ? ` • <strong>${prsCount}</strong> Present` : ''}`;
+                }
             });
         }
 
@@ -3633,14 +3659,17 @@
             const absents = data.absent_dates || [];
             const perms = data.permission_dates || [];
             const presents = data.present_dates || [];
+            const gemsMissed = getLuxurySubjectMissedCount(code);
+            const unlistedMissed = Math.max(0, gemsMissed - absents.length);
 
             preview.innerHTML = `
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-                    <span class="date-tag absent">📕 ${absents.length} Absent Date(s)</span>
+                    <span class="date-tag absent">📕 ${absents.length} Dated Absent(s)</span>
+                    ${gemsMissed > 0 ? `<span class="date-tag absent" style="background: rgba(239,68,68,0.12);">📊 ${gemsMissed} Total Missed in GEMS</span>` : ''}
                     <span class="date-tag permission">🛡️ ${perms.length} Permission Date(s)</span>
                     <span class="date-tag covered">✅ ${presents.length} Present Date(s)</span>
                 </div>
-                ${absents.length ? `<div style="font-size: 12px; margin-bottom: 4px;"><strong>Recent Absent Dates:</strong> ${absents.slice(0, 4).map(a => `${a.date}${a.has_permission ? ' (🛡️ Perm)' : ''}`).join(', ')}</div>` : '<div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">No absent dates recorded for this subject.</div>'}
+                ${absents.length ? `<div style="font-size: 12px; margin-bottom: 4px;"><strong>Recent Absent Dates:</strong> ${absents.slice(0, 4).map(a => `${a.date}${a.has_permission ? ' (🛡️ Perm)' : ''}`).join(', ')}</div>` : (unlistedMissed > 0 ? `<div style="font-size: 12px; color: #fca5a5; margin-bottom: 4px;">GEMS recorded <strong>${gemsMissed}</strong> missed classes for <code>${code}</code>, without date-wise A/OD tags from GEMS dashboard for earlier periods.</div>` : '<div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">0 absent classes recorded for this subject.</div>')}
                 ${perms.length ? `<div style="font-size: 12px;"><strong>Permission Dates:</strong> ${perms.slice(0, 4).map(p => `${p.date} (${p.permission_type})`).join(', ')}</div>` : '<div style="font-size: 12px; color: var(--text-muted);">No permission dates recorded for this subject.</div>'}
             `;
         }
@@ -3873,8 +3902,17 @@
 
             // Render Absent Dates column
             const absListEl = document.getElementById('subjectAbsentsColumnList');
+            const subjMissedTotal = subjObj ? Math.max(0, (subjObj.conducted || 0) - (subjObj.attended || 0)) : getLuxurySubjectMissedCount(code);
+            const syncMeta = window._lastLuxuryGemsSync || data.sync_meta || null;
             if (!absents.length) {
-                absListEl.innerHTML = `<div class="empty-dates-box">No absent dates entered by Faculty for ${code === 'ALL' ? 'any subject' : code}.<br><small>You can scan earlier dates from GEMS above, or check with Faculty.</small></div>`;
+                if (subjMissedTotal > 0) {
+                    const syncNote = syncMeta?.start_date
+                        ? `<br><small>Scanned GEMS ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
+                        : '';
+                    absListEl.innerHTML = `<div class="empty-dates-box" style="border-color: rgba(239,68,68,0.4); color: var(--text-primary);"><strong>${subjMissedTotal} class(es) missed in GEMS totals</strong>${code === 'ALL' ? '' : ` for ${code}`}, without date-wise tags exposed by GEMS for earlier periods.${syncNote}<br><small>Future logins/refreshes automatically log the exact absent date whenever counts change.</small></div>`;
+                } else {
+                    absListEl.innerHTML = `<div class="empty-dates-box">0 absent dates or missed classes recorded for ${code === 'ALL' ? 'any subject' : code}.</div>`;
+                }
             } else {
                 absListEl.innerHTML = absents.map(a => `
                     <div class="date-item-card">

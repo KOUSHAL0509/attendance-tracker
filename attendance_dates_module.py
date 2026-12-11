@@ -51,11 +51,20 @@ def _get_user_bucket(store, user_id):
     uid = _normalize_user_id(user_id)
     matched_key = next((k for k in store if k.upper() == uid.upper()), uid)
     if matched_key not in store or not isinstance(store[matched_key], dict):
-        store[matched_key] = {'permissions': [], 'absents': [], 'presents': [], 'sync_meta': {}}
+        store[matched_key] = {
+            'permissions': [],
+            'absents': [],
+            'presents': [],
+            'sync_meta': {},
+            'gems_subject_summary': {},
+            'last_snapshot': {}
+        }
     store[matched_key].setdefault('permissions', [])
     store[matched_key].setdefault('absents', [])
     store[matched_key].setdefault('presents', [])
     store[matched_key].setdefault('sync_meta', {})
+    store[matched_key].setdefault('gems_subject_summary', {})
+    store[matched_key].setdefault('last_snapshot', {})
     return store[matched_key]
 
 
@@ -262,6 +271,57 @@ def _build_subject_dates_payload(bucket, subject_code=''):
 
     timeline.sort(key=lambda x: x.get('date', ''), reverse=True)
 
+    # Reconcile date-stamped records against cumulative GEMS attended/conducted totals
+    all_absents_list = bucket.get('absents', [])
+    all_perms_list = bucket.get('permissions', [])
+    all_presents_list = bucket.get('presents', [])
+    summary_map = bucket.get('gems_subject_summary', {}) or {}
+    by_subject = {}
+    total_att = 0
+    total_cond = 0
+    total_gems_missed = 0
+
+    all_codes = set(summary_map.keys())
+    for rec in all_absents_list + all_presents_list:
+        c = str(rec.get('subject_code', '')).strip().upper()
+        if c:
+            all_codes.add(c)
+
+    for code_upper in sorted(all_codes):
+        meta = summary_map.get(code_upper, {})
+        att = int(meta.get('attended', 0) or 0)
+        cond = int(meta.get('conducted', 0) or 0)
+        gems_missed = max(0, cond - att) if cond > 0 else 0
+        s_abs = sum(1 for a in all_absents_list if str(a.get('subject_code', '')).strip().upper() == code_upper)
+        s_perm = sum(1 for p in all_perms_list if _permission_applies_to_subject(p, code_upper))
+        s_pres = sum(1 for pr in all_presents_list if str(pr.get('subject_code', '')).strip().upper() == code_upper)
+        by_subject[code_upper] = {
+            'subject_code': meta.get('subject_code', code_upper),
+            'subject_name': meta.get('subject_name', ''),
+            'attended': att,
+            'conducted': cond,
+            'percentage': float(meta.get('percentage', 0) or 0),
+            'gems_missed_classes': gems_missed,
+            'dated_absent_count': s_abs,
+            'dated_permission_count': s_perm,
+            'dated_present_count': s_pres,
+            'undated_missed_count': max(0, gems_missed - s_abs)
+        }
+        if cond > 0:
+            total_att += att
+            total_cond += cond
+            total_gems_missed += gems_missed
+
+    subject_recon = by_subject.get(target_code.upper()) if filter_by_subject else None
+    overall_recon = {
+        'total_attended': total_att,
+        'total_conducted': total_cond,
+        'total_gems_missed': total_gems_missed,
+        'total_dated_absents': len(all_absents_list),
+        'total_dated_permissions': len(all_perms_list),
+        'total_undated_missed': max(0, total_gems_missed - len(all_absents_list))
+    }
+
     return {
         'subject_code': target_code or 'ALL',
         'faculty_name': faculty_name,
@@ -272,7 +332,13 @@ def _build_subject_dates_payload(bucket, subject_code=''):
         'permission_count': len(permissions),
         'present_count': len(presents),
         'covered_absent_count': covered_count,
-        'timeline': timeline
+        'timeline': timeline,
+        'reconciliation': {
+            'subject': subject_recon,
+            'overall': overall_recon,
+            'by_subject': by_subject
+        },
+        'sync_meta': dict(bucket.get('sync_meta') or {})
     }
 
 
@@ -506,6 +572,20 @@ def merge_gems_date_records(user_id, absent_records, permission_records, present
                 )
             ]
 
+        # Remove snapshot placeholders if exact GEMS date-wise records arrive for same (date, code)
+        incoming_day_codes = {
+            (r['date'], str(r.get('subject_code', '')).upper())
+            for r in (absent_records or []) + (present_records or [])
+        }
+        if incoming_day_codes:
+            bucket['absents'] = [
+                a for a in bucket['absents']
+                if not (
+                    a.get('source') == 'gems_snapshot'
+                    and (a.get('date'), str(a.get('subject_code', '')).upper()) in incoming_day_codes
+                )
+            ]
+
         existing_abs_keys = {
             (a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', ''))
             for a in bucket['absents']
@@ -558,6 +638,85 @@ def merge_gems_date_records(user_id, absent_records, permission_records, present
         payload = _build_subject_dates_payload(bucket, '')
 
     return added_absents, added_permissions, added_presents, payload
+
+
+def record_gems_attendance_snapshot(user_id, attendance_list):
+    """Store GEMS cumulative subject totals (attended/conducted) and auto-log exact dates when missed classes increase."""
+    if not user_id or not attendance_list:
+        return {'detected_absents': 0, 'total_gems_missed': 0}
+
+    iso_today = datetime.now().strftime('%Y-%m-%d')
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    detected_absents = 0
+    total_gems_missed = 0
+
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+        summary_map = bucket['gems_subject_summary']
+        last_snap = bucket['last_snapshot']
+
+        existing_day_codes = {
+            (a.get('date'), str(a.get('subject_code', '')).strip().upper())
+            for a in bucket['absents']
+        }
+
+        for subj in (attendance_list or []):
+            code = str(subj.get('code', '')).strip()
+            if not code:
+                continue
+            code_upper = code.upper()
+            name = str(subj.get('subjectName') or subj.get('name') or code).strip()
+            try:
+                att = int(subj.get('attended', 0))
+                cond = int(subj.get('conducted', subj.get('total', 0)))
+                pct = float(subj.get('percentage', 0))
+            except (TypeError, ValueError):
+                continue
+
+            missed = max(0, cond - att)
+            total_gems_missed += missed
+
+            summary_map[code_upper] = {
+                'subject_code': code,
+                'subject_name': name,
+                'attended': att,
+                'conducted': cond,
+                'percentage': round(pct, 2),
+                'missed_classes': missed,
+                'updated_at': now_str
+            }
+
+            prev = last_snap.get(code_upper)
+            if prev and cond > int(prev.get('conducted', 0)):
+                delta_c = cond - int(prev.get('conducted', 0))
+                delta_a = max(0, att - int(prev.get('attended', 0)))
+                delta_missed = max(0, delta_c - delta_a)
+                if delta_missed > 0 and (iso_today, code_upper) not in existing_day_codes:
+                    bucket['absents'].append({
+                        'id': f"abs_{secrets.token_hex(4)}",
+                        'date': iso_today,
+                        'subject_code': code,
+                        'subject_name': name,
+                        'time': 'Detected on Sync',
+                        'faculty': '',
+                        'reason': f'GEMS attendance count dropped (+{delta_missed} missed class of {delta_c} held)',
+                        'source': 'gems_snapshot',
+                        'created_at': now_str
+                    })
+                    existing_day_codes.add((iso_today, code_upper))
+                    detected_absents += 1
+
+            last_snap[code_upper] = {
+                'attended': att,
+                'conducted': cond,
+                'date': iso_today
+            }
+
+        bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        _save_store(store)
+
+    return {'detected_absents': detected_absents, 'total_gems_missed': total_gems_missed}
 
 
 def sync_todays_classes_from_gems(user_id, todays_classes):
@@ -745,9 +904,13 @@ def sync_gems_dates():
         store = _load_store()
         bucket = _get_user_bucket(store, user_id)
         sync_meta = bucket.get('sync_meta') or {}
-        already_full_synced = bool(sync_meta.get('full_sem_synced'))
+        already_full_synced = bool(
+            sync_meta.get('full_sem_synced')
+            and int(sync_meta.get('days_with_schedule', 0) or 0) > 0
+            and int(sync_meta.get('auth_errors', 0) or 0) == 0
+        )
 
-    # Incremental fast refresh: once full semester was synced, auto mode only re-scans recent 7 days (<0.5s)
+    # Incremental fast refresh: once full semester actually scanned schedule cleanly, auto mode checks recent 7 days
     if mode == 'auto' and already_full_synced and not start_date:
         days_back = 7
         is_incremental = True
@@ -773,8 +936,16 @@ def sync_gems_dates():
         present_records=scan_result.get('present_dates', [])
     )
 
-    marked_full = already_full_synced or (not start_date and days_back >= 90) or (
-        bool(start_date and end_date and scan_result.get('scanned_days', 0) >= 60)
+    clean_scan = (
+        int(scan_result.get('auth_errors', 0) or 0) == 0
+        and int(scan_result.get('network_errors', 0) or 0) == 0
+        and int(scan_result.get('days_with_schedule', 0) or 0) > 0
+    )
+    marked_full = already_full_synced or (
+        clean_scan and (
+            (not start_date and days_back >= 90)
+            or (bool(start_date and end_date and scan_result.get('scanned_days', 0) >= 60))
+        )
     )
     with _DATA_LOCK:
         store = _load_store()
@@ -783,9 +954,17 @@ def sync_gems_dates():
             'full_sem_synced': marked_full,
             'last_synced_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'start_date': scan_result['start_date'],
-            'end_date': scan_result['end_date']
+            'end_date': scan_result['end_date'],
+            'scanned_days': scan_result.get('scanned_days', 0),
+            'days_with_schedule': scan_result.get('days_with_schedule', 0),
+            'days_with_faculty_marks': scan_result.get('days_with_faculty_marks', 0),
+            'raw_statuses_seen': scan_result.get('raw_statuses_seen', []),
+            'auth_errors': scan_result.get('auth_errors', 0),
+            'network_errors': scan_result.get('network_errors', 0),
+            'api_note': scan_result.get('api_note', '')
         }
         _save_store(store)
+        payload = _build_subject_dates_payload(bucket, '')
 
     return jsonify({
         'success': True,
@@ -795,6 +974,9 @@ def sync_gems_dates():
         'days_with_schedule': scan_result.get('days_with_schedule', 0),
         'days_with_faculty_marks': scan_result.get('days_with_faculty_marks', 0),
         'raw_statuses_seen': scan_result.get('raw_statuses_seen', []),
+        'auth_errors': scan_result.get('auth_errors', 0),
+        'network_errors': scan_result.get('network_errors', 0),
+        'api_note': scan_result.get('api_note', ''),
         'start_date': scan_result['start_date'],
         'end_date': scan_result['end_date'],
         'present_classes_found': scan_result.get('present_classes_found', len(scan_result.get('present_dates', []))),

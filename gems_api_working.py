@@ -56,6 +56,7 @@ class GemsAPIClient:
         self.session = self._make_pooled_session()
         self._auth_cache = {}
         self._auth_lock = threading.Lock()
+        self._login_exec_lock = threading.Lock()
 
     @staticmethod
     def _make_pooled_session():
@@ -71,7 +72,15 @@ class GemsAPIClient:
         })
         return s
 
-    def _login_for_task(self, username, password, task_session=None, ttl_seconds=600):
+    def _invalidate_auth_cache(self, username, password):
+        uname = str(username).strip().upper()
+        pw_hash = hashlib.sha256(str(password).strip().encode('utf-8')).hexdigest()
+        login_obj = getattr(self.login, '__func__', self.login)
+        cache_key = (uname, pw_hash, id(login_obj))
+        with self._auth_lock:
+            self._auth_cache.pop(cache_key, None)
+
+    def _login_for_task(self, username, password, task_session=None, ttl_seconds=600, force_refresh=False):
         """Return (student_details, cookies_dict) using a short-TTL auth cache to avoid redundant login round-trips."""
         uname = str(username).strip()
         pw = str(password).strip()
@@ -79,21 +88,23 @@ class GemsAPIClient:
         login_obj = getattr(self.login, '__func__', self.login)
         cache_key = (uname.upper(), pw_hash, id(login_obj))
 
-        with self._auth_lock:
-            cached = self._auth_cache.get(cache_key)
-            if cached and cached['expires_at'] > time.time():
-                if task_session is not None and cached['cookies']:
-                    task_session.cookies.update(cached['cookies'])
-                return cached['details'], dict(cached['cookies'])
+        if not force_refresh:
+            with self._auth_lock:
+                cached = self._auth_cache.get(cache_key)
+                if cached and cached['expires_at'] > time.time():
+                    if task_session is not None and cached['cookies']:
+                        task_session.cookies.update(cached['cookies'])
+                    return cached['details'], dict(cached['cookies'])
 
-        orig_session = self.session
-        if task_session is not None:
-            self.session = task_session
-        try:
-            details = self.login(uname, pw)
-            cookies_dict = self.session.cookies.get_dict() if self.session else {}
-        finally:
-            self.session = orig_session
+        with self._login_exec_lock:
+            orig_session = self.session
+            if task_session is not None:
+                self.session = task_session
+            try:
+                details = self.login(uname, pw)
+                cookies_dict = self.session.cookies.get_dict() if self.session else {}
+            finally:
+                self.session = orig_session
 
         if details:
             with self._auth_lock:
@@ -250,49 +261,80 @@ class GemsAPIClient:
             traceback.print_exc()
             return None
     
-    def _parse_dashboard_response(self, text):
-        """Parse GEMS dashboard.action JavaScript-style JSON safely."""
+    def _parse_dashboard_payload(self, text):
+        """Parse GEMS dashboard.action response and report (classes, is_auth_error, error_msg)."""
         if not text or not str(text).strip():
-            return []
+            return [], False, 'Empty response'
 
-        normalized = re.sub(r'\s+', ' ', text).strip()
-        json_candidate = normalized.replace("'", '"')
-        json_candidate = re.sub(r'"(\d{1,2}):(\d{2}):(\d{2})"', r'"\1|\2|\3"', json_candidate)
-        json_candidate = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r'\1"\2":', json_candidate)
-        json_candidate = json_candidate.replace('|', ':')
+        raw_str = str(text).strip()
+        lower_head = raw_str[:400].lower()
+        if lower_head.startswith('<!doctype') or '<html' in lower_head or 'studentapp/login' in lower_head:
+            return [], True, 'Session redirected to login HTML'
 
+        normalized = re.sub(r'\s+', ' ', raw_str).strip()
+        # Try ast.literal_eval first on GEMS JS-style objects (handles internal quotes & HH:MM:SS cleanly)
         data = None
         try:
-            data = json.loads(json_candidate, strict=False)
+            py_text = re.sub(r'\bnull\b', 'None', normalized)
+            py_text = re.sub(r'\btrue\b', 'True', py_text)
+            py_text = re.sub(r'\bfalse\b', 'False', py_text)
+            py_text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r"\1'\2':", py_text)
+            data = ast.literal_eval(py_text)
         except Exception:
+            json_candidate = normalized.replace("'", '"')
+            json_candidate = re.sub(r'"(\d{1,2}):(\d{2})(?::(\d{2}))?"', lambda m: f'"{m.group(1)}|{m.group(2)}' + (f'|{m.group(3)}' if m.group(3) else '') + '"', json_candidate)
+            json_candidate = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r'\1"\2":', json_candidate)
+            json_candidate = re.sub(r',\s*([}\]])', r'\1', json_candidate)
+            json_candidate = json_candidate.replace('|', ':')
             try:
-                sanitized = sanitize_json_text(json_candidate)
-                data = json.loads(sanitized, strict=False)
+                data = json.loads(json_candidate, strict=False)
             except Exception:
-                # Fallback to Python-dict literal parser if names contain apostrophes or mixed quotes
                 try:
-                    py_text = re.sub(r'\bnull\b', 'None', normalized)
-                    py_text = re.sub(r'\btrue\b', 'True', py_text)
-                    py_text = re.sub(r'\bfalse\b', 'False', py_text)
-                    py_text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r"\1'\2':", py_text)
-                    data = ast.literal_eval(py_text)
-                except Exception:
-                    return []
+                    sanitized = sanitize_json_text(json_candidate)
+                    data = json.loads(sanitized, strict=False)
+                except Exception as parse_err:
+                    return [], False, f'Parse error: {parse_err}'
 
-        if isinstance(data, dict) and data.get('status') == 'success':
-            return data.get('classDetails', data.get('todayClasses', data.get('classes', []))) or []
-        return []
+        if isinstance(data, dict):
+            if data.get('status') == 'success':
+                classes = data.get('classDetails', data.get('todayClasses', data.get('classes', []))) or []
+                return classes, False, ''
+            msg = str(data.get('message') or data.get('action') or data.get('status') or 'Unknown failure')
+            msg_low = msg.lower()
+            is_auth = any(tok in msg_low for tok in ('session', 'login', 'token', 'expired', 'unauthorized', 'invalid user', 'tkn'))
+            return [], is_auth, msg
+        return [], False, 'Unexpected response type'
+
+    def _parse_dashboard_response(self, text):
+        """Parse GEMS dashboard.action JavaScript-style JSON safely."""
+        classes, _, _ = self._parse_dashboard_payload(text)
+        return classes
 
     @staticmethod
     def classify_gems_status(raw_status):
         """Classify raw GEMS status string into present, absent, permission, or not_updated."""
         s = str(raw_status or 'NC').strip().upper()
-        if s in ('P', 'PRESENT'):
-            return 'present'
-        if s in ('A', 'ABSENT', 'AB'):
-            return 'absent'
-        if s in ('OD', 'O.D', 'ON DUTY', 'ONDUTY', 'PR', 'PER', 'PERM', 'PERMISSION', 'P*', 'L', 'LEAVE', 'ML', 'CL', 'CO', 'DUTY', 'EC', 'CA'):
+        if not s or s in ('NC', 'NA', 'N/A', '-', 'NONE', 'NOT UPDATED', 'NOT CONDUCTED'):
+            return 'not_updated'
+
+        # Check explicit permission / OD markers first (including P* / P(OD))
+        perm_exact = {
+            'OD', 'O.D', 'O.D.', 'ON DUTY', 'ONDUTY', 'ON-DUTY',
+            'PR', 'PER', 'PERM', 'PERMISSION', 'PERMITTED',
+            'P*', 'P(OD)', 'L', 'LEAVE', 'ML', 'CL', 'SL', 'AL',
+            'CO', 'DUTY', 'EC', 'CA', 'MEDICAL', 'SPORTS', 'NCC', 'NSS'
+        }
+        if s in perm_exact or any(tok in s for tok in ('PERMISSION', 'ON DUTY', 'ONDUTY', 'ON-DUTY', '(OD)', 'LEAVE')):
             return 'permission'
+
+        absent_exact = {'A', 'AA', 'AB', 'ABS', 'ABSENT', 'A/A', 'PA', 'AP', 'P/A', 'A/P', '0', 'FALSE'}
+        if s in absent_exact or ('ABSENT' in s and 'NOT ABSENT' not in s):
+            return 'absent'
+
+        present_exact = {'P', 'PP', 'P/P', 'PRESENT', '1', 'TRUE'}
+        if s in present_exact or ('PRESENT' in s and 'ABSENT' not in s):
+            return 'present'
+
         return 'not_updated'
 
     @classmethod
@@ -303,27 +345,32 @@ class GemsAPIClient:
         present_records = []
 
         for item in (classes or []):
-            raw_status = str(
-                item.get('status') or item.get('attStatus') or item.get('attendanceStatus') or 'NC'
-            ).strip().upper()
+            raw_val = None
+            for key in ('status', 'attStatus', 'attendanceStatus', 'statusFlag', 'att_status', 'presentStatus', 'attendance', 'statusName', 'leaveStatus'):
+                val = item.get(key)
+                if val is not None and str(val).strip():
+                    raw_val = val
+                    break
+            raw_status = str(raw_val if raw_val is not None else 'NC').strip().upper()
             kind = cls.classify_gems_status(raw_status)
             if kind == 'not_updated':
                 continue
 
-            code = str(item.get('code', '')).strip()
-            subj_name = str(item.get('subjectName', '')).strip()
-            cls_time = str(item.get('time', '')).strip()
-            faculty = str(item.get('facultyName', '')).strip()
+            code = str(item.get('code') or item.get('subjectCode') or '').strip()
+            subj_name = str(item.get('subjectName') or item.get('subject') or '').strip()
+            cls_time = str(item.get('time') or item.get('periodTime') or '').strip()
+            faculty = str(item.get('facultyName') or item.get('faculty') or '').strip()
             extra_note = str(item.get('remarks') or item.get('reason') or item.get('leaveType') or '').strip()
 
             if kind == 'absent':
+                default_reason = 'Partial Absent (P/A) in GEMS' if raw_status in ('PA', 'AP', 'P/A', 'A/P') else f'Marked Absent ({raw_status}) by Faculty in GEMS'
                 absent_records.append({
                     'date': iso_date,
                     'subject_code': code,
                     'subject_name': subj_name,
                     'time': cls_time,
                     'faculty': faculty,
-                    'reason': extra_note or 'Marked Absent by Faculty in GEMS',
+                    'reason': extra_note or default_reason,
                     'source': 'gems'
                 })
             elif kind == 'permission':
@@ -352,8 +399,8 @@ class GemsAPIClient:
 
         return absent_records, permission_records, present_records
 
-    def get_classes_for_date(self, student_details, date_str_ddmmyy, session_obj=None):
-        """Fetch class details and statuses for a specific DD/MM/YY date from GEMS."""
+    def get_classes_for_date_detailed(self, student_details, date_str_ddmmyy, session_obj=None):
+        """Fetch class details and statuses for a specific date from GEMS with error classification."""
         student_id = student_details['id']
         auth_token = student_details['authToken']
         url = f"{self.base_url}//studentApp/dashboard.action"
@@ -367,30 +414,44 @@ class GemsAPIClient:
         client = session_obj or requests
         for attempt in range(2):
             try:
-                kwargs = {'params': params, 'timeout': 8}
+                kwargs = {'params': params, 'timeout': 10}
                 if session_obj is None:
                     kwargs['headers'] = dict(self.session.headers)
                     kwargs['cookies'] = self.session.cookies.get_dict()
                 response = client.get(url, **kwargs)
                 response.encoding = 'utf-8'
                 if response.status_code == 200:
-                    return self._parse_dashboard_response(response.text)
-                return []
+                    classes, is_auth_err, err_msg = self._parse_dashboard_payload(response.text)
+                    if is_auth_err:
+                        return [], 'auth'
+                    if err_msg and err_msg.startswith('Parse error:'):
+                        return [], 'network'
+                    return classes, None
+                if response.status_code in (401, 403):
+                    return [], 'auth'
+                if attempt == 0:
+                    time.sleep(0.15)
             except Exception as e:
                 if attempt == 1:
                     print(f"⚠️ Error fetching classes for {date_str_ddmmyy}: {e}")
-                    return []
-        return []
+                    return [], 'network'
+                time.sleep(0.15)
+        return [], 'network'
+
+    def get_classes_for_date(self, student_details, date_str_ddmmyy, session_obj=None):
+        """Fetch class details and statuses for a specific DD/MM/YY date from GEMS."""
+        classes, _ = self.get_classes_for_date_detailed(student_details, date_str_ddmmyy, session_obj=session_obj)
+        return classes
 
     def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=180):
-        """Scan GEMS dashboard.action backwards across up to a full semester (180-240 days) using pooled parallel waves."""
+        """Scan GEMS dashboard.action backwards across up to a full semester (180-240 days) using thread-safe pooled waves."""
         from datetime import datetime, timedelta
 
-        scan_session = self._make_pooled_session()
-        student_details, _ = self._login_for_task(username, password, task_session=scan_session)
+        login_session = self._make_pooled_session()
+        student_details, cookies_dict = self._login_for_task(username, password, task_session=login_session)
+        login_session.close()
 
         if not student_details:
-            scan_session.close()
             return {'success': False, 'error': 'Invalid GEMS credentials or portal unreachable'}
 
         today = datetime.now().date()
@@ -425,24 +486,87 @@ class GemsAPIClient:
         days_with_schedule = 0
         days_with_faculty_marks = 0
         scanned_actual = 0
+        auth_errors = 0
+        network_errors = 0
         oldest_scanned = end_dt
         raw_statuses_seen = set()
 
+        uses_native_fetcher = getattr(self.get_classes_for_date, '__func__', None) is GemsAPIClient.get_classes_for_date
+        state_lock = threading.Lock()
+        shared_auth = {'details': student_details, 'cookies': dict(cookies_dict), 'refreshed': False, 'epoch': 0}
+        tls = threading.local()
+        worker_sessions = []
+
+        def _get_worker_session():
+            sess = getattr(tls, 'sess', None)
+            epoch = getattr(tls, 'epoch', -1)
+            with state_lock:
+                cur_epoch = shared_auth['epoch']
+                cur_cookies = shared_auth['cookies']
+                cur_details = shared_auth['details']
+            if sess is None or epoch != cur_epoch:
+                if sess is not None:
+                    try:
+                        sess.close()
+                    except Exception:
+                        pass
+                sess = self._make_pooled_session()
+                if cur_cookies:
+                    sess.cookies.update(cur_cookies)
+                tls.sess = sess
+                tls.epoch = cur_epoch
+                with state_lock:
+                    worker_sessions.append(sess)
+            return sess, cur_details
+
+        active_date_fmt = '%d/%m/%y'
+
         def _fetch_one(target_date):
-            ddmmyy = target_date.strftime('%d/%m/%y')
-            classes = self.get_classes_for_date(student_details, ddmmyy, session_obj=scan_session)
-            return target_date, classes
+            nonlocal auth_errors, network_errors
+            fmt_str = target_date.strftime(active_date_fmt)
+            sess, details_snap = _get_worker_session()
+            if not uses_native_fetcher:
+                classes = self.get_classes_for_date(details_snap, fmt_str, session_obj=sess)
+                return target_date, classes, None
+
+            classes, err_kind = self.get_classes_for_date_detailed(details_snap, fmt_str, session_obj=sess)
+            if err_kind == 'auth':
+                should_retry = False
+                with state_lock:
+                    if not shared_auth['refreshed']:
+                        shared_auth['refreshed'] = True
+                        self._invalidate_auth_cache(username, password)
+                        fresh_sess = self._make_pooled_session()
+                        fresh_details, fresh_cookies = self._login_for_task(username, password, task_session=fresh_sess, force_refresh=True)
+                        fresh_sess.close()
+                        if fresh_details:
+                            shared_auth['details'] = fresh_details
+                            shared_auth['cookies'] = dict(fresh_cookies)
+                            shared_auth['epoch'] += 1
+                            should_retry = True
+                if should_retry:
+                    sess, details_snap = _get_worker_session()
+                    classes, err_kind = self.get_classes_for_date_detailed(details_snap, fmt_str, session_obj=sess)
+
+            if err_kind == 'auth':
+                with state_lock:
+                    auth_errors += 1
+            elif err_kind == 'network':
+                with state_lock:
+                    network_errors += 1
+            return target_date, classes, err_kind
 
         wave_size = 32
         found_active_schedule = False
+        empty_waves_after_active = 0
         try:
-            with ThreadPoolExecutor(max_workers=16) as executor:
+            with ThreadPoolExecutor(max_workers=8) as executor:
                 for start_idx in range(0, len(dates_to_scan), wave_size):
                     wave = dates_to_scan[start_idx:start_idx + wave_size]
                     wave_has_schedule = False
                     futures = [executor.submit(_fetch_one, d) for d in wave]
                     for fut in as_completed(futures):
-                        target_date, classes = fut.result()
+                        target_date, classes, _ = fut.result()
                         scanned_actual += 1
                         if target_date < oldest_scanned:
                             oldest_scanned = target_date
@@ -452,7 +576,13 @@ class GemsAPIClient:
                             wave_has_schedule = True
                             found_active_schedule = True
                             for cls in classes:
-                                st = str(cls.get('status') or cls.get('attStatus') or cls.get('attendanceStatus') or 'NC').strip().upper()
+                                raw_val = None
+                                for k in ('status', 'attStatus', 'attendanceStatus', 'statusFlag', 'att_status', 'presentStatus', 'attendance', 'statusName', 'leaveStatus'):
+                                    v = cls.get(k)
+                                    if v is not None and str(v).strip():
+                                        raw_val = v
+                                        break
+                                st = str(raw_val if raw_val is not None else 'NC').strip().upper()
                                 raw_statuses_seen.add(st)
                         abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
                         if abs_r or perm_r or pres_r:
@@ -461,15 +591,32 @@ class GemsAPIClient:
                         permission_records.extend(perm_r)
                         present_records.extend(pres_r)
 
-                    # Stop early only after finding semester classes and then hitting an empty ~5-week pre-semester wave
-                    if not start_date_str and found_active_schedule and not wave_has_schedule:
-                        break
+                    # Only stop early after finding semester classes and then hitting TWO consecutive empty ~5-week waves
+                    if found_active_schedule:
+                        if wave_has_schedule:
+                            empty_waves_after_active = 0
+                        else:
+                            empty_waves_after_active += 1
+                            if not start_date_str and empty_waves_after_active >= 2:
+                                break
         finally:
-            scan_session.close()
+            for ws in worker_sessions:
+                try:
+                    ws.close()
+                except Exception:
+                    pass
 
         absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
         permission_records.sort(key=lambda x: x['date'], reverse=True)
         present_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
+
+        api_note = ''
+        if auth_errors > 0 and days_with_schedule == 0:
+            api_note = 'GEMS session/token expired during date scan; retry sync or re-login.'
+        elif network_errors > 0 and days_with_schedule == 0:
+            api_note = f'GEMS server timed out on {network_errors} day request(s).'
+        elif days_with_schedule > 0 and days_with_faculty_marks == 0:
+            api_note = 'GEMS dashboard returned schedule periods with status="NC" (Not Conducted/Unmarked) instead of historical P/A/OD flags.'
 
         return {
             'success': True,
@@ -478,6 +625,9 @@ class GemsAPIClient:
             'days_with_schedule': days_with_schedule,
             'days_with_faculty_marks': days_with_faculty_marks,
             'raw_statuses_seen': sorted(raw_statuses_seen),
+            'auth_errors': auth_errors,
+            'network_errors': network_errors,
+            'api_note': api_note,
             'start_date': oldest_scanned.strftime('%Y-%m-%d'),
             'end_date': end_dt.strftime('%Y-%m-%d'),
             'present_classes_found': len(present_records),

@@ -1387,6 +1387,18 @@
 
         let cachedModernAllDates = null;
         let modernAllDatesPromise = null;
+        let isModernGemsSyncing = false;
+
+        function getModernSubjectMissedCount(subjectCode) {
+            const list = attendanceData?.attendance || [];
+            const code = (subjectCode || 'ALL').trim().toUpperCase();
+            if (!code || code === 'ALL') {
+                return list.reduce((sum, s) => sum + Math.max(0, (Number(s.conducted) || 0) - (Number(s.attended) || 0)), 0);
+            }
+            const subj = list.find(s => (s.code || '').trim().toUpperCase() === code);
+            if (subj) return Math.max(0, (Number(subj.conducted) || 0) - (Number(subj.attended) || 0));
+            return Number(cachedModernAllDates?.reconciliation?.by_subject?.[code]?.gems_missed_classes || 0);
+        }
 
         async function loadModernAllDatesOnce(forceRefresh = false) {
             if (!forceRefresh && cachedModernAllDates) return cachedModernAllDates;
@@ -1469,7 +1481,15 @@
 
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
-                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permission dates entered by faculty for this selection yet.</p>';
+                if (isModernGemsSyncing) {
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Scanning GEMS portal for On-Duty (OD) / Permission dates...</p>';
+                } else {
+                    const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
+                    const note = syncMeta?.start_date
+                        ? `Scanned ${syncMeta.start_date} → ${syncMeta.end_date}: no OD/Leave/Permission tags were marked in GEMS for this selection.`
+                        : 'No permission dates found in GEMS for this selection yet.';
+                    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">${note}</p>`;
+                }
                 return;
             }
             listEl.innerHTML = perms.map(p => `
@@ -1535,14 +1555,36 @@
 
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
-            const rangeMeta = lastGemsSyncStats
-                ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date} (${lastGemsSyncStats.scanned_days} class days checked)</div>`
+            const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
+            const rangeMeta = syncMeta && syncMeta.start_date
+                ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} class days checked${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''})</div>`
                 : '';
-            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}.${rangeMeta}`;
+
+            const gemsMissed = getModernSubjectMissedCount(subjectCode);
+            const datedAbsents = data.absent_count || 0;
+            const unlistedMissed = Math.max(0, gemsMissed - datedAbsents);
+            const missedInfo = gemsMissed > 0
+                ? ` • 📊 Total Missed in GEMS: <strong>${gemsMissed}</strong>${unlistedMissed > 0 ? ` (${unlistedMissed} without GEMS date tags)` : ''}`
+                : '';
+
+            if (isModernGemsSyncing && datedAbsents === 0 && (data.permission_count || 0) === 0) {
+                summaryEl.innerHTML = `⏳ <strong>Scanning full semester dates from GEMS Portal...</strong>${gemsMissed > 0 ? ` (GEMS reports ${gemsMissed} total missed class(es))` : ''}`;
+            } else {
+                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}`;
+            }
 
             const timeline = data.timeline || [];
             if (timeline.length === 0) {
-                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent, permission, or faculty-present dates recorded for this selection yet.</p>';
+                if (isModernGemsSyncing) {
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Scanning GEMS portal across semester dates... Please wait a few seconds.</p>';
+                } else if (gemsMissed > 0) {
+                    listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px; text-align: center; padding: 14px; border: 1px dashed rgba(239,68,68,0.35); border-radius: 12px; background: rgba(239,68,68,0.06);">
+                        <strong>${gemsMissed} class(es) missed in GEMS totals</strong>${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, but GEMS portal did not expose historical date tags (returned <code>status="NC"</code> for earlier periods).<br>
+                        <span style="font-size: 11px; color: var(--text-muted);">Every future login/refresh automatically captures the exact absent date when GEMS counts change, or you can inspect today's live classes anytime.</span>
+                    </div>`;
+                } else {
+                    listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection (0 missed classes).</p>';
+                }
                 return;
             }
             listEl.innerHTML = timeline.map(item => {
@@ -1617,13 +1659,22 @@
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
             if (!creds.username || !creds.password || creds.demo) return;
             hasAutoSyncedModernGems = true;
+            isModernGemsSyncing = true;
+            await refreshModernAllSubjectBadges(false);
 
-            // Stage 1: Fast incremental / recent 14-day scan (<1s)
-            const quickData = await syncModernGemsDates(true, 14, 'auto', false);
+            try {
+                // Stage 1: Fast incremental / recent 14-day scan
+                const quickData = await syncModernGemsDates(true, 14, 'auto', false);
 
-            // Stage 2: If full semester wasn't previously synced, backfill 180 days in background
-            if (quickData && !quickData.full_sem_synced) {
-                syncModernGemsDates(true, 180, 'full', false).catch(() => {});
+                // Stage 2: Full-semester 180-day scan whenever full sem not yet cleanly synced
+                if (!quickData || !quickData.full_sem_synced) {
+                    await syncModernGemsDates(true, 180, 'full', false);
+                }
+            } finally {
+                isModernGemsSyncing = false;
+                await loadModernPermissions(false);
+                await loadModernSubjectDates(false);
+                await refreshModernAllSubjectBadges(false);
             }
         }
 
@@ -1706,7 +1757,16 @@
                     const aC = absents.filter(x => (x.subject_code || '').trim().toUpperCase() === code).length;
                     const pC = perms.filter(x => x.all_subjects || (x.subject_code || '').trim().toUpperCase() === code).length;
                     const prC = presents.filter(x => (x.subject_code || '').trim().toUpperCase() === code).length;
-                    badge.textContent = `📅 ${aC} Absent • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                    const missed = getModernSubjectMissedCount(code);
+                    if (isModernGemsSyncing && aC === 0 && pC === 0) {
+                        badge.textContent = missed > 0 ? `⏳ Syncing dates (${missed} missed)...` : '⏳ Syncing GEMS dates...';
+                    } else if (aC > 0) {
+                        badge.textContent = `📅 ${aC} Absent${missed > aC ? ` (${missed} total missed)` : ''} • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                    } else if (missed > 0) {
+                        badge.textContent = `📕 ${missed} Missed in GEMS (0 dated) • ${pC} Perm`;
+                    } else {
+                        badge.textContent = `✅ 0 Absent (100%) • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                    }
                 });
             } catch (e) {}
         }
@@ -1746,16 +1806,23 @@
             const allData = await loadModernAllDatesOnce(false);
             const data = filterModernDatesPayload(allData, code);
 
+            const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
+            const missedTotal = subj ? Math.max(0, (Number(subj.conducted) || 0) - (Number(subj.attended) || 0)) : getModernSubjectMissedCount(code);
+            const datedAbsents = data.absent_count || 0;
+            const unlistedMissed = Math.max(0, missedTotal - datedAbsents);
+
             if (metaEl) {
                 const attInfo = subj ? `Attendance: ${subj.attended}/${subj.conducted} (${subj.percentage}%)` : '';
                 const facInfo = data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : '';
-                const rangeInfo = lastGemsSyncStats ? ` • Range: ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date}` : '';
+                const rangeInfo = syncMeta && syncMeta.start_date ? ` • Range: ${syncMeta.start_date} → ${syncMeta.end_date}` : '';
                 metaEl.textContent = `${attInfo}${facInfo}${rangeInfo}` || 'Full semester permission, absent & present dates';
             }
 
             if (statsEl) {
                 statsEl.innerHTML = `
-                    <span class="date-pill absent">📕 Absent: ${data.absent_count || 0}</span>
+                    <span class="date-pill absent">📕 Dated Absent: ${datedAbsents}</span>
+                    ${missedTotal > 0 ? `<span class="date-pill absent" style="background:rgba(248,113,113,0.12);border-color:rgba(248,113,113,0.4);">📊 Total Missed in GEMS: ${missedTotal}</span>` : ''}
+                    ${unlistedMissed > 0 ? `<span class="date-pill" style="background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);">🔍 Unlisted Date Tags: ${unlistedMissed}</span>` : ''}
                     <span class="date-pill perm">🛡️ Permission: ${data.permission_count || 0}</span>
                     <span class="date-pill covered">🛡️ Covered: ${data.covered_absent_count || 0}</span>
                     <span class="date-pill present">✅ Present: ${data.present_count || 0}</span>
@@ -1765,10 +1832,13 @@
             const timeline = data.timeline || [];
             if (!bodyEl) return;
             if (!timeline.length) {
-                const diag = lastGemsSyncStats
-                    ? `<br><small>Synced ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date} (${lastGemsSyncStats.scanned_days} days; ${lastGemsSyncStats.days_with_faculty_marks || 0} with faculty P/A/OD marks).</small>`
-                    : '<br><small>Click "Sync Full Semester (180 Days)" to fetch earlier semester dates from GEMS.</small>';
-                bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">No absent, permission, or faculty-present dates found for ${code} yet.${diag}</div>`;
+                const diag = syncMeta && syncMeta.start_date
+                    ? `<br><small>Synced ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days; ${syncMeta.days_with_faculty_marks || 0} with faculty P/A/OD marks${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
+                    : '<br><small>Click "Re-Scan Full Semester (180 Days)" to fetch semester dates from GEMS.</small>';
+                const missedMsg = missedTotal > 0
+                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), but GEMS did not return historical date tags for earlier periods.${diag}`
+                    : `No absent, permission, or faculty-present dates found for ${code} yet.${diag}`;
+                bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">${missedMsg}</div>`;
                 return;
             }
             bodyEl.innerHTML = timeline.map(item => {
