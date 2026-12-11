@@ -1167,17 +1167,29 @@
                     </div>
                 </div>
 
-                <!-- Module 2: Subject Absent, Permission & Present Dates -->
+                <!-- Module 2: Full Semester Subject Absent, Permission & Present Dates -->
                 <div class="section-card fade-in" data-animate id="absentsModuleCard" style="margin-top: 24px;">
                     <div class="section-header">
-                        <div class="section-title">📅 Ask Subject Absent &amp; Permission Dates</div>
+                        <div class="section-title">📅 Full Semester Subject Dates</div>
                     </div>
-                    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                    <div style="margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
                         <select id="modAbsentSubjectFilter" class="dates-input" style="flex: 1;" onchange="loadModernSubjectDates()">
                             <option value="ALL">All Subjects</option>
                         </select>
                         <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()" style="padding: 8px 12px; font-size: 12px;">🔍 Show Dates</button>
-                        <button type="button" class="btn btn-secondary" onclick="syncModernGemsDates()" id="modSyncBtn" style="padding: 8px 12px; font-size: 12px;">🔄 Sync GEMS</button>
+                    </div>
+                    <div class="dates-row" style="margin-bottom: 10px;">
+                        <div>
+                            <label for="modScanStart" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:4px;">FROM (SEM START)</label>
+                            <input type="date" id="modScanStart" class="dates-input">
+                        </div>
+                        <div>
+                            <label for="modScanEnd" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:4px;">TO (TODAY)</label>
+                            <input type="date" id="modScanEnd" class="dates-input">
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" id="modSyncBtn" style="flex: 1; justify-content: center; padding: 9px 12px; font-size: 12px;">🔄 Sync Full Semester (180 Days)</button>
                     </div>
                     <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
                     <div class="dates-list" id="modernSubjectDatesList">
@@ -1293,15 +1305,23 @@
             document.getElementById('aiMessage').textContent = aiMsg;
 
             // Populate subject dropdowns for Permissions & Absent Dates
-            populateModernSubjectDropdowns();
-            loadModernPermissions();
-            loadModernSubjectDates();
+            const todayIso = new Date().toISOString().split('T')[0];
+            const semStartIso = new Date(Date.now() - 180 * 86400000).toISOString().split('T')[0];
+            const ms = document.getElementById('modScanStart');
+            const me = document.getElementById('modScanEnd');
+            if (ms && !ms.value) ms.value = semStartIso;
+            if (me && !me.value) me.value = todayIso;
 
-            // Automatically sync past 45 days of faculty entries from GEMS Portal
-            autoSyncModernGemsDates(false);
+            populateModernSubjectDropdowns();
+            await loadModernPermissions();
+            await loadModernSubjectDates();
 
             // Render subjects
             renderSubjects();
+            await refreshModernAllSubjectBadges();
+
+            // Automatically sync full semester (180 days) of faculty entries from GEMS Portal
+            autoSyncModernGemsDates(false);
 
             // Render chart
             renderChart();
@@ -1415,7 +1435,10 @@
 
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
-            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}.`;
+            const rangeMeta = lastGemsSyncStats
+                ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date} (${lastGemsSyncStats.scanned_days} class days checked)</div>`
+                : '';
+            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}.${rangeMeta}`;
 
             const timeline = data.timeline || [];
             if (timeline.length === 0) {
@@ -1483,17 +1506,19 @@
         }
 
         let hasAutoSyncedModernGems = false;
+        let lastGemsSyncStats = null;
 
         async function autoSyncModernGemsDates(force = false) {
             if (hasAutoSyncedModernGems && !force) return;
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
             if (!creds.username || !creds.password || creds.demo) return;
             hasAutoSyncedModernGems = true;
-            await syncModernGemsDates(true);
+            await syncModernGemsDates(true, 180);
         }
 
-        async function syncModernGemsDates(silent = false) {
+        async function syncModernGemsDates(silent = false, daysBack = 180) {
             const btn = document.getElementById('modSyncBtn');
+            const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
             if (!creds.username || !creds.password || creds.demo) {
                 if (!silent) {
@@ -1503,9 +1528,14 @@
             }
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = 'Syncing GEMS...';
+                btn.textContent = '⏳ Syncing Full Sem...';
+            }
+            if (summaryEl) {
+                summaryEl.innerHTML = '⏳ <strong>Scanning full semester dates from GEMS Portal...</strong> Please wait a few seconds.';
             }
             try {
+                const startDate = document.getElementById('modScanStart')?.value || null;
+                const endDate = document.getElementById('modScanEnd')?.value || null;
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1513,36 +1543,137 @@
                         username: creds.username,
                         password: creds.password,
                         user_id: getModernUserId(),
-                        days_back: 45
+                        start_date: startDate,
+                        end_date: endDate,
+                        days_back: daysBack
                     })
                 });
                 const data = await res.json();
                 if (data.success) {
+                    lastGemsSyncStats = data;
                     await loadModernPermissions();
                     await loadModernSubjectDates();
-                    if (!silent) {
-                        alert(`Synced ${data.scanned_days} days from GEMS! Found ${data.absent_count} absent, ${data.permission_count} permission & ${data.present_count} faculty-present dates.`);
+                    await refreshModernAllSubjectBadges();
+                    const modal = document.getElementById('modernSubjectDatesModal');
+                    if (modal && !modal.classList.contains('hidden')) {
+                        const mCode = modal.getAttribute('data-active-code') || 'ALL';
+                        await loadModernModalSubjectDates(mCode);
                     }
-                } else if (!silent) {
-                    alert(data.error || 'Sync failed');
+                    if (!silent) {
+                        alert(`Full Semester Synced (${data.start_date} to ${data.end_date})!\nScanned ${data.scanned_days} class days (${data.days_with_faculty_marks || 0} with faculty marks).\nFound ${data.absent_count} absent, ${data.permission_count} permission & ${data.present_count} faculty-present dates.`);
+                    }
+                } else {
+                    if (summaryEl) summaryEl.innerHTML = `⚠️ <span style="color:#f87171;">${data.error || 'GEMS sync failed'}</span>`;
+                    if (!silent) alert(data.error || 'Sync failed');
                 }
             } catch (e) {
+                if (summaryEl) summaryEl.innerHTML = '⚠️ <span style="color:#f87171;">Network error during GEMS date scan. Click Sync Full Semester to retry.</span>';
                 if (!silent) console.error('GEMS sync failed:', e);
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = '🔄 Sync GEMS';
+                    btn.textContent = '🔄 Sync Full Semester (180 Days)';
                 }
             }
         }
 
-        function inspectModernSubjectDates(code) {
+        async function refreshModernAllSubjectBadges() {
+            try {
+                const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}`);
+                const data = await res.json();
+                const absents = data.absent_dates || [];
+                const perms = data.permission_dates || [];
+                const presents = data.present_dates || [];
+                document.querySelectorAll('#subjectList .subject-item[data-code]').forEach(card => {
+                    const code = (card.getAttribute('data-code') || '').trim().toUpperCase();
+                    const badge = card.querySelector('.mod-subject-dates-count');
+                    if (!badge || !code) return;
+                    const aC = absents.filter(x => (x.subject_code || '').trim().toUpperCase() === code).length;
+                    const pC = perms.filter(x => x.all_subjects || (x.subject_code || '').trim().toUpperCase() === code).length;
+                    const prC = presents.filter(x => (x.subject_code || '').trim().toUpperCase() === code).length;
+                    badge.textContent = `📅 ${aC} Absent • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                });
+            } catch (e) {}
+        }
+
+        async function inspectModernSubjectDates(code) {
             const sel = document.getElementById('modAbsentSubjectFilter');
-            if (sel) {
+            if (sel && Array.from(sel.options).some(o => o.value === code)) {
                 sel.value = code;
                 loadModernSubjectDates();
-                document.getElementById('absentsModuleCard').scrollIntoView({ behavior: 'smooth' });
             }
+            const modal = document.getElementById('modernSubjectDatesModal');
+            if (modal) {
+                modal.setAttribute('data-active-code', code || 'ALL');
+                modal.style.display = 'flex';
+                modal.classList.remove('hidden');
+                await loadModernModalSubjectDates(code || 'ALL');
+            }
+        }
+
+        function closeModernSubjectDatesModal() {
+            const modal = document.getElementById('modernSubjectDatesModal');
+            if (modal) {
+                modal.style.display = 'none';
+                modal.classList.add('hidden');
+            }
+        }
+
+        async function loadModernModalSubjectDates(subjectCode) {
+            const code = subjectCode || 'ALL';
+            const titleEl = document.getElementById('modModalSubjTitle');
+            const metaEl = document.getElementById('modModalSubjMeta');
+            const statsEl = document.getElementById('modModalSubjStats');
+            const bodyEl = document.getElementById('modModalSubjTimeline');
+
+            const subj = (attendanceData?.attendance || []).find(s => (s.code || '').toUpperCase() === code.toUpperCase());
+            if (titleEl) titleEl.textContent = subj ? `${subj.subjectName} (${subj.code})` : `Subject Dates (${code})`;
+            if (bodyEl) bodyEl.innerHTML = '<p style="text-align:center;color:var(--text-secondary);padding:20px;">Loading full semester dates...</p>';
+
+            const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}&subject_code=${encodeURIComponent(code)}`);
+            const data = await res.json();
+
+            if (metaEl) {
+                const attInfo = subj ? `Attendance: ${subj.attended}/${subj.conducted} (${subj.percentage}%)` : '';
+                const facInfo = data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : '';
+                const rangeInfo = lastGemsSyncStats ? ` • Range: ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date}` : '';
+                metaEl.textContent = `${attInfo}${facInfo}${rangeInfo}` || 'Full semester permission, absent & present dates';
+            }
+
+            if (statsEl) {
+                statsEl.innerHTML = `
+                    <span class="date-pill absent">📕 Absent: ${data.absent_count || 0}</span>
+                    <span class="date-pill perm">🛡️ Permission: ${data.permission_count || 0}</span>
+                    <span class="date-pill covered">🛡️ Covered: ${data.covered_absent_count || 0}</span>
+                    <span class="date-pill present">✅ Present: ${data.present_count || 0}</span>
+                `;
+            }
+
+            const timeline = data.timeline || [];
+            if (!bodyEl) return;
+            if (!timeline.length) {
+                const diag = lastGemsSyncStats
+                    ? `<br><small>Synced ${lastGemsSyncStats.start_date} → ${lastGemsSyncStats.end_date} (${lastGemsSyncStats.scanned_days} days; ${lastGemsSyncStats.days_with_faculty_marks || 0} with faculty P/A/OD marks).</small>`
+                    : '<br><small>Click "Sync Full Semester (180 Days)" to fetch earlier semester dates from GEMS.</small>';
+                bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">No absent, permission, or faculty-present dates found for ${code} yet.${diag}</div>`;
+                return;
+            }
+            bodyEl.innerHTML = timeline.map(item => {
+                const pillClass = item.kind === 'absent' ? 'absent' : (item.kind === 'present' ? 'present' : 'perm');
+                const pillLabel = item.kind === 'absent' ? 'ABSENT' : (item.kind === 'present' ? 'PRESENT' : 'PERMISSION');
+                return `
+                    <div class="date-record-card">
+                        <div>
+                            <span class="date-pill ${pillClass}">${pillLabel}</span>
+                            <strong style="font-size: 13px; margin-left: 6px;">${item.date_range || item.date}</strong>
+                            ${item.has_permission ? '<span class="date-pill covered" style="margin-left:6px;">Covered by Permission</span>' : ''}
+                            <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${item.subject_name || item.subject_code}</div>
+                            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ⏰ ' + item.time : ''}${item.faculty ? ' • 👨‍🏫 ' + item.faculty : ''}</div>
+                        </div>
+                        <span style="font-size: 10px; color: var(--text-secondary); font-weight: 700;">${(item.source || 'gems').toUpperCase()}</span>
+                    </div>
+                `;
+            }).join('');
         }
 
         // Render subjects list
@@ -1580,7 +1711,8 @@
                         <div class="subject-progress">
                             <div class="subject-progress-fill ${statusClass}" style="width: ${percentage}%; background: var(--color-${statusClass})"></div>
                         </div>
-                        <div style="margin-top: 10px; text-align: right;">
+                        <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span class="mod-subject-dates-count" style="font-size: 11px; color: var(--text-secondary);">📅 Click to inspect dates</span>
                             <button type="button" onclick="event.stopPropagation(); inspectModernSubjectDates('${safeCode}')" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;">
                                 📅 View Permission, Absent & Present Dates
                             </button>
@@ -1846,7 +1978,30 @@
                 countEl.textContent = `${shown} of ${attendanceData.attendance.length} subjects`;
             }
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModernSubjectDatesModal();
+        });
     </script>
+
+    <!-- Full Semester Subject Dates Modal -->
+    <div id="modernSubjectDatesModal" class="hidden" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target===this) closeModernSubjectDatesModal()">
+        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 22px; width: 100%; max-width: 760px; max-height: 88vh; overflow-y: auto; padding: 24px; box-shadow: var(--shadow-lg);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px;">
+                <div>
+                    <h3 id="modModalSubjTitle" style="font-size: 20px; font-weight: 800; color: var(--text-primary);">Subject Dates</h3>
+                    <p id="modModalSubjMeta" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;"></p>
+                </div>
+                <button type="button" onclick="closeModernSubjectDatesModal()" aria-label="Close modal" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color); background: rgba(255,255,255,0.08); color: var(--text-primary); font-size: 16px; cursor: pointer;">✕</button>
+            </div>
+            <div id="modModalSubjStats" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;"></div>
+            <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 12px; color: var(--text-muted);">🏫 Synced directly from GEMS Faculty Attendance</span>
+                <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" style="padding: 8px 14px; font-size: 12px;">🔄 Re-Scan Full Semester (180 Days)</button>
+            </div>
+            <div id="modModalSubjTimeline" style="display: flex; flex-direction: column; gap: 8px;"></div>
+        </div>
+    </div>
 
     <!-- Mobile Thumb-Friendly Bottom Navigation -->
     <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">

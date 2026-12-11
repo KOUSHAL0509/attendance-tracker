@@ -5,6 +5,7 @@ Uses the REAL endpoints discovered from the official GEMS app
 """
 
 import requests
+from requests.adapters import HTTPAdapter
 import json
 import re
 import ast  # For parsing Python-style dictionaries
@@ -203,22 +204,35 @@ class GemsAPIClient:
     
     def _parse_dashboard_response(self, text):
         """Parse GEMS dashboard.action JavaScript-style JSON safely."""
-        text = re.sub(r'\s+', ' ', text)
-        text = text.replace("'", '"')
-        text = re.sub(r'"(\d{2}):(\d{2}):(\d{2})"', r'"\1|\2|\3"', text)
-        text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r'\1"\2":', text)
-        text = text.replace('|', ':')
+        if not text or not str(text).strip():
+            return []
 
+        normalized = re.sub(r'\s+', ' ', text).strip()
+        json_candidate = normalized.replace("'", '"')
+        json_candidate = re.sub(r'"(\d{1,2}):(\d{2}):(\d{2})"', r'"\1|\2|\3"', json_candidate)
+        json_candidate = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r'\1"\2":', json_candidate)
+        json_candidate = json_candidate.replace('|', ':')
+
+        data = None
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as e:
-            if 'control character' in str(e).lower():
-                text = sanitize_json_text(text)
-                data = json.loads(text)
-            else:
-                raise
-        if data.get('status') == 'success':
-            return data.get('classDetails', data.get('todayClasses', data.get('classes', [])))
+            data = json.loads(json_candidate, strict=False)
+        except Exception:
+            try:
+                sanitized = sanitize_json_text(json_candidate)
+                data = json.loads(sanitized, strict=False)
+            except Exception:
+                # Fallback to Python-dict literal parser if names contain apostrophes or mixed quotes
+                try:
+                    py_text = re.sub(r'\bnull\b', 'None', normalized)
+                    py_text = re.sub(r'\btrue\b', 'True', py_text)
+                    py_text = re.sub(r'\bfalse\b', 'False', py_text)
+                    py_text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:', r"\1'\2':", py_text)
+                    data = ast.literal_eval(py_text)
+                except Exception:
+                    return []
+
+        if isinstance(data, dict) and data.get('status') == 'success':
+            return data.get('classDetails', data.get('todayClasses', data.get('classes', []))) or []
         return []
 
     @staticmethod
@@ -290,7 +304,7 @@ class GemsAPIClient:
 
         return absent_records, permission_records, present_records
 
-    def get_classes_for_date(self, student_details, date_str_ddmmyy):
+    def get_classes_for_date(self, student_details, date_str_ddmmyy, session_obj=None):
         """Fetch class details and statuses for a specific DD/MM/YY date from GEMS."""
         student_id = student_details['id']
         auth_token = student_details['authToken']
@@ -302,28 +316,43 @@ class GemsAPIClient:
             'studentType': 'student',
             'dateString': date_str_ddmmyy
         }
-        try:
-            response = requests.get(
-                url,
-                params=params,
-                headers=dict(self.session.headers),
-                cookies=self.session.cookies.get_dict(),
-                timeout=12
-            )
-            response.encoding = 'utf-8'
-            if response.status_code == 200:
-                return self._parse_dashboard_response(response.text)
-            return []
-        except Exception as e:
-            print(f"⚠️ Error fetching classes for {date_str_ddmmyy}: {e}")
-            return []
+        client = session_obj or requests
+        for attempt in range(2):
+            try:
+                kwargs = {'params': params, 'timeout': 12}
+                if session_obj is None:
+                    kwargs['headers'] = dict(self.session.headers)
+                    kwargs['cookies'] = self.session.cookies.get_dict()
+                response = client.get(url, **kwargs)
+                response.encoding = 'utf-8'
+                if response.status_code == 200:
+                    return self._parse_dashboard_response(response.text)
+                return []
+            except Exception as e:
+                if attempt == 1:
+                    print(f"⚠️ Error fetching classes for {date_str_ddmmyy}: {e}")
+                    return []
+        return []
 
-    def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=45):
-        """Scan GEMS dashboard.action across a date range to extract absent, permission, and present dates."""
+    def scan_date_wise_attendance(self, username, password, start_date_str=None, end_date_str=None, days_back=180):
+        """Scan GEMS dashboard.action across up to a full semester (180-240 days) to extract all dates."""
         from concurrent.futures import ThreadPoolExecutor, as_completed
         from datetime import datetime, timedelta
 
-        student_details = self.login(username, password)
+        scan_session = requests.Session()
+        adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
+        scan_session.mount('http://', adapter)
+        scan_session.mount('https://', adapter)
+        scan_session.headers.update(dict(self.session.headers))
+
+        student_details = None
+        orig_session = self.session
+        try:
+            self.session = scan_session
+            student_details = self.login(username, password)
+        finally:
+            self.session = orig_session
+
         if not student_details:
             return {'success': False, 'error': 'Invalid GEMS credentials or portal unreachable'}
 
@@ -333,16 +362,17 @@ class GemsAPIClient:
         except ValueError:
             end_dt = today
         try:
-            start_dt = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else (end_dt - timedelta(days=max(1, min(days_back, 62))))
+            bounded_days = max(1, min(int(days_back or 180), 240))
+            start_dt = datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else (end_dt - timedelta(days=bounded_days))
         except ValueError:
-            start_dt = end_dt - timedelta(days=45)
+            start_dt = end_dt - timedelta(days=180)
 
         if start_dt > end_dt:
             start_dt, end_dt = end_dt, start_dt
 
-        # Cap range to 62 days per sync to keep scans fast
-        if (end_dt - start_dt).days > 62:
-            start_dt = end_dt - timedelta(days=62)
+        # Allow full semester range (up to 240 days / ~8 months)
+        if (end_dt - start_dt).days > 240:
+            start_dt = end_dt - timedelta(days=240)
 
         dates_to_scan = []
         cur = start_dt
@@ -355,20 +385,32 @@ class GemsAPIClient:
         absent_records = []
         permission_records = []
         present_records = []
+        days_with_schedule = 0
+        days_with_faculty_marks = 0
+        raw_statuses_seen = set()
 
         def _fetch_one(target_date):
             ddmmyy = target_date.strftime('%d/%m/%y')
-            classes = self.get_classes_for_date(student_details, ddmmyy)
+            classes = self.get_classes_for_date(student_details, ddmmyy, session_obj=scan_session)
             return target_date.strftime('%Y-%m-%d'), classes
 
-        with ThreadPoolExecutor(max_workers=10) as executor:
+        with ThreadPoolExecutor(max_workers=12) as executor:
             futures = [executor.submit(_fetch_one, d) for d in dates_to_scan]
             for fut in as_completed(futures):
                 iso_date, classes = fut.result()
+                if classes:
+                    days_with_schedule += 1
+                    for cls in classes:
+                        st = str(cls.get('status') or cls.get('attStatus') or cls.get('attendanceStatus') or 'NC').strip().upper()
+                        raw_statuses_seen.add(st)
                 abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
+                if abs_r or perm_r or pres_r:
+                    days_with_faculty_marks += 1
                 absent_records.extend(abs_r)
                 permission_records.extend(perm_r)
                 present_records.extend(pres_r)
+
+        scan_session.close()
 
         absent_records.sort(key=lambda x: (x['date'], x.get('time', '')), reverse=True)
         permission_records.sort(key=lambda x: x['date'], reverse=True)
@@ -378,6 +420,9 @@ class GemsAPIClient:
             'success': True,
             'student_id': student_details.get('usn') or username,
             'scanned_days': len(dates_to_scan),
+            'days_with_schedule': days_with_schedule,
+            'days_with_faculty_marks': days_with_faculty_marks,
+            'raw_statuses_seen': sorted(raw_statuses_seen),
             'start_date': start_dt.strftime('%Y-%m-%d'),
             'end_date': end_dt.strftime('%Y-%m-%d'),
             'present_classes_found': len(present_records),

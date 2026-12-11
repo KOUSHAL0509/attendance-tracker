@@ -3477,6 +3477,10 @@
                 const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
                 if (!creds.username || !creds.password || creds.demo) return;
                 hasAutoSyncedGemsDates = true;
+                const quickPrev = document.getElementById('quickSubjectDatesPreview');
+                if (quickPrev) {
+                    quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Scanning full semester (last 180 days) from GEMS Portal...</div>';
+                }
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -3484,10 +3488,12 @@
                         username: creds.username,
                         password: creds.password,
                         user_id: getStudentUserId(),
-                        days_back: 45
+                        days_back: 180
                     })
                 });
                 if (res.ok) {
+                    const syncData = await res.json();
+                    window._lastLuxuryGemsSync = syncData;
                     await refreshDatesOverview();
                     if (document.getElementById('absentsModal')?.classList.contains('active')) {
                         await loadSubjectDatesModalData();
@@ -3543,7 +3549,7 @@
             if (!cachedPermissions.length) {
                 box.innerHTML = `
                     <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px dashed var(--glass-border); color: var(--text-muted);">
-                        No permission dates recorded yet. Click <strong>Manage</strong> to add OD, Medical, or Event permissions with dates.
+                        No GEMS permission/OD dates found in scanned semester yet. Click <strong>View All</strong> and <strong>Sync from GEMS</strong> to rescan.
                     </div>
                 `;
                 return;
@@ -3732,12 +3738,12 @@
         function openAbsentsModal(subjectCode = '') {
             populateDatesSubjectSelectors();
             const todayIso = new Date().toISOString().split('T')[0];
-            const monthAgoIso = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+            const semStartIso = new Date(Date.now() - 180 * 86400000).toISOString().split('T')[0];
             const absDateEl = document.getElementById('absentFormDate');
             if (absDateEl && !absDateEl.value) absDateEl.value = todayIso;
             const scanStart = document.getElementById('gemsScanStart');
             const scanEnd = document.getElementById('gemsScanEnd');
-            if (scanStart && !scanStart.value) scanStart.value = monthAgoIso;
+            if (scanStart && !scanStart.value) scanStart.value = semStartIso;
             if (scanEnd && !scanEnd.value) scanEnd.value = todayIso;
 
             const sel = document.getElementById('absentModalSubjectSelect');
@@ -3982,12 +3988,13 @@
                         user_id: getStudentUserId(),
                         start_date: startDate,
                         end_date: endDate,
-                        days_back: 30
+                        days_back: 180
                     })
                 });
                 const data = await res.json();
                 if (data.success) {
-                    showQuickNotification(`✅ Scanned ${data.scanned_days} days! Found ${data.absent_count} absent & ${data.permission_count} permission date(s).`);
+                    window._lastLuxuryGemsSync = data;
+                    showQuickNotification(`✅ Scanned ${data.scanned_days} days (${data.start_date} to ${data.end_date})! Found ${data.absent_count} absent, ${data.permission_count} permission & ${data.present_count} present date(s).`);
                     await refreshDatesOverview();
                     if (document.getElementById('absentsModal').classList.contains('active')) {
                         await loadSubjectDatesModalData();

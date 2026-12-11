@@ -734,7 +734,7 @@ def sync_gems_dates():
     user_id = str(data.get('user_id') or username or 'default_student').strip()
     start_date = data.get('start_date')
     end_date = data.get('end_date')
-    days_back = int(data.get('days_back') or 45)
+    days_back = int(data.get('days_back') or 180)
 
     if not username or not password:
         return jsonify({'success': False, 'error': 'GEMS username and password are required to sync date history'}), 400
@@ -760,6 +760,9 @@ def sync_gems_dates():
     return jsonify({
         'success': True,
         'scanned_days': scan_result['scanned_days'],
+        'days_with_schedule': scan_result.get('days_with_schedule', 0),
+        'days_with_faculty_marks': scan_result.get('days_with_faculty_marks', 0),
+        'raw_statuses_seen': scan_result.get('raw_statuses_seen', []),
         'start_date': scan_result['start_date'],
         'end_date': scan_result['end_date'],
         'present_classes_found': scan_result.get('present_classes_found', len(scan_result.get('present_dates', []))),
