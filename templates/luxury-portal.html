@@ -47,6 +47,257 @@
             --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
             --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
             --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.8);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+
+        /* High-Contrast Daylight / Light Theme */
+        html[data-theme="light"] {
+            --bg-primary: #f1f5f9;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e2e8f0;
+            --bg-card: #ffffff;
+            --primary: #1d4ed8;
+            --primary-dark: #1e40af;
+            --primary-light: #3b82f6;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #475569;
+            --border-light: rgba(15, 23, 42, 0.12);
+            --border-medium: rgba(15, 23, 42, 0.22);
+            --glass-bg: rgba(15, 23, 42, 0.04);
+            --glass-border: rgba(15, 23, 42, 0.14);
+            --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.09);
+            --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.14);
+        }
+
+        html[data-theme="light"] body {
+            background: #f1f5f9;
+        }
+
+        html[data-theme="light"] .date-input,
+        html[data-theme="light"] .dates-input {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: rgba(15, 23, 42, 0.25);
+        }
+
+        html[data-theme="light"] .subject-dates-btn {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #93c5fd;
+        }
+
+        /* Comfortable Larger Text Mode */
+        html[data-text-size="large"] {
+            font-size: 18px;
+        }
+
+        html[data-text-size="large"] body {
+            font-size: 17px;
+            line-height: 1.55;
+        }
+
+        /* Keyboard & Screen Reader Accessibility */
+        .skip-link {
+            position: absolute;
+            top: -50px;
+            left: 16px;
+            background: #2563eb;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-weight: 700;
+            z-index: 20000;
+            text-decoration: none;
+        }
+
+        .skip-link:focus {
+            top: 12px;
+        }
+
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible {
+            outline: 3px solid #60a5fa !important;
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* Easy Access Quick Nav & Toolbar */
+        .easy-nav-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-light);
+            border-radius: 14px;
+            padding: 10px 16px;
+            margin-bottom: 18px;
+        }
+
+        .easy-nav-links {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .easy-nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 14px;
+            min-height: 40px;
+            border-radius: 10px;
+            background: var(--glass-bg);
+            border: 1px solid var(--border-light);
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .easy-nav-pill:hover {
+            border-color: #60a5fa;
+            background: rgba(59, 130, 246, 0.14);
+        }
+
+        .a11y-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .a11y-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 12px;
+            min-height: 40px;
+            border-radius: 10px;
+            background: var(--glass-bg);
+            border: 1px solid var(--border-medium);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .a11y-btn.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: #60a5fa;
+        }
+
+        .demo-mode-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.16));
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            border-radius: 14px;
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            color: var(--text-primary);
+            font-size: 13px;
+        }
+
+        .subject-search-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .subject-search-input {
+            flex: 1;
+            min-width: 220px;
+            min-height: 44px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border-medium);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .filter-pill-btn {
+            min-height: 42px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-medium);
+            background: var(--glass-bg);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .filter-pill-btn.active {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: #ffffff;
+        }
+
+        .mobile-bottom-nav {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-bottom: 76px;
+            }
+            .mobile-bottom-nav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 64px;
+                background: var(--bg-secondary);
+                border-top: 1px solid var(--border-medium);
+                z-index: 950;
+                justify-content: space-around;
+                align-items: center;
+                padding: 4px;
+                box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+            }
+            .mobile-nav-item {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                min-height: 48px;
+                background: transparent;
+                border: none;
+                color: var(--text-secondary);
+                font-size: 11px;
+                font-weight: 600;
+                text-decoration: none;
+                cursor: pointer;
+            }
+            .mobile-nav-item span:first-child {
+                font-size: 18px;
+                line-height: 1;
+            }
         }
 
         body {
@@ -1703,15 +1954,16 @@
     </style>
 </head>
 <body>
+    <a href="#mainPortalContent" class="skip-link">Skip to Attendance Dashboard</a>
     <!-- Loading Screen -->
     <div class="loading-screen" id="loadingScreen">
-        <div class="loading-logo">�</div>
+        <div class="loading-logo">📊</div>
         <div class="loading-text">Attendance Optimizer</div>
         <div class="loading-spinner"></div>
     </div>
 
     <!-- Main Container -->
-    <div class="container">
+    <main id="mainPortalContent" class="container">
         <!-- Disclaimer Banner -->
         <div class="disclaimer-banner">
             <p class="disclaimer-text">
@@ -1720,13 +1972,23 @@
             </p>
         </div>
 
+        <!-- Demo Mode Banner -->
+        <div class="demo-mode-banner" id="demoModeBanner" role="status">
+            <div>
+                <strong>🧪 Demo Mode Active:</strong> Exploring with sample MITS student data, permissions, and absent/present dates.
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="a11y-btn" onclick="switchToGemsLogin()" style="background: #2563eb; color: #fff; border-color: #2563eb;">🔐 Sign in with Real GEMS ID</button>
+            </div>
+        </div>
+
         <!-- Header -->
         <div class="header">
             <div class="header-left">
-                <div class="header-icon">�</div>
+                <div class="header-icon">📊</div>
                 <div class="header-title">
                     <h1>Attendance Optimizer</h1>
-                    <div class="header-version">v3.2 • Smart Planning</div>
+                    <div class="header-version">Easy Access Dashboard • Subject Dates & Permissions</div>
                 </div>
             </div>
             <div class="header-right">
@@ -1750,12 +2012,29 @@
                     Absent Dates
                     <span class="nav-count-pill" id="headerAbsentsCount">0</span>
                 </button>
-                <button class="logout-btn" onclick="logout()">
+                <button class="logout-btn" onclick="logout()" aria-label="Logout or switch account">
                     <span>🚪</span>
                     Logout
                 </button>
             </div>
         </div>
+
+        <!-- Easy Navigation & Accessibility Bar -->
+        <nav class="easy-nav-strip" aria-label="Quick navigation and accessibility controls">
+            <div class="easy-nav-links">
+                <a href="#heroStats" class="easy-nav-pill">🏠 Overview</a>
+                <a href="#todayClassesSection" class="easy-nav-pill">🗓️ Today's Classes</a>
+                <a href="#subjectsSection" class="easy-nav-pill">📚 Subjects</a>
+                <button type="button" class="easy-nav-pill" onclick="openPermissionsModal()">🛡️ Permissions</button>
+                <button type="button" class="easy-nav-pill" onclick="openAbsentsModal()">📅 Subject Dates</button>
+                <a href="/tracker" class="easy-nav-pill">🧮 Quick Tracker</a>
+                <a href="/hub" class="easy-nav-pill">🧭 Hub</a>
+            </div>
+            <div class="a11y-controls">
+                <button type="button" id="luxuryThemeToggleBtn" class="a11y-btn" onclick="togglePortalTheme()" aria-label="Toggle Light or Dark theme">☀️ Light Mode</button>
+                <button type="button" id="luxuryTextSizeBtn" class="a11y-btn" onclick="togglePortalTextSize()" aria-label="Toggle larger text size">A+ Larger Text</button>
+            </div>
+        </nav>
 
         <!-- Refresh Indicator -->
         <div class="refresh-indicator" id="refreshIndicator" style="display: none;">
@@ -1831,7 +2110,7 @@
         </div>
 
         <!-- Today's Classes -->
-        <div class="section">
+        <div class="section" id="todayClassesSection">
             <div class="section-header">
                 <div>
                     <div class="section-title">
@@ -1869,19 +2148,34 @@
         </div>
 
         <!-- All Subjects -->
-        <div class="section">
+        <div class="section" id="subjectsSection">
             <div class="section-header">
                 <div class="section-title">
                     <span class="section-icon">📖</span>
-                    All Subjects
+                    All Subjects <span style="font-size: 12px; font-weight: 500; color: var(--text-muted); margin-left: 8px;">(Tap any card for Permission & Absent dates)</span>
                 </div>
                 <div class="section-date" id="subjectsCount">Loading...</div>
+            </div>
+            <div class="subject-search-bar">
+                <input type="search" id="luxurySubjectSearch" class="subject-search-input" placeholder="🔍 Search subject name or code..." oninput="filterLuxurySubjects()" aria-label="Search subjects by name or code">
+                <button type="button" class="filter-pill-btn active" onclick="setLuxurySubjectFilter('all', this)">All</button>
+                <button type="button" class="filter-pill-btn" onclick="setLuxurySubjectFilter('low', this)">🚨 Below 75%</button>
+                <button type="button" class="filter-pill-btn" onclick="setLuxurySubjectFilter('safe', this)">✅ Safe (75%+)</button>
             </div>
             <div class="subjects-grid" id="subjectsList">
                 <!-- Subjects will be populated by JS -->
             </div>
         </div>
-    </div>
+    </main>
+
+    <!-- Mobile Thumb-Friendly Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+        <a href="#heroStats" class="mobile-nav-item"><span>🏠</span><span>Home</span></a>
+        <a href="#todayClassesSection" class="mobile-nav-item"><span>🗓️</span><span>Today</span></a>
+        <a href="#subjectsSection" class="mobile-nav-item"><span>📚</span><span>Subjects</span></a>
+        <button type="button" class="mobile-nav-item" onclick="openPermissionsModal()"><span>🛡️</span><span>Perm</span></button>
+        <button type="button" class="mobile-nav-item" onclick="openAbsentsModal()"><span>📅</span><span>Absents</span></button>
+    </nav>
 
     <!-- Floating Chat Bubble -->
     <div class="chat-bubble" onclick="toggleChat()">💬</div>
@@ -2103,9 +2397,10 @@
                 const statusIcon = cls.attendance_status === 'present' ? '✓' : 
                                   cls.attendance_status === 'absent' ? '✗' : 
                                   '◷';
+                const safeClsCode = String(cls.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                 
                 return `
-                    <div style="background: ${bgColor}; border: 2px solid ${borderColor}; border-radius: 16px; padding: 16px; margin-bottom: 12px; transition: all 0.3s;">
+                    <div onclick="openAbsentsModal('${safeClsCode}')" title="Click to view Permission, Absent & Present dates for ${cls.subject_name}" style="background: ${bgColor}; border: 2px solid ${borderColor}; border-radius: 16px; padding: 16px; margin-bottom: 12px; transition: all 0.3s; cursor: pointer;">
                         <div style="display: flex; gap: 12px; align-items: flex-start;">
                             <!-- Emoji Badge -->
                             <div style="font-size: 32px; min-width: 40px;">
@@ -2133,6 +2428,9 @@
                                         <div style="font-size: 14px; font-weight: 700; color: var(--primary); background: rgba(245, 158, 11, 0.2); padding: 4px 10px; border-radius: 8px; white-space: nowrap;">
                                             ${cls.time}
                                         </div>
+                                        <button type="button" onclick="event.stopPropagation(); openAbsentsModal('${safeClsCode}')" style="background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                                            📅 Permission & Absent Dates
+                                        </button>
                                     </div>
                                 </div>
                                 
@@ -2268,13 +2566,9 @@
 
         // Fetch attendance data
         async function fetchAttendance(silent = false) {
-            const credentials = localStorage.getItem('gemsCredentials');
-            if (!credentials) {
-                window.location.href = '/';
-                return;
-            }
-
-            const { username, password } = JSON.parse(credentials);
+            const rawCredentials = localStorage.getItem('gemsCredentials');
+            const parsedCreds = rawCredentials ? JSON.parse(rawCredentials) : null;
+            const useDemoMode = !parsedCreds || parsedCreds.demo === true;
 
             // Show refresh indicator (unless silent)
             if (!silent) {
@@ -2283,17 +2577,28 @@
 
             try {
                 isRefreshing = true;
-                const response = await fetch('/api/gems-scrape', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
-                });
+                let data = null;
 
-                const data = await response.json();
-                
-                if (data.error) {
-                    if (!silent) alert('Error: ' + data.error);
-                    return;
+                if (useDemoMode) {
+                    if (!parsedCreds) {
+                        localStorage.setItem('gemsCredentials', JSON.stringify({ username: 'DEMO_STUDENT', demo: true }));
+                    }
+                    const demoRes = await fetch('/api/demo-data');
+                    data = await demoRes.json();
+                    const banner = document.getElementById('demoModeBanner');
+                    if (banner) banner.style.display = 'flex';
+                } else {
+                    const { username, password } = parsedCreds;
+                    const response = await fetch('/api/gems-scrape', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+                    data = await response.json();
+                    if (data.error) {
+                        if (!silent) showToast('❌ ' + data.error, 'error');
+                        return;
+                    }
                 }
 
                 // Check if attendance changed
@@ -3065,6 +3370,11 @@
                         
                         if (subject) {
                             card.setAttribute('data-subject-code', subjectCode);
+                            card.setAttribute('data-subject-name', (subject.subjectName || '').toLowerCase());
+                            card.setAttribute('data-subject-percent', String(subject.percentage || 0));
+                            card.setAttribute('tabindex', '0');
+                            card.setAttribute('role', 'button');
+                            card.setAttribute('aria-label', `View permission, absent, and present dates for ${subject.subjectName} (${subjectCode})`);
                             card.style.cursor = 'pointer';
                             card.style.transition = 'transform 0.2s, box-shadow 0.2s';
                             
@@ -3079,7 +3389,13 @@
                             });
                             
                             card.onclick = function() {
-                                openMarkingModal(subject);
+                                openAbsentsModal(subject.code);
+                            };
+                            card.onkeydown = function(e) {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    openAbsentsModal(subject.code);
+                                }
                             };
                         }
                     }
@@ -3089,673 +3405,616 @@
 
         // Hook into renderUI
         const originalFetchAttendance = fetchAttendance;
-        fetchAttendance = async function() {
-            await originalFetchAttendance();
+        fetchAttendance = async function(silent = false) {
+            await originalFetchAttendance(silent);
             if (fullData && fullData.attendance) {
                 makeSubjectCardsInteractive(fullData);
+                autoSyncGemsDatesOnce();
             }
         };
 
-        // Initialize
-        // ==================== FACULTY RATING SYSTEM ====================
-        
-        let currentStudentId = null;
-        let facultyData = [];
-        let selectedRating = 0;
-        let currentRatingFacultyId = null;
+        // ==================== PERMISSIONS & SUBJECT ABSENT DATES MODULES ====================
 
-        // Open Faculty Modal
-        function openFacultyModal() {
-            document.getElementById('facultyModal').classList.add('active');
-            loadFacultyData();
-        }
+        let cachedPermissions = [];
+        let cachedAbsents = [];
+        let cachedPresents = [];
+        let activeSubjectCodeInModal = 'ALL';
+        let activeSubjectDetailTab = 'dates';
+        let hasAutoSyncedGemsDates = false;
 
-        // Close Faculty Modal
-        function closeFacultyModal() {
-            document.getElementById('facultyModal').classList.remove('active');
-        }
-
-        // Switch Tabs
-        function switchFacultyTab(tab) {
-            // Update tab buttons
-            document.querySelectorAll('.faculty-tab').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
-            
-            // Update tab content
-            document.querySelectorAll('.faculty-tab-content').forEach(content => content.classList.remove('active'));
-            
-            if (tab === 'rate') {
-                document.getElementById('rateFacultyTab').classList.add('active');
-                loadFacultyData();
-            } else if (tab === 'rankings') {
-                document.getElementById('rankingsTab').classList.add('active');
-                loadRankings();
-            } else if (tab === 'myratings') {
-                document.getElementById('myRatingsTab').classList.add('active');
-                loadMyRatings();
-            }
-        }
-
-        // Load Faculty from Attendance Data
-        async function loadFacultyData() {
-            if (!fullData || !fullData.attendance) {
-                document.getElementById('facultyList').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">⚠️</div>
-                        <div class="empty-state-text">Please load your attendance data first</div>
-                    </div>
-                `;
-                return;
-            }
-
+        function getStudentUserId() {
+            if (fullData?.student?.usn) return fullData.student.usn;
+            if (fullData?.student?.id) return String(fullData.student.id);
             try {
-                // Get student ID from credentials
-                const credentials = localStorage.getItem('gemsCredentials');
-                if (credentials) {
-                    const { username } = JSON.parse(credentials);
-                    currentStudentId = username;
-                }
+                const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+                if (creds.username) return creds.username;
+            } catch (e) {}
+            return localStorage.getItem('username') || 'default_student';
+        }
 
-                const response = await fetch('/api/faculty/get-from-attendance', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ attendance: fullData.attendance })
+        function formatReadableDate(isoDate) {
+            if (!isoDate) return '';
+            const parts = isoDate.split('-');
+            if (parts.length !== 3) return isoDate;
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (isNaN(d.getTime())) return isoDate;
+            return d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function populateDatesSubjectSelectors(attendanceList) {
+            const list = attendanceList || fullData?.attendance || [];
+            const selectors = [
+                { id: 'quickSubjectSelect', includeAll: true, allLabel: 'Select a specific subject...' },
+                { id: 'permFilterSubject', includeAll: true, allLabel: 'All Subjects' },
+                { id: 'permFormSubject', includeAll: true, allLabel: 'All Subjects (Full Day Permission)' },
+                { id: 'absentModalSubjectSelect', includeAll: true, allLabel: 'All Subjects' }
+            ];
+
+            selectors.forEach(cfg => {
+                const el = document.getElementById(cfg.id);
+                if (!el) return;
+                const prev = el.value;
+                el.innerHTML = cfg.includeAll ? `<option value="ALL">${cfg.allLabel}</option>` : '';
+                list.forEach(sub => {
+                    const opt = document.createElement('option');
+                    opt.value = sub.code;
+                    opt.textContent = `${sub.code} — ${sub.subjectName}`;
+                    opt.dataset.name = sub.subjectName;
+                    el.appendChild(opt);
                 });
-
-                const data = await response.json();
-                
-                if (data.success) {
-                    facultyData = data.faculty;
-                    renderFacultyList(data.faculty);
-                } else {
-                    throw new Error(data.error);
-                }
-            } catch (error) {
-                console.error('Error loading faculty:', error);
-                document.getElementById('facultyList').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">❌</div>
-                        <div class="empty-state-text">Failed to load faculty data</div>
-                    </div>
-                `;
-            }
-        }
-
-        // Render Faculty List
-        function renderFacultyList(faculty) {
-            const container = document.getElementById('facultyList');
-            
-            if (faculty.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">📚</div>
-                        <div class="empty-state-text">No faculty found</div>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = faculty.map(f => `
-                <div class="faculty-card">
-                    <div class="faculty-card-header">
-                        <div class="faculty-info">
-                            <h3>${f.name}</h3>
-                            <div class="faculty-subject">${f.subject} (${f.subject_code})</div>
-                        </div>
-                        <div class="faculty-rating-display">
-                            <div class="rating-value">${f.average_rating.toFixed(1)}/10</div>
-                            <div class="rating-count">${f.total_ratings} ratings</div>
-                        </div>
-                    </div>
-                    
-                    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--glass-border);">
-                        <div style="font-size: 14px; font-weight: 600; color: var(--text-secondary); margin-bottom: 12px;">Rate this faculty:</div>
-                        <div class="star-rating-input" id="stars-${f.id}">
-                            ${Array.from({length: 10}, (_, i) => `
-                                <button class="star-btn" onclick="selectRating('${f.id}', ${i + 1})" data-rating="${i + 1}">★</button>
-                            `).join('')}
-                        </div>
-                        <textarea 
-                            class="review-textarea" 
-                            id="comment-${f.id}" 
-                            placeholder="Share your experience with this faculty member... (optional)"
-                        ></textarea>
-                        <button class="submit-rating-btn" onclick="submitRating('${f.id}')">
-                            Submit Rating
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // Select Rating
-        function selectRating(facultyId, rating) {
-            currentRatingFacultyId = facultyId;
-            selectedRating = rating;
-            
-            const stars = document.querySelectorAll(`#stars-${facultyId} .star-btn`);
-            stars.forEach((star, index) => {
-                if (index < rating) {
-                    star.classList.add('active');
-                } else {
-                    star.classList.remove('active');
+                if (prev && Array.from(el.options).some(o => o.value === prev)) {
+                    el.value = prev;
                 }
             });
         }
 
-        // Submit Rating
-        async function submitRating(facultyId) {
-            if (!currentStudentId) {
-                alert('Student ID not found. Please log in again.');
-                return;
-            }
-
-            if (selectedRating === 0) {
-                alert('Please select a rating (1-10 stars)');
-                return;
-            }
-
-            const comment = document.getElementById(`comment-${facultyId}`).value;
-
+        async function autoSyncGemsDatesOnce() {
+            if (hasAutoSyncedGemsDates) return;
+            hasAutoSyncedGemsDates = true;
             try {
-                const response = await fetch('/api/faculty/rate', {
+                const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+                if (!creds.username || !creds.password) return;
+                const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        faculty_id: facultyId,
-                        student_id: currentStudentId,
-                        rating: selectedRating,
-                        comment: comment
+                        username: creds.username,
+                        password: creds.password,
+                        user_id: getStudentUserId(),
+                        days_back: 30
                     })
                 });
-
-                const data = await response.json();
-                
-                if (data.success) {
-                    alert(data.message);
-                    selectedRating = 0;
-                    loadFacultyData(); // Reload to show updated ratings
-                } else {
-                    alert('Error: ' + data.error);
+                if (res.ok) {
+                    await refreshDatesOverview();
+                    if (document.getElementById('absentsModal')?.classList.contains('active')) {
+                        await loadSubjectDatesModalData();
+                    }
+                    if (document.getElementById('permissionsModal')?.classList.contains('active')) {
+                        await loadPermissionsModalData();
+                    }
                 }
-            } catch (error) {
-                console.error('Error submitting rating:', error);
-                alert('Failed to submit rating. Please try again.');
+            } catch (e) {
+                console.warn('Background GEMS date sync skipped:', e);
             }
         }
 
-        // Load Rankings
-        async function loadRankings() {
+        async function refreshDatesOverview() {
             try {
-                const response = await fetch('/api/faculty/rankings');
-                const data = await response.json();
-                
-                if (data.success) {
-                    renderRankings(data.rankings);
-                } else {
-                    throw new Error(data.error);
-                }
-            } catch (error) {
-                console.error('Error loading rankings:', error);
-                document.getElementById('rankingsList').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">❌</div>
-                        <div class="empty-state-text">Failed to load rankings</div>
-                    </div>
-                `;
+                const userId = encodeURIComponent(getStudentUserId());
+                const res = await fetch(`/api/subject-dates?user_id=${userId}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                cachedPermissions = data.permission_dates || [];
+                cachedAbsents = data.absent_dates || [];
+                cachedPresents = data.present_dates || [];
+
+                const permBadge = document.getElementById('headerPermissionsCount');
+                const absBadge = document.getElementById('headerAbsentsCount');
+                if (permBadge) permBadge.textContent = cachedPermissions.length;
+                if (absBadge) absBadge.textContent = cachedAbsents.length;
+
+                renderQuickPermissionsPreview();
+                loadQuickSubjectDates();
+                updateSubjectCardDateBadges();
+            } catch (err) {
+                console.error('Error refreshing dates overview:', err);
             }
         }
 
-        // Render Rankings
-        function renderRankings(rankings) {
-            const container = document.getElementById('rankingsList');
-            
-            if (rankings.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">🏆</div>
-                        <div class="empty-state-text">No ratings yet. Be the first to rate!</div>
+        function updateSubjectCardDateBadges() {
+            const cards = document.querySelectorAll('.subject-card[data-subject-code]');
+            cards.forEach(card => {
+                const code = card.getAttribute('data-subject-code');
+                const btn = card.querySelector('.subject-dates-btn');
+                if (!btn || !code) return;
+                const absCount = cachedAbsents.filter(a => (a.subject_code || '').toUpperCase() === code.toUpperCase()).length;
+                const permCount = cachedPermissions.filter(p => p.all_subjects || (p.subject_code || '').toUpperCase() === code.toUpperCase()).length;
+                const prsCount = cachedPresents.filter(pr => (pr.subject_code || '').toUpperCase() === code.toUpperCase()).length;
+                btn.innerHTML = `📅 Dates: <strong>${absCount}</strong> Absent • <strong>${permCount}</strong> Permission${prsCount ? ` • <strong>${prsCount}</strong> Present` : ''}`;
+            });
+        }
+
+        function renderQuickPermissionsPreview() {
+            const box = document.getElementById('quickPermissionsPreview');
+            if (!box) return;
+            if (!cachedPermissions.length) {
+                box.innerHTML = `
+                    <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px dashed var(--glass-border); color: var(--text-muted);">
+                        No permission dates recorded yet. Click <strong>Manage</strong> to add OD, Medical, or Event permissions with dates.
                     </div>
                 `;
                 return;
             }
-
-            container.innerHTML = rankings.map((faculty, index) => `
-                <div class="rank-card">
-                    <div class="rank-number ${index < 3 ? 'top' : ''}">#${index + 1}</div>
-                    <div class="rank-info">
-                        <div class="rank-name">${faculty.name}</div>
-                        <div class="rank-meta">${faculty.subject} • ${faculty.department}</div>
+            const top = cachedPermissions.slice(0, 3);
+            box.innerHTML = top.map(p => `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); margin-bottom: 6px;">
+                    <div>
+                        <span class="date-tag permission">${p.date}${p.end_date && p.end_date !== p.date ? ' → ' + p.end_date : ''}</span>
+                        <strong style="margin-left: 6px; font-size: 12px;">${p.all_subjects ? 'All Subjects' : (p.subject_name || p.subject_code)}</strong>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${p.permission_type} • ${p.reason}</div>
                     </div>
-                    <div class="rank-rating">
-                        <div class="rank-score">${faculty.average_rating.toFixed(1)}</div>
-                        <div class="rank-reviews">${faculty.total_ratings} reviews</div>
-                    </div>
+                    <span class="date-tag ${p.status === 'pending' ? 'pending' : 'covered'}">${(p.status || 'approved').toUpperCase()}</span>
                 </div>
-            `).join('');
+            `).join('') + (cachedPermissions.length > 3 ? `<div style="font-size: 11px; color: var(--text-muted); text-align: right;">+${cachedPermissions.length - 3} more permissions</div>` : '');
         }
 
-        // Load My Ratings
-        async function loadMyRatings() {
-            if (!currentStudentId) {
-                document.getElementById('myRatingsList').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">⚠️</div>
-                        <div class="empty-state-text">Please log in first</div>
+        async function loadQuickSubjectDates() {
+            const select = document.getElementById('quickSubjectSelect');
+            const preview = document.getElementById('quickSubjectDatesPreview');
+            if (!select || !preview) return;
+            const code = select.value || 'ALL';
+            if (code === 'ALL') {
+                preview.innerHTML = `
+                    <div style="padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px dashed var(--glass-border); color: var(--text-muted);">
+                        Click any <strong>Subject Card</strong> below or pick a subject above to see its <strong>Absent Dates</strong> & <strong>Permission Dates</strong>.
                     </div>
                 `;
                 return;
             }
 
-            try {
-                const response = await fetch('/api/faculty/my-ratings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ student_id: currentStudentId })
-                });
+            const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getStudentUserId())}&subject_code=${encodeURIComponent(code)}`);
+            const data = await res.json();
+            const absents = data.absent_dates || [];
+            const perms = data.permission_dates || [];
+            const presents = data.present_dates || [];
 
-                const data = await response.json();
-                
-                if (data.success) {
-                    renderMyRatings(data.ratings);
-                } else {
-                    throw new Error(data.error);
-                }
-            } catch (error) {
-                console.error('Error loading my ratings:', error);
-                document.getElementById('myRatingsList').innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">❌</div>
-                        <div class="empty-state-text">Failed to load your ratings</div>
-                    </div>
-                `;
-            }
+            preview.innerHTML = `
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <span class="date-tag absent">📕 ${absents.length} Absent Date(s)</span>
+                    <span class="date-tag permission">🛡️ ${perms.length} Permission Date(s)</span>
+                    <span class="date-tag covered">✅ ${presents.length} Present Date(s)</span>
+                </div>
+                ${absents.length ? `<div style="font-size: 12px; margin-bottom: 4px;"><strong>Recent Absent Dates:</strong> ${absents.slice(0, 4).map(a => `${a.date}${a.has_permission ? ' (🛡️ Perm)' : ''}`).join(', ')}</div>` : '<div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">No absent dates recorded for this subject.</div>'}
+                ${perms.length ? `<div style="font-size: 12px;"><strong>Permission Dates:</strong> ${perms.slice(0, 4).map(p => `${p.date} (${p.permission_type})`).join(', ')}</div>` : '<div style="font-size: 12px; color: var(--text-muted);">No permission dates recorded for this subject.</div>'}
+            `;
         }
 
-        // Render My Ratings
-        function renderMyRatings(ratings) {
-            const container = document.getElementById('myRatingsList');
-            
-            if (ratings.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">📝</div>
-                        <div class="empty-state-text">You haven't rated any faculty yet</div>
-                    </div>
-                `;
+        // -------------------- MODULE 1: PERMISSIONS MODAL --------------------
+
+        function openPermissionsModal(filterSubjectCode = '') {
+            populateDatesSubjectSelectors();
+            const todayIso = new Date().toISOString().split('T')[0];
+            const dateInput = document.getElementById('permFormDate');
+            if (dateInput && !dateInput.value) dateInput.value = todayIso;
+
+            const filterEl = document.getElementById('permFilterSubject');
+            if (filterEl && filterSubjectCode) {
+                filterEl.value = filterSubjectCode;
+            }
+            const formSubEl = document.getElementById('permFormSubject');
+            if (formSubEl && filterSubjectCode) {
+                formSubEl.value = filterSubjectCode;
+            }
+            document.getElementById('permissionsModal').classList.add('active');
+            loadPermissionsModalData();
+        }
+
+        function closePermissionsModal() {
+            document.getElementById('permissionsModal').classList.remove('active');
+        }
+
+        async function loadPermissionsModalData() {
+            const subjectCode = document.getElementById('permFilterSubject')?.value || 'ALL';
+            const statusFilter = document.getElementById('permFilterStatus')?.value || 'ALL';
+            const userId = encodeURIComponent(getStudentUserId());
+
+            const res = await fetch(`/api/permissions?user_id=${userId}&subject_code=${encodeURIComponent(subjectCode)}`);
+            const data = await res.json();
+            let items = data.permissions || [];
+
+            if (statusFilter !== 'ALL') {
+                items = items.filter(p => (p.status || 'approved').toLowerCase() === statusFilter);
+            }
+
+            const approvedCount = items.filter(p => (p.status || 'approved') === 'approved').length;
+            const pendingCount = items.filter(p => p.status === 'pending').length;
+
+            document.getElementById('permSummaryTotal').textContent = items.length;
+            document.getElementById('permSummaryApproved').textContent = approvedCount;
+            document.getElementById('permSummaryPending').textContent = pendingCount;
+
+            const container = document.getElementById('permissionsModalList');
+            if (!items.length) {
+                container.innerHTML = `<div class="empty-dates-box">No permissions found for this filter. Use the form above to add a permission with its date(s).</div>`;
                 return;
             }
 
-            container.innerHTML = ratings.map(rating => {
-                const faculty = facultyData.find(f => f.id === rating.faculty_id) || { name: 'Unknown Faculty', subject: 'Unknown' };
+            container.innerHTML = items.map(p => {
+                const dateDisplay = p.end_date && p.end_date !== p.date
+                    ? `${formatReadableDate(p.date)} → ${formatReadableDate(p.end_date)}`
+                    : formatReadableDate(p.date);
+                const statusBadgeClass = p.status === 'pending' ? 'pending' : 'covered';
+                const nextStatus = p.status === 'pending' ? 'approved' : 'pending';
                 return `
-                    <div class="my-rating-card">
-                        <div class="my-rating-header">
-                            <div class="my-rating-faculty">
-                                <div class="my-rating-name">${faculty.name}</div>
-                                <div class="my-rating-dept">${faculty.subject}</div>
+                    <div class="date-item-card">
+                        <div style="flex: 1;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                                <span class="date-tag permission">📅 ${dateDisplay}</span>
+                                <span class="date-tag ${statusBadgeClass}">${(p.status || 'approved').toUpperCase()}</span>
+                                <span style="font-size: 11px; color: var(--text-muted);">${p.permission_type} • ${p.hours || 'Full Day'}</span>
                             </div>
-                            <div class="my-rating-score">${rating.rating}/10</div>
+                            <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">
+                                ${p.all_subjects ? 'All Subjects (Full Day Permission)' : `${p.subject_name || p.subject_code} (${p.subject_code})`}
+                            </div>
+                            <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">
+                                ${p.reason || 'Official Permission'}
+                            </div>
                         </div>
-                        <div class="my-rating-comment">${rating.comment || 'No comment provided'}</div>
-                        <div class="my-rating-date">Rated on ${rating.timestamp}</div>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button onclick="togglePermissionStatus('${p.id}', '${nextStatus}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-tertiary); color: var(--text-primary); font-size: 11px; cursor: pointer;">
+                                ${p.status === 'pending' ? '✓ Approve' : '↺ Mark Pending'}
+                            </button>
+                            <button onclick="deletePermissionRecord('${p.id}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.4); background: rgba(239,68,68,0.12); color: #f87171; font-size: 11px; cursor: pointer;">
+                                🗑
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');
         }
 
-        // ==================== END FACULTY RATING SYSTEM ====================
+        async function submitPermission(e) {
+            e.preventDefault();
+            const sel = document.getElementById('permFormSubject');
+            const code = sel.value;
+            const name = sel.options[sel.selectedIndex]?.dataset?.name || code;
+            const dateVal = document.getElementById('permFormDate').value;
+            const endDateVal = document.getElementById('permFormEndDate').value || dateVal;
 
-        // ==================== EVENTS SYSTEM ====================
-        
-        let eventsData = [];
-        let myRegistrationsData = [];
-        const currentStudentRollNo = '{{ roll_no }}'; // Will be populated from session
-        const currentStudentName = '{{ name }}'; // Will be populated from session
-        
-        // Open Events Modal
-        function openEventsModal() {
-            document.getElementById('eventsModal').classList.add('active');
-            loadAllEvents();
-        }
-        
-        // Close Events Modal
-        function closeEventsModal() {
-            document.getElementById('eventsModal').classList.remove('active');
-        }
-        
-        // Switch Events Tab
-        function switchEventsTab(tab) {
-            // Update tab buttons
-            document.querySelectorAll('.events-tab').forEach(btn => {
-                btn.classList.remove('active');
+            const res = await fetch('/api/permissions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getStudentUserId(),
+                    date: dateVal,
+                    end_date: endDateVal,
+                    all_subjects: code === 'ALL',
+                    subject_code: code,
+                    subject_name: name,
+                    permission_type: document.getElementById('permFormType').value,
+                    hours: document.getElementById('permFormHours').value || 'Full Day',
+                    reason: document.getElementById('permFormReason').value,
+                    status: document.getElementById('permFormStatus').value
+                })
             });
-            event.target.classList.add('active');
-            
-            // Hide all tab contents
-            document.querySelectorAll('.events-tab-content').forEach(content => {
-                content.style.display = 'none';
-            });
-            
-            // Show selected tab
-            if (tab === 'all') {
-                document.getElementById('allEventsTab').style.display = 'block';
-                loadAllEvents();
-            } else if (tab === 'my-registrations') {
-                document.getElementById('myRegistrationsTab').style.display = 'block';
-                loadMyRegistrations();
-            }
-        }
-        
-        // Load All Events
-        async function loadAllEvents() {
-            const container = document.getElementById('allEventsTab');
-            container.innerHTML = '<div class="loading-events"><div class="loading-events-spinner"></div><div style="color: var(--text-muted);">Loading events...</div></div>';
-            
-            try {
-                const response = await fetch('/api/events/list');
-                const result = await response.json();
-                
-                if (result.success) {
-                    eventsData = result.events;
-                    renderEvents(eventsData);
-                } else {
-                    container.innerHTML = `<div class="empty-events"><div class="empty-events-icon">❌</div><div class="empty-events-text">Error loading events</div><div class="empty-events-subtext">${result.message}</div></div>`;
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('permFormReason').value = '';
+                showQuickNotification('✅ Permission date saved!');
+                await loadPermissionsModalData();
+                await refreshDatesOverview();
+                if (document.getElementById('absentsModal').classList.contains('active')) {
+                    await loadSubjectDatesModalData();
                 }
-            } catch (error) {
-                console.error('Error loading events:', error);
-                container.innerHTML = '<div class="empty-events"><div class="empty-events-icon">❌</div><div class="empty-events-text">Failed to load events</div><div class="empty-events-subtext">Please try again later</div></div>';
+            } else {
+                alert(data.error || 'Failed to save permission');
             }
         }
-        
-        // Render Events
-        function renderEvents(events) {
-            const container = document.getElementById('allEventsTab');
-            
-            if (events.length === 0) {
-                container.innerHTML = '<div class="empty-events"><div class="empty-events-icon">🎉</div><div class="empty-events-text">No events available</div><div class="empty-events-subtext">Check back later for upcoming events!</div></div>';
+
+        async function togglePermissionStatus(permId, newStatus) {
+            await fetch(`/api/permissions/${permId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: getStudentUserId(), status: newStatus })
+            });
+            await loadPermissionsModalData();
+            await refreshDatesOverview();
+        }
+
+        async function deletePermissionRecord(permId) {
+            if (!confirm('Delete this permission record?')) return;
+            await fetch(`/api/permissions/${permId}?user_id=${encodeURIComponent(getStudentUserId())}`, { method: 'DELETE' });
+            await loadPermissionsModalData();
+            await refreshDatesOverview();
+            if (document.getElementById('absentsModal').classList.contains('active')) {
+                await loadSubjectDatesModalData();
+            }
+        }
+
+        // -------------------- MODULE 2: SUBJECT ABSENT & PERMISSION DATES MODAL --------------------
+
+        function openAbsentsModal(subjectCode = '') {
+            populateDatesSubjectSelectors();
+            const todayIso = new Date().toISOString().split('T')[0];
+            const monthAgoIso = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+            const absDateEl = document.getElementById('absentFormDate');
+            if (absDateEl && !absDateEl.value) absDateEl.value = todayIso;
+            const scanStart = document.getElementById('gemsScanStart');
+            const scanEnd = document.getElementById('gemsScanEnd');
+            if (scanStart && !scanStart.value) scanStart.value = monthAgoIso;
+            if (scanEnd && !scanEnd.value) scanEnd.value = todayIso;
+
+            const sel = document.getElementById('absentModalSubjectSelect');
+            if (subjectCode && Array.from(sel.options).some(o => o.value === subjectCode)) {
+                sel.value = subjectCode;
+            } else if (!sel.value) {
+                sel.value = 'ALL';
+            }
+            activeSubjectCodeInModal = sel.value;
+
+            document.getElementById('absentsModal').classList.add('active');
+            loadSubjectDatesModalData();
+        }
+
+        function closeAbsentsModal() {
+            document.getElementById('absentsModal').classList.remove('active');
+        }
+
+        function switchSubjectDatesTab(tabName, btnEl) {
+            activeSubjectDetailTab = tabName;
+            document.querySelectorAll('.subject-dates-tab-btn').forEach(b => {
+                b.style.background = 'transparent';
+                b.style.color = 'var(--text-secondary)';
+            });
+            if (btnEl) {
+                btnEl.style.background = 'var(--primary)';
+                btnEl.style.color = '#fff';
+            }
+            document.getElementById('subjectTabDates').style.display = tabName === 'dates' ? 'block' : 'none';
+            document.getElementById('subjectTabPresents').style.display = tabName === 'presents' ? 'block' : 'none';
+            document.getElementById('subjectTabTimeline').style.display = tabName === 'timeline' ? 'block' : 'none';
+        }
+
+        async function loadSubjectDatesModalData() {
+            const sel = document.getElementById('absentModalSubjectSelect');
+            const code = sel.value || 'ALL';
+            activeSubjectCodeInModal = code;
+
+            const userId = encodeURIComponent(getStudentUserId());
+            const res = await fetch(`/api/subject-dates?user_id=${userId}&subject_code=${encodeURIComponent(code)}`);
+            const data = await res.json();
+
+            const absents = data.absent_dates || [];
+            const perms = data.permission_dates || [];
+            const presents = data.present_dates || [];
+            const timeline = data.timeline || [];
+
+            // Header info for specific subject
+            const subjObj = (fullData?.attendance || []).find(s => s.code === code);
+            const titleEl = document.getElementById('absentsModalSubjectTitle');
+            const metaEl = document.getElementById('absentsModalSubjectMeta');
+            const markTodayBtn = document.getElementById('openMarkFromDatesBtn');
+            const addPermForSubjBtn = document.getElementById('addPermForSubjectBtn');
+
+            if (subjObj) {
+                const missedTotal = Math.max(0, (subjObj.conducted || 0) - (subjObj.attended || 0));
+                const facultyText = data.faculty_name ? ` • Faculty: ${data.faculty_name}` : '';
+                titleEl.textContent = `${subjObj.subjectName} (${subjObj.code})`;
+                metaEl.textContent = `Attendance: ${subjObj.attended}/${subjObj.conducted} (${subjObj.percentage.toFixed(1)}%) • Total Missed in GEMS: ${missedTotal}${facultyText}`;
+                if (markTodayBtn) {
+                    markTodayBtn.style.display = 'inline-block';
+                    markTodayBtn.onclick = () => { closeAbsentsModal(); openMarkingModal(subjObj); };
+                }
+                if (addPermForSubjBtn) {
+                    addPermForSubjBtn.onclick = () => { closeAbsentsModal(); openPermissionsModal(subjObj.code); };
+                }
+            } else {
+                titleEl.textContent = 'All Subjects — Absent & Permission Dates';
+                metaEl.textContent = 'Select a specific subject above to inspect its individual absent dates, permission dates, and faculty attendance dates.';
+                if (markTodayBtn) markTodayBtn.style.display = 'none';
+                if (addPermForSubjBtn) {
+                    addPermForSubjBtn.onclick = () => { closeAbsentsModal(); openPermissionsModal('ALL'); };
+                }
+            }
+
+            document.getElementById('absStatAbsents').textContent = absents.length;
+            document.getElementById('absStatPerms').textContent = perms.length;
+            document.getElementById('absStatCovered').textContent = data.covered_absent_count || 0;
+            document.getElementById('absStatPresents').textContent = presents.length;
+
+            // Render Absent Dates column
+            const absListEl = document.getElementById('subjectAbsentsColumnList');
+            if (!absents.length) {
+                absListEl.innerHTML = `<div class="empty-dates-box">No absent dates logged for ${code === 'ALL' ? 'any subject' : code} in the scanned range.<br><small>Try "Scan GEMS History" with an earlier start date or log one manually above.</small></div>`;
+            } else {
+                absListEl.innerHTML = absents.map(a => `
+                    <div class="date-item-card">
+                        <div style="flex: 1;">
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
+                                <span class="date-tag absent">📅 ${formatReadableDate(a.date)}</span>
+                                ${a.has_permission ? `<span class="date-tag covered">🛡️ Permission: ${a.permission_info?.permission_type || 'Covered'}</span>` : ''}
+                                <span style="font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--text-muted);">${(a.source || 'manual').toUpperCase()}</span>
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">${a.subject_name || a.subject_code}</div>
+                            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                                ${a.reason || 'Marked Absent'}${a.time ? ' • ⏰ ' + a.time : ''}${a.faculty ? ' • 👨‍🏫 ' + a.faculty : ''}
+                            </div>
+                        </div>
+                        <button onclick="deleteAbsentRecord('${a.id}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.4); background: rgba(239,68,68,0.12); color: #f87171; font-size: 11px; cursor: pointer;">
+                            🗑
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Render Permission Dates column for this subject
+            const permListEl = document.getElementById('subjectPermissionsColumnList');
+            if (!perms.length) {
+                permListEl.innerHTML = `<div class="empty-dates-box">No permission dates found for ${code === 'ALL' ? 'any subject' : code}.<br><small>Click "+ Add Permission for This Subject" to record a permission date.</small></div>`;
+            } else {
+                permListEl.innerHTML = perms.map(p => {
+                    const rangeLabel = p.end_date && p.end_date !== p.date
+                        ? `${formatReadableDate(p.date)} → ${formatReadableDate(p.end_date)}`
+                        : formatReadableDate(p.date);
+                    return `
+                        <div class="date-item-card">
+                            <div style="flex: 1;">
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
+                                    <span class="date-tag permission">🛡️ ${rangeLabel}</span>
+                                    <span class="date-tag ${p.status === 'pending' ? 'pending' : 'covered'}">${(p.status || 'approved').toUpperCase()}</span>
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">
+                                    ${p.all_subjects ? 'All Subjects (Full Day)' : (p.subject_name || p.subject_code)}
+                                </div>
+                                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                                    ${p.permission_type} • ${p.hours || 'Full Day'} • ${p.reason || ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Render Faculty Present Dates tab
+            const prsListEl = document.getElementById('subjectPresentsTabList');
+            if (!presents.length) {
+                prsListEl.innerHTML = `<div class="empty-dates-box">No GEMS faculty-marked present dates synced yet for this selection. Click "Scan GEMS History" to fetch day-by-day Present ('P') & Absent ('A') dates.</div>`;
+            } else {
+                prsListEl.innerHTML = presents.map(pr => `
+                    <div class="date-item-card">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
+                                <span class="date-tag covered">✅ ${formatReadableDate(pr.date)}</span>
+                                ${pr.time ? `<span style="font-size: 11px; color: var(--text-muted);">⏰ ${pr.time}</span>` : ''}
+                            </div>
+                            <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">${pr.subject_name || pr.subject_code}</div>
+                            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Marked Present${pr.faculty ? ' by ' + pr.faculty : ''}</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Render Full Timeline tab
+            const timelineEl = document.getElementById('subjectTimelineTabList');
+            if (!timeline.length) {
+                timelineEl.innerHTML = `<div class="empty-dates-box">No date history available yet.</div>`;
+            } else {
+                timelineEl.innerHTML = timeline.map(item => {
+                    const tagClass = item.kind === 'absent' ? 'absent' : (item.kind === 'permission' ? 'permission' : 'covered');
+                    const icon = item.kind === 'absent' ? '📕 ABSENT' : (item.kind === 'permission' ? '🛡️ PERMISSION' : '✅ PRESENT');
+                    return `
+                        <div class="date-item-card">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                                    <span class="date-tag ${tagClass}">${icon}</span>
+                                    <strong style="font-size: 13px;">${formatReadableDate(item.date)}</strong>
+                                    ${item.has_permission ? '<span class="date-tag covered">Permission Covered</span>' : ''}
+                                </div>
+                                <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">${item.subject_name || item.subject_code}</div>
+                                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                                    ${item.detail || ''}${item.time ? ' • ' + item.time : ''}${item.faculty ? ' • 👨‍🏫 ' + item.faculty : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        async function submitAbsentDate(e) {
+            e.preventDefault();
+            const sel = document.getElementById('absentModalSubjectSelect');
+            let code = sel.value;
+            let name = sel.options[sel.selectedIndex]?.dataset?.name || code;
+            if (code === 'ALL') {
+                if (fullData?.attendance?.length) {
+                    code = fullData.attendance[0].code;
+                    name = fullData.attendance[0].subjectName;
+                    sel.value = code;
+                } else {
+                    alert('Please select a specific subject first.');
+                    return;
+                }
+            }
+
+            const res = await fetch('/api/absents', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getStudentUserId(),
+                    date: document.getElementById('absentFormDate').value,
+                    subject_code: code,
+                    subject_name: name,
+                    time: document.getElementById('absentFormTime').value,
+                    reason: document.getElementById('absentFormReason').value || 'Absent'
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('absentFormReason').value = '';
+                showQuickNotification('📅 Absent date logged!');
+                await loadSubjectDatesModalData();
+                await refreshDatesOverview();
+            } else {
+                alert(data.error || 'Failed to log absent date');
+            }
+        }
+
+        async function deleteAbsentRecord(absId) {
+            if (!confirm('Remove this absent date record?')) return;
+            await fetch(`/api/absents/${absId}?user_id=${encodeURIComponent(getStudentUserId())}`, { method: 'DELETE' });
+            await loadSubjectDatesModalData();
+            await refreshDatesOverview();
+        }
+
+        async function syncGemsDatesHistory(btnEl) {
+            const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+            if (!creds.username || !creds.password) {
+                alert('GEMS credentials not found. Please log in again.');
                 return;
             }
-            
-            const eventsGrid = document.createElement('div');
-            eventsGrid.className = 'events-grid';
-            
-            events.forEach(event => {
-                const eventCard = createEventCard(event);
-                eventsGrid.appendChild(eventCard);
-            });
-            
-            container.innerHTML = '';
-            container.appendChild(eventsGrid);
-        }
-        
-        // Create Event Card
-        function createEventCard(event) {
-            const card = document.createElement('div');
-            card.className = 'event-card';
-            
-            const statusClass = event.status.toLowerCase();
-            const isFree = event.entry_fee === 0;
-            const isRegistered = event.is_registered || false;
-            
-            card.innerHTML = `
-                <div class="event-card-header">
-                    <div class="event-category">${event.category}</div>
-                    <div class="event-status ${statusClass}">${event.status}</div>
-                </div>
-                <div class="event-name">${event.name}</div>
-                <div class="event-description">${event.description}</div>
-                <div class="event-meta">
-                    <div class="event-meta-item">
-                        <span class="event-meta-icon">📅</span>
-                        <span>${new Date(event.event_date).toLocaleDateString('en-IN')}</span>
-                    </div>
-                    <div class="event-meta-item">
-                        <span class="event-meta-icon">📍</span>
-                        <span>${event.venue}</span>
-                    </div>
-                    ${event.max_participants ? `
-                    <div class="event-meta-item">
-                        <span class="event-meta-icon">👥</span>
-                        <span>${event.participants_count || 0} / ${event.max_participants} registered</span>
-                    </div>
-                    ` : ''}
-                </div>
-                <div class="event-fee ${isFree ? 'free' : ''}">
-                    ${isFree ? 'FREE' : `₹${event.entry_fee}`}
-                </div>
-                <div class="event-actions">
-                    <button class="event-register-btn" 
-                        onclick="registerForEvent('${event.id}')" 
-                        ${isRegistered || event.status !== 'upcoming' ? 'disabled' : ''}>
-                        ${isRegistered ? '✓ Registered' : event.status !== 'upcoming' ? 'Registration Closed' : 'Register Now'}
-                    </button>
-                </div>
-            `;
-            
-            return card;
-        }
-        
-        // Register for Event
-        async function registerForEvent(eventId) {
-            const event = eventsData.find(e => e.id === eventId);
-            if (!event) return;
-            
+            const originalText = btnEl.textContent;
+            btnEl.disabled = true;
+            btnEl.textContent = '⏳ Scanning GEMS...';
+
             try {
-                const response = await fetch('/api/events/register', {
+                const startDate = document.getElementById('gemsScanStart')?.value || null;
+                const endDate = document.getElementById('gemsScanEnd')?.value || null;
+                const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        event_id: eventId,
-                        student_roll_no: currentStudentRollNo,
-                        student_name: currentStudentName
+                        username: creds.username,
+                        password: creds.password,
+                        user_id: getStudentUserId(),
+                        start_date: startDate,
+                        end_date: endDate,
+                        days_back: 30
                     })
                 });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    if (event.fee > 0) {
-                        // Paid event - initiate Razorpay payment
-                        initiatePayment(result.payment);
-                    } else {
-                        // Free event - show success
-                        showNotification('✓ Registration Complete', 'You have successfully registered for ' + event.name, 'success');
-                        loadAllEvents(); // Refresh events list
+                const data = await res.json();
+                if (data.success) {
+                    showQuickNotification(`✅ Scanned ${data.scanned_days} days! Found ${data.absent_count} absent & ${data.permission_count} permission date(s).`);
+                    await refreshDatesOverview();
+                    if (document.getElementById('absentsModal').classList.contains('active')) {
+                        await loadSubjectDatesModalData();
+                    }
+                    if (document.getElementById('permissionsModal').classList.contains('active')) {
+                        await loadPermissionsModalData();
                     }
                 } else {
-                    showNotification('❌ Registration Failed', result.message, 'error');
+                    alert(data.error || 'GEMS date scan failed');
                 }
-            } catch (error) {
-                console.error('Error registering:', error);
-                showNotification('❌ Error', 'Failed to register for event', 'error');
+            } catch (err) {
+                console.error('GEMS date scan error:', err);
+                alert('Failed to connect to GEMS for date scan.');
+            } finally {
+                btnEl.disabled = false;
+                btnEl.textContent = originalText;
             }
         }
-        
-        // Initiate Razorpay Payment
-        function initiatePayment(paymentData) {
-            const options = {
-                key: paymentData.razorpay_key, // Razorpay key from backend
-                amount: paymentData.amount, // Amount in paise
-                currency: paymentData.currency,
-                order_id: paymentData.order_id,
-                name: 'MITS Events',
-                description: paymentData.description,
-                handler: function (response) {
-                    // Payment successful - verify signature
-                    verifyPayment({
-                        razorpay_order_id: response.razorpay_order_id,
-                        razorpay_payment_id: response.razorpay_payment_id,
-                        razorpay_signature: response.razorpay_signature,
-                        payment_id: paymentData.payment_id
-                    });
-                },
-                prefill: {
-                    name: currentStudentName,
-                    contact: paymentData.student_contact || ''
-                },
-                theme: {
-                    color: '#f59e0b'
-                },
-                modal: {
-                    ondismiss: function() {
-                        showNotification('⚠️ Payment Cancelled', 'You cancelled the payment process', 'warning');
-                    }
-                }
-            };
-            
-            const rzp = new Razorpay(options);
-            rzp.open();
-        }
-        
-        // Verify Payment
-        async function verifyPayment(paymentDetails) {
-            try {
-                const response = await fetch('/api/events/payment/verify', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(paymentDetails)
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    showNotification('✓ Registration Complete', 'Payment successful! Details sent to Admin.', 'success');
-                    loadAllEvents(); // Refresh events list
-                } else {
-                    showNotification('❌ Payment Verification Failed', result.message, 'error');
-                }
-            } catch (error) {
-                console.error('Error verifying payment:', error);
-                showNotification('❌ Error', 'Failed to verify payment', 'error');
-            }
-        }
-        
-        // Load My Registrations
-        async function loadMyRegistrations() {
-            const container = document.getElementById('myRegistrationsTab');
-            container.innerHTML = '<div class="loading-events"><div class="loading-events-spinner"></div><div style="color: var(--text-muted);">Loading your registrations...</div></div>';
-            
-            try {
-                const response = await fetch('/api/events/my-registrations', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        student_roll_no: currentStudentRollNo
-                    })
-                });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    myRegistrationsData = result.registrations;
-                    renderMyRegistrations(myRegistrationsData);
-                } else {
-                    container.innerHTML = `<div class="empty-events"><div class="empty-events-icon">❌</div><div class="empty-events-text">Error loading registrations</div><div class="empty-events-subtext">${result.message}</div></div>`;
-                }
-            } catch (error) {
-                console.error('Error loading registrations:', error);
-                container.innerHTML = '<div class="empty-events"><div class="empty-events-icon">❌</div><div class="empty-events-text">Failed to load registrations</div><div class="empty-events-subtext">Please try again later</div></div>';
-            }
-        }
-        
-        // Render My Registrations
-        function renderMyRegistrations(registrations) {
-            const container = document.getElementById('myRegistrationsTab');
-            
-            if (registrations.length === 0) {
-                container.innerHTML = '<div class="empty-events"><div class="empty-events-icon">📝</div><div class="empty-events-text">No registrations yet</div><div class="empty-events-subtext">Register for events to see them here</div></div>';
-                return;
-            }
-            
-            const listContainer = document.createElement('div');
-            listContainer.className = 'my-registrations-list';
-            
-            registrations.forEach(reg => {
-                const regCard = createRegistrationCard(reg);
-                listContainer.appendChild(regCard);
-            });
-            
-            container.innerHTML = '';
-            container.appendChild(listContainer);
-        }
-        
-        // Create Registration Card
-        function createRegistrationCard(registration) {
-            const card = document.createElement('div');
-            card.className = 'registration-card';
-            
-            const statusClass = registration.status.toLowerCase();
-            
-            card.innerHTML = `
-                <div class="registration-header">
-                    <div class="registration-event-name">${registration.event_name}</div>
-                    <div class="registration-status ${statusClass}">${registration.status}</div>
-                </div>
-                <div class="registration-meta">
-                    <div class="registration-meta-item">
-                        <div class="registration-meta-label">Registration ID</div>
-                        <div class="registration-meta-value">#${registration.id.substring(0, 8)}</div>
-                    </div>
-                    <div class="registration-meta-item">
-                        <div class="registration-meta-label">Registered On</div>
-                        <div class="registration-meta-value">${new Date(registration.registered_at).toLocaleDateString('en-IN')}</div>
-                    </div>
-                    <div class="registration-meta-item">
-                        <div class="registration-meta-label">Payment Status</div>
-                        <div class="registration-meta-value">${registration.payment_status || 'Free'}</div>
-                    </div>
-                    <div class="registration-meta-item">
-                        <div class="registration-meta-label">Amount Paid</div>
-                        <div class="registration-meta-value">${registration.amount_paid === 0 ? 'FREE' : '₹' + registration.amount_paid}</div>
-                    </div>
-                </div>
-            `;
-            
-            return card;
-        }
-        
-        // Show Notification (reusing existing notification system if available)
-        function showNotification(title, message, type) {
-            // Create a simple notification
-            const notification = document.createElement('div');
-            notification.style.cssText = `
-                position: fixed;
-                top: 100px;
-                right: 30px;
-                background: ${type === 'success' ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 
-                             type === 'error' ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' :
-                             'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'};
-                color: white;
-                padding: 20px 28px;
-                border-radius: 16px;
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-                z-index: 10001;
-                min-width: 300px;
-                animation: slideIn 0.3s ease-out;
-            `;
-            
-            notification.innerHTML = `
-                <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">${title}</div>
-                <div style="font-size: 14px; opacity: 0.9;">${message}</div>
-            `;
-            
-            document.body.appendChild(notification);
-            
-            // Auto remove after 4 seconds
-            setTimeout(() => {
-                notification.style.animation = 'slideOut 0.3s ease-in';
-                setTimeout(() => notification.remove(), 300);
-            }, 4000);
-        }
-        
-        // ==================== END EVENTS SYSTEM ====================
+
+        // ==================== END PERMISSIONS & ABSENT DATES MODULES ====================
 
         async function init() {
             // Set default date to today
@@ -3832,90 +4091,326 @@
         }
     </style>
 
-    <!-- Faculty Rating Modal -->
-    <div class="faculty-modal" id="facultyModal">
-        <div class="faculty-modal-content">
-            <div class="faculty-modal-header">
-                <div class="faculty-modal-title">
-                    <span>⭐</span>
-                    Faculty Rating System
+    <!-- Module 1: Permissions (With Dates) Modal -->
+    <div class="dates-modal" id="permissionsModal">
+        <div class="dates-modal-content">
+            <div class="dates-modal-header permissions-theme">
+                <div>
+                    <div class="dates-modal-title">
+                        <span>🛡️</span>
+                        Permissions Tracker (With Dates)
+                    </div>
+                    <div class="dates-modal-subtitle">View, filter, and log On-Duty (OD), Medical, Workshop, or Event permission dates</div>
                 </div>
-                <button class="faculty-modal-close" onclick="closeFacultyModal()">✕</button>
+                <button class="dates-modal-close" onclick="closePermissionsModal()">✕</button>
             </div>
-            <div class="faculty-modal-body">
-                <!-- Tabs -->
-                <div class="faculty-tabs">
-                    <button class="faculty-tab active" onclick="switchFacultyTab('rate')">Rate My Faculty</button>
-                    <button class="faculty-tab" onclick="switchFacultyTab('rankings')">Top Ranked</button>
-                    <button class="faculty-tab" onclick="switchFacultyTab('myratings')">My Ratings</button>
+            <div class="dates-modal-body">
+                <!-- Summary Row -->
+                <div class="dates-summary-row">
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" id="permSummaryTotal">0</div>
+                        <div class="dates-stat-lbl">Total Permissions</div>
+                    </div>
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: var(--success);" id="permSummaryApproved">0</div>
+                        <div class="dates-stat-lbl">Approved</div>
+                    </div>
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: var(--primary);" id="permSummaryPending">0</div>
+                        <div class="dates-stat-lbl">Pending</div>
+                    </div>
                 </div>
 
-                <!-- Rate Faculty Tab -->
-                <div class="faculty-tab-content active" id="rateFacultyTab">
-                    <div id="facultyList">
-                        <div class="empty-state">
-                            <div class="empty-state-icon">📚</div>
-                            <div class="empty-state-text">Loading your faculty...</div>
+                <!-- Add Permission Form -->
+                <form class="dates-form-card" onsubmit="submitPermission(event)">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <strong style="font-size: 14px; color: var(--text-primary);">➕ Add Permission With Date</strong>
+                        <button type="button" class="permissions-btn" style="padding: 6px 12px; font-size: 12px;" onclick="syncGemsDatesHistory(this)">
+                            🔄 Sync from GEMS
+                        </button>
+                    </div>
+                    <div class="dates-form-grid">
+                        <div class="dates-field">
+                            <label>Permission Date *</label>
+                            <input type="date" id="permFormDate" class="dates-input" required>
+                        </div>
+                        <div class="dates-field">
+                            <label>End Date (If Multi-Day)</label>
+                            <input type="date" id="permFormEndDate" class="dates-input">
+                        </div>
+                        <div class="dates-field">
+                            <label>Applies To Subject</label>
+                            <select id="permFormSubject" class="dates-input">
+                                <option value="ALL">All Subjects (Full Day Permission)</option>
+                            </select>
+                        </div>
+                        <div class="dates-field">
+                            <label>Permission Type</label>
+                            <select id="permFormType" class="dates-input">
+                                <option value="On-Duty (OD)">On-Duty (OD)</option>
+                                <option value="Medical Leave">Medical Leave</option>
+                                <option value="Workshop / Hackathon">Workshop / Hackathon</option>
+                                <option value="Sports / Cultural">Sports / Cultural</option>
+                                <option value="Personal Permission">Personal Permission</option>
+                            </select>
+                        </div>
+                        <div class="dates-field">
+                            <label>Hours / Periods</label>
+                            <input type="text" id="permFormHours" class="dates-input" value="Full Day" placeholder="e.g. 10:00 AM - 04:00 PM">
+                        </div>
+                        <div class="dates-field">
+                            <label>Approval Status</label>
+                            <select id="permFormStatus" class="dates-input">
+                                <option value="approved">Approved</option>
+                                <option value="pending">Pending</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="dates-form-grid" style="grid-template-columns: 1fr auto; align-items: end;">
+                        <div class="dates-field">
+                            <label>Reason / Description *</label>
+                            <input type="text" id="permFormReason" class="dates-input" required placeholder="e.g. Attended Smart India Hackathon / Medical Checkup">
+                        </div>
+                        <button type="submit" class="permissions-btn" style="height: 40px;">Save Permission</button>
+                    </div>
+                </form>
+
+                <!-- Filter Bar -->
+                <div class="dates-form-card" style="padding: 14px 18px;">
+                    <div class="dates-form-grid" style="margin-top: 0;">
+                        <div class="dates-field">
+                            <label>Filter by Specific Subject</label>
+                            <select id="permFilterSubject" class="dates-input" onchange="loadPermissionsModalData()">
+                                <option value="ALL">All Subjects</option>
+                            </select>
+                        </div>
+                        <div class="dates-field">
+                            <label>Filter by Status</label>
+                            <select id="permFilterStatus" class="dates-input" onchange="loadPermissionsModalData()">
+                                <option value="ALL">All Statuses</option>
+                                <option value="approved">Approved Only</option>
+                                <option value="pending">Pending Only</option>
+                            </select>
                         </div>
                     </div>
                 </div>
 
-                <!-- Rankings Tab -->
-                <div class="faculty-tab-content" id="rankingsTab">
-                    <div class="rankings-list" id="rankingsList">
-                        <div class="empty-state">
-                            <div class="empty-state-icon">🏆</div>
-                            <div class="empty-state-text">Loading rankings...</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- My Ratings Tab -->
-                <div class="faculty-tab-content" id="myRatingsTab">
-                    <div id="myRatingsList">
-                        <div class="empty-state">
-                            <div class="empty-state-icon">📝</div>
-                            <div class="empty-state-text">Loading your ratings...</div>
-                        </div>
-                    </div>
+                <!-- Permissions List -->
+                <div id="permissionsModalList">
+                    <div class="empty-dates-box">Loading permissions...</div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Events Modal -->
-    <div class="events-modal" id="eventsModal">
-        <div class="events-modal-content">
-            <div class="events-modal-header">
-                <h2 class="events-modal-title">🎉 Campus Events</h2>
-                <p class="events-modal-subtitle">Discover and register for exciting events</p>
-                <button class="events-modal-close" onclick="closeEventsModal()">✕</button>
+    <!-- Module 2: Subject Absent & Permission Dates Modal -->
+    <div class="dates-modal" id="absentsModal">
+        <div class="dates-modal-content">
+            <div class="dates-modal-header absents-theme">
+                <div>
+                    <div class="dates-modal-title">
+                        <span>📅</span>
+                        <span id="absentsModalSubjectTitle">Subject Absent & Permission Dates</span>
+                    </div>
+                    <div class="dates-modal-subtitle" id="absentsModalSubjectMeta">Inspect absent dates, permission dates, and faculty attendance records for a specific subject</div>
+                </div>
+                <button class="dates-modal-close" onclick="closeAbsentsModal()">✕</button>
             </div>
-            
-            <div class="events-tabs">
-                <button class="events-tab active" onclick="switchEventsTab('all')">All Events</button>
-                <button class="events-tab" onclick="switchEventsTab('my-registrations')">My Registrations</button>
-            </div>
-            
-            <div class="events-content">
-                <!-- All Events Tab -->
-                <div class="events-tab-content active" id="allEventsTab">
-                    <div class="loading-events">
-                        <div class="loading-events-spinner"></div>
-                        <div style="color: var(--text-muted);">Loading events...</div>
+            <div class="dates-modal-body">
+                <!-- Subject Switcher & GEMS Date-History Sync -->
+                <div class="dates-form-card">
+                    <div class="dates-form-grid" style="margin-top: 0; align-items: end;">
+                        <div class="dates-field">
+                            <label>Selected Subject</label>
+                            <select id="absentModalSubjectSelect" class="dates-input" onchange="loadSubjectDatesModalData()">
+                                <option value="ALL">All Subjects</option>
+                            </select>
+                        </div>
+                        <div class="dates-field">
+                            <label>Scan GEMS From</label>
+                            <input type="date" id="gemsScanStart" class="dates-input">
+                        </div>
+                        <div class="dates-field">
+                            <label>Scan GEMS To</label>
+                            <input type="date" id="gemsScanEnd" class="dates-input">
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" class="absents-btn" style="padding: 10px 14px; font-size: 12px;" onclick="syncGemsDatesHistory(this)">
+                                🔄 Scan GEMS History
+                            </button>
+                            <button type="button" id="addPermForSubjectBtn" class="permissions-btn" style="padding: 10px 14px; font-size: 12px;">
+                                🛡️ + Add Permission
+                            </button>
+                            <button type="button" id="openMarkFromDatesBtn" style="display: none; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--bg-primary); color: var(--text-primary); font-size: 12px; font-weight: 600; cursor: pointer;">
+                                ✅ Mark Today
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- My Registrations Tab -->
-                <div class="events-tab-content" id="myRegistrationsTab" style="display: none;">
-                    <div class="loading-events">
-                        <div class="loading-events-spinner"></div>
-                        <div style="color: var(--text-muted);">Loading your registrations...</div>
+                <!-- Summary Stats -->
+                <div class="dates-summary-row">
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: #f87171;" id="absStatAbsents">0</div>
+                        <div class="dates-stat-lbl">Absent Dates</div>
                     </div>
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: #60a5fa;" id="absStatPerms">0</div>
+                        <div class="dates-stat-lbl">Permission Dates</div>
+                    </div>
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: #34d399;" id="absStatCovered">0</div>
+                        <div class="dates-stat-lbl">Covered by Permission</div>
+                    </div>
+                    <div class="dates-stat-box">
+                        <div class="dates-stat-val" style="color: #10b981;" id="absStatPresents">0</div>
+                        <div class="dates-stat-lbl">Faculty Present Dates</div>
+                    </div>
+                </div>
+
+                <!-- Log Absent Date Form -->
+                <form class="dates-form-card" onsubmit="submitAbsentDate(event)">
+                    <strong style="font-size: 13px; color: var(--text-primary);">➕ Log Absent Date for Selected Subject</strong>
+                    <div class="dates-form-grid">
+                        <div class="dates-field">
+                            <label>Absent Date *</label>
+                            <input type="date" id="absentFormDate" class="dates-input" required>
+                        </div>
+                        <div class="dates-field">
+                            <label>Class Time (Optional)</label>
+                            <input type="text" id="absentFormTime" class="dates-input" placeholder="e.g. 10:00 AM">
+                        </div>
+                        <div class="dates-field">
+                            <label>Reason / Note</label>
+                            <input type="text" id="absentFormReason" class="dates-input" placeholder="e.g. Missed lecture / Sick">
+                        </div>
+                        <div class="dates-field" style="display: flex; align-items: end;">
+                            <button type="submit" class="absents-btn" style="width: 100%; justify-content: center; padding: 10px;">Log Absent Date</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Subject Detail Tabs -->
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; background: var(--bg-tertiary); padding: 6px; border-radius: 12px; flex-wrap: wrap;">
+                    <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('dates', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;">
+                        📕 Absent & 🛡️ Permission Dates
+                    </button>
+                    <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('presents', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
+                        ✅ Faculty Present Dates
+                    </button>
+                    <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('timeline', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
+                        📋 Full Date Timeline
+                    </button>
+                </div>
+
+                <!-- Tab 1: Side-by-Side Absent Dates & Permission Dates -->
+                <div id="subjectTabDates">
+                    <div class="dates-columns">
+                        <div>
+                            <h4 style="font-size: 14px; font-weight: 700; color: #f87171; margin-bottom: 10px;">📕 Absent Dates for Subject</h4>
+                            <div id="subjectAbsentsColumnList"></div>
+                        </div>
+                        <div>
+                            <h4 style="font-size: 14px; font-weight: 700; color: #60a5fa; margin-bottom: 10px;">🛡️ Permission Dates for Subject</h4>
+                            <div id="subjectPermissionsColumnList"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Present Dates -->
+                <div id="subjectTabPresents" style="display: none;">
+                    <h4 style="font-size: 14px; font-weight: 700; color: #34d399; margin-bottom: 10px;">✅ Dates Marked Present by Faculty</h4>
+                    <div id="subjectPresentsTabList"></div>
+                </div>
+
+                <!-- Tab 3: Full Timeline -->
+                <div id="subjectTabTimeline" style="display: none;">
+                    <h4 style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 10px;">📋 Combined Chronological History (Present, Absent & Permission Dates)</h4>
+                    <div id="subjectTimelineTabList"></div>
                 </div>
             </div>
         </div>
     </div>
+
+    <script>
+        let luxurySubjectFilterMode = 'all';
+
+        function applySavedAccessibilityPrefs() {
+            const savedTheme = localStorage.getItem('portalTheme') || 'dark';
+            const savedText = localStorage.getItem('portalTextSize') || 'normal';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            document.documentElement.setAttribute('data-text-size', savedText);
+
+            const themeBtn = document.getElementById('luxuryThemeToggleBtn');
+            if (themeBtn) {
+                themeBtn.textContent = savedTheme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+                themeBtn.classList.toggle('active', savedTheme === 'light');
+            }
+            const textBtn = document.getElementById('luxuryTextSizeBtn');
+            if (textBtn) {
+                textBtn.textContent = savedText === 'large' ? 'A Normal Text' : 'A+ Larger Text';
+                textBtn.classList.toggle('active', savedText === 'large');
+            }
+        }
+
+        function togglePortalTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            const next = cur === 'light' ? 'dark' : 'light';
+            localStorage.setItem('portalTheme', next);
+            applySavedAccessibilityPrefs();
+        }
+
+        function togglePortalTextSize() {
+            const cur = document.documentElement.getAttribute('data-text-size') || 'normal';
+            const next = cur === 'large' ? 'normal' : 'large';
+            localStorage.setItem('portalTextSize', next);
+            applySavedAccessibilityPrefs();
+        }
+
+        function setLuxurySubjectFilter(mode, btn) {
+            luxurySubjectFilterMode = mode;
+            document.querySelectorAll('#subjectsSection .filter-pill-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            filterLuxurySubjects();
+        }
+
+        function filterLuxurySubjects() {
+            const q = (document.getElementById('luxurySubjectSearch')?.value || '').trim().toLowerCase();
+            const cards = document.querySelectorAll('#subjectsList .subject-card');
+            let shown = 0;
+            cards.forEach(card => {
+                const name = (card.getAttribute('data-subject-name') || card.textContent || '').toLowerCase();
+                const code = (card.getAttribute('data-subject-code') || '').toLowerCase();
+                const pct = parseFloat(card.getAttribute('data-subject-percent') || '0');
+                const matchesQuery = !q || name.includes(q) || code.includes(q);
+                const matchesMode = luxurySubjectFilterMode === 'all'
+                    || (luxurySubjectFilterMode === 'low' && pct < 75)
+                    || (luxurySubjectFilterMode === 'safe' && pct >= 75);
+                const visible = matchesQuery && matchesMode;
+                card.style.display = visible ? '' : 'none';
+                if (visible) shown++;
+            });
+            const countEl = document.getElementById('subjectsCount');
+            if (countEl && fullData?.attendance) {
+                countEl.textContent = `${shown} of ${fullData.attendance.length} subjects`;
+            }
+        }
+
+        function switchToGemsLogin() {
+            localStorage.removeItem('gemsCredentials');
+            window.location.href = '/';
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (typeof closePermissionsModal === 'function') closePermissionsModal();
+                if (typeof closeAbsentsModal === 'function') closeAbsentsModal();
+                if (typeof closeMarkingModal === 'function') closeMarkingModal();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', applySavedAccessibilityPrefs);
+    </script>
 
 </body>
 </html>

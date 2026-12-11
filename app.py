@@ -27,7 +27,14 @@ from argument_system.argument_routes import argument_bp
 from qr_attendance import qr_bp
 
 # Import Permissions & Subject Absent Dates Module
-from attendance_dates_module import dates_bp, init_dates_module, record_absent_date, remove_absent_date_by_key
+from attendance_dates_module import (
+    dates_bp,
+    init_dates_module,
+    record_absent_date,
+    record_present_date,
+    remove_absent_date_by_key,
+    remove_present_date_by_key,
+)
 
 app = Flask(__name__)
 
@@ -767,6 +774,14 @@ def mark_attendance():
                 reason='Marked Absent from Dashboard',
                 source='manual'
             )
+        elif status == 'present':
+            record_present_date(
+                user_id=user_id,
+                subject_code=subject_code,
+                subject_name=subject.get('name', subject_code),
+                date_str=date,
+                source='manual'
+            )
         
         return jsonify({
             'ok': True,
@@ -840,6 +855,8 @@ def undo_attendance():
 
         if last_action.get('status') == 'absent':
             remove_absent_date_by_key(user_id, subject_code, last_action['date'])
+        elif last_action.get('status') == 'present':
+            remove_present_date_by_key(user_id, subject_code, last_action['date'])
         
         # Recalculate overall
         overall = recalc_overall_attendance(user_id)

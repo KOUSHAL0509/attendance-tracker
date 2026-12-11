@@ -650,6 +650,12 @@
             border: 1px solid rgba(16, 185, 129, 0.35);
         }
 
+        .date-pill.present {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
         .del-mini-btn {
             background: transparent;
             border: none;
@@ -748,6 +754,228 @@
             opacity: 1;
             transform: translateY(0);
         }
+
+        /* High-Contrast Daylight / Light Theme */
+        html[data-theme="light"] {
+            --bg-primary: #f1f5f9;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e2e8f0;
+            --bg-card: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #475569;
+            --border-color: rgba(15, 23, 42, 0.14);
+            --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.1);
+            --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.14);
+        }
+
+        html[data-theme="light"] .header,
+        html[data-theme="light"] .stat-card,
+        html[data-theme="light"] .section-card,
+        html[data-theme="light"] .ai-banner,
+        html[data-theme="light"] .easy-nav-strip {
+            background: #ffffff;
+            border-color: rgba(15, 23, 42, 0.14);
+        }
+
+        html[data-theme="light"] .subject-item,
+        html[data-theme="light"] .class-item,
+        html[data-theme="light"] .date-record-card {
+            background: #f8fafc;
+            border-color: rgba(15, 23, 42, 0.14);
+        }
+
+        html[data-theme="light"] .dates-input,
+        html[data-theme="light"] .subject-search-input {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: rgba(15, 23, 42, 0.25);
+        }
+
+        html[data-theme="light"] .btn-secondary {
+            background: #f8fafc;
+            color: #0f172a;
+            border-color: rgba(15, 23, 42, 0.22);
+        }
+
+        /* Larger Text Mode */
+        html[data-text-size="large"] {
+            font-size: 18px;
+        }
+
+        html[data-text-size="large"] body {
+            font-size: 17px;
+            line-height: 1.55;
+        }
+
+        /* Keyboard & Screen Reader Accessibility */
+        .skip-link {
+            position: absolute;
+            top: -50px;
+            left: 16px;
+            background: #2563eb;
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-weight: 700;
+            z-index: 20000;
+            text-decoration: none;
+        }
+
+        .skip-link:focus {
+            top: 12px;
+        }
+
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible {
+            outline: 3px solid #60a5fa !important;
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        .easy-nav-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: rgba(30, 34, 48, 0.72);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 10px 16px;
+            margin-bottom: 20px;
+        }
+
+        .easy-nav-links, .a11y-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .easy-nav-pill, .a11y-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 14px;
+            min-height: 40px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .a11y-btn.active {
+            background: rgba(59, 130, 246, 0.24);
+            border-color: #60a5fa;
+        }
+
+        .demo-mode-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.16));
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 18px;
+            color: var(--text-primary);
+            font-size: 13px;
+        }
+
+        .subject-search-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .subject-search-input {
+            flex: 1;
+            min-width: 200px;
+            min-height: 42px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: rgba(10, 11, 13, 0.75);
+            color: var(--text-primary);
+            font-size: 13px;
+        }
+
+        .filter-pill-btn {
+            min-height: 40px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .filter-pill-btn.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+
+        .mobile-bottom-nav {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding-bottom: 76px;
+            }
+            .mobile-bottom-nav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 64px;
+                background: var(--bg-secondary);
+                border-top: 1px solid var(--border-color);
+                z-index: 950;
+                justify-content: space-around;
+                align-items: center;
+                padding: 4px;
+            }
+            .mobile-nav-item {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                min-height: 48px;
+                background: transparent;
+                border: none;
+                color: var(--text-secondary);
+                font-size: 11px;
+                font-weight: 600;
+                text-decoration: none;
+                cursor: pointer;
+            }
+            .mobile-nav-item span:first-child {
+                font-size: 18px;
+                line-height: 1;
+            }
+        }
     </style>
 </head>
 <body>
@@ -767,7 +995,16 @@
     </div>
 
     <!-- Main Container -->
-    <div class="container">
+    <a href="#mainModernContent" class="skip-link">Skip to Attendance Dashboard</a>
+    <main id="mainModernContent" class="container">
+        <!-- Demo Mode Banner -->
+        <div class="demo-mode-banner" id="modernDemoBanner" role="status">
+            <div>
+                <strong>🧪 Demo Mode Active:</strong> Exploring with sample MITS student data, permission dates & faculty-marked present/absent records.
+            </div>
+            <button type="button" class="a11y-btn" onclick="switchModernToGemsLogin()" style="background: #2563eb; color: #fff; border-color: #2563eb;">🔐 Sign in with Real GEMS ID</button>
+        </div>
+
         <!-- Header -->
         <div class="header" data-animate>
             <div class="header-left">
@@ -778,20 +1015,38 @@
                 </div>
             </div>
             <div class="header-actions">
-                <button class="btn btn-secondary" onclick="window.location.href='/analytics'">
-                    📊 Analytics
+                <button class="btn btn-secondary" onclick="window.location.href='/tracker'" aria-label="Open Quick Attendance Tracker">
+                    🧮 Tracker
                 </button>
-                <button class="btn btn-secondary" onclick="refreshData()">
+                <button class="btn btn-secondary" onclick="window.location.href='/hub'" aria-label="Open All Tools Hub">
+                    🧭 Hub
+                </button>
+                <button class="btn btn-secondary" onclick="refreshData()" aria-label="Refresh attendance data">
                     🔄 Refresh
                 </button>
-                <button class="btn btn-primary" onclick="exportData()">
+                <button class="btn btn-primary" onclick="exportData()" aria-label="Export CSV attendance report">
                     📥 Export
                 </button>
-                <button class="btn btn-secondary" onclick="logout()">
+                <button class="btn btn-secondary" onclick="logout()" aria-label="Logout or switch account">
                     🚪 Logout
                 </button>
             </div>
         </div>
+
+        <!-- Easy Navigation & Accessibility Toolbar -->
+        <nav class="easy-nav-strip" aria-label="Quick navigation and accessibility controls">
+            <div class="easy-nav-links">
+                <a href="#overallCard" class="easy-nav-pill">🏠 Overview</a>
+                <a href="#modernSubjectsCard" class="easy-nav-pill">📚 Subjects</a>
+                <a href="#modernScheduleCard" class="easy-nav-pill">⏰ Today</a>
+                <a href="#permissionsModuleCard" class="easy-nav-pill">🛡️ Permissions</a>
+                <a href="#absentsModuleCard" class="easy-nav-pill">📅 Subject Dates</a>
+            </div>
+            <div class="a11y-controls">
+                <button type="button" id="modernThemeToggleBtn" class="a11y-btn" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme">☀️ Light Mode</button>
+                <button type="button" id="modernTextSizeBtn" class="a11y-btn" onclick="toggleModernTextSize()" aria-label="Toggle larger text size">A+ Larger Text</button>
+            </div>
+        </nav>
 
         <!-- Stats Grid -->
         <div class="stats-grid" data-animate>
@@ -849,12 +1104,18 @@
             <!-- Left Column: Subjects & Chart -->
             <div>
                 <!-- Subjects Section -->
-                <div class="section-card fade-in" data-animate>
+                <div class="section-card fade-in" data-animate id="modernSubjectsCard">
                     <div class="section-header">
                         <div class="section-title">
-                            📚 My Subjects
+                            📚 My Subjects <span style="font-size: 12px; font-weight: 500; color: var(--text-muted);">(Click any card for Dates)</span>
                             <span class="section-badge" id="subjectCount">0 subjects</span>
                         </div>
+                    </div>
+                    <div class="subject-search-bar">
+                        <input type="search" id="modernSubjectSearch" class="subject-search-input" placeholder="🔍 Search subject name or code..." oninput="filterModernSubjects()" aria-label="Search subjects by name or code">
+                        <button type="button" class="filter-pill-btn active" onclick="setModernSubjectFilter('all', this)">All</button>
+                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('low', this)">🚨 Below 75%</button>
+                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('safe', this)">✅ Safe</button>
                     </div>
                     <div class="subject-list" id="subjectList">
                         <!-- Subjects will be loaded here -->
@@ -875,7 +1136,7 @@
             <!-- Right Column: Today's Classes, Permissions & Subject Absent Dates -->
             <div>
                 <!-- Today's Classes -->
-                <div class="section-card fade-in" data-animate>
+                <div class="section-card fade-in" data-animate id="modernScheduleCard">
                     <div class="section-header">
                         <div class="section-title">⏰ Today's Schedule</div>
                     </div>
@@ -964,14 +1225,10 @@
             if (pd) pd.value = todayIso;
             if (ad) ad.value = todayIso;
 
-            // Check if logged in
-            const credentials = localStorage.getItem('gemsCredentials');
-            if (!credentials) {
-                window.location.href = '/';
-                return;
-            }
+            // Apply saved theme & text size
+            applyModernAccessibilityPrefs();
 
-            // Load data
+            // Load data (Real GEMS or instant Demo Mode)
             await loadDashboardData();
             
             // Hide loading screen
@@ -985,20 +1242,34 @@
 
         // Load dashboard data
         async function loadDashboardData() {
-            const credentials = JSON.parse(localStorage.getItem('gemsCredentials'));
-            
+            const rawCredentials = localStorage.getItem('gemsCredentials');
+            const parsedCreds = rawCredentials ? JSON.parse(rawCredentials) : null;
+            const useDemoMode = !parsedCreds || parsedCreds.demo === true;
+
             try {
+                if (useDemoMode) {
+                    if (!parsedCreds) {
+                        localStorage.setItem('gemsCredentials', JSON.stringify({ username: 'DEMO_STUDENT', demo: true }));
+                    }
+                    const demoRes = await fetch('/api/demo-data');
+                    attendanceData = await demoRes.json();
+                    const banner = document.getElementById('modernDemoBanner');
+                    if (banner) banner.style.display = 'flex';
+                    renderDashboard();
+                    return;
+                }
+
                 const response = await fetch('/api/gems-scrape', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(credentials)
+                    body: JSON.stringify(parsedCreds)
                 });
 
                 if (response.ok) {
                     attendanceData = await response.json();
                     renderDashboard();
                 } else {
-                    alert('Failed to load attendance data. Please login again.');
+                    alert('Failed to load attendance data. Switching to Demo Mode or please login again.');
                     logout();
                 }
             } catch (error) {
@@ -1149,25 +1420,33 @@
 
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
-            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent date(s) & <strong>${data.permission_count || 0}</strong> permission date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}.`;
+            summaryEl.innerHTML = `Showing <strong>${data.absent_count || 0}</strong> absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}.`;
 
             const timeline = data.timeline || [];
             if (timeline.length === 0) {
-                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection yet.</p>';
+                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent, permission, or faculty-present dates recorded for this selection yet.</p>';
                 return;
             }
-            listEl.innerHTML = timeline.map(item => `
+            listEl.innerHTML = timeline.map(item => {
+                const pillClass = item.kind === 'absent' ? 'absent' : (item.kind === 'present' ? 'present' : 'perm');
+                const pillLabel = item.kind === 'absent' ? 'ABSENT' : (item.kind === 'present' ? 'PRESENT' : 'PERMISSION');
+                const delAction = item.kind === 'absent'
+                    ? `deleteModernAbsent('${item.id}')`
+                    : (item.kind === 'permission' ? `deleteModernPermission('${item.id}')` : '');
+                const facultyMeta = item.faculty ? ` • 👨‍🏫 ${item.faculty}` : '';
+                return `
                 <div class="date-record-card">
                     <div>
-                        <span class="date-pill ${item.kind === 'absent' ? 'absent' : 'perm'}">${item.kind === 'absent' ? 'ABSENT' : 'PERMISSION'}</span>
+                        <span class="date-pill ${pillClass}">${pillLabel}</span>
                         <strong style="font-size: 12px; margin-left: 6px;">${item.date_range || item.date}</strong>
                         ${item.has_permission ? '<span class="date-pill covered" style="margin-left:6px;">Covered by Permission</span>' : ''}
                         <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${item.subject_name || item.subject_code}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ' + item.time : ''}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ' + item.time : ''}${facultyMeta}</div>
                     </div>
-                    <button class="del-mini-btn" onclick="${item.kind === 'absent' ? `deleteModernAbsent('${item.id}')` : `deleteModernPermission('${item.id}')`}" title="Delete">✕</button>
+                    ${delAction ? `<button class="del-mini-btn" onclick="${delAction}" title="Delete">✕</button>` : '<span style="font-size: 10px; color: #34d399; font-weight: 700;">FACULTY</span>'}
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         async function submitModernAbsent(e) {
@@ -1214,7 +1493,7 @@
             const btn = document.getElementById('modSyncBtn');
             const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
             if (!creds.username || !creds.password) {
-                alert('Login credentials not found.');
+                alert('Sync GEMS requires your real GEMS login. In Demo Mode, sample permission, absent & faculty present dates are already loaded!');
                 return;
             }
             btn.disabled = true;
@@ -1267,9 +1546,10 @@
                 else if (percentage < 85) statusClass = 'warning';
 
                 const safeBunks = subject.safe_bunks || 0;
+                const safeCode = String(subject.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
                 return `
-                    <div class="subject-item">
+                    <div class="subject-item" data-code="${subject.code}" data-name="${(subject.subjectName || '').toLowerCase()}" data-pct="${percentage}" tabindex="0" role="button" aria-label="View permission, absent, and present dates for ${subject.subjectName}" style="cursor: pointer;" onclick="inspectModernSubjectDates('${safeCode}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectModernSubjectDates('${safeCode}');}" title="Click to view Permission, Absent & Faculty Present dates">
                         <div class="subject-header">
                             <div>
                                 <div class="subject-name">${subject.subjectName}</div>
@@ -1288,8 +1568,8 @@
                             <div class="subject-progress-fill ${statusClass}" style="width: ${percentage}%; background: var(--color-${statusClass})"></div>
                         </div>
                         <div style="margin-top: 10px; text-align: right;">
-                            <button type="button" onclick="inspectModernSubjectDates('${subject.code}')" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;">
-                                📅 View Absent & Permission Dates
+                            <button type="button" onclick="event.stopPropagation(); inspectModernSubjectDates('${safeCode}')" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;">
+                                📅 View Permission, Absent & Present Dates
                             </button>
                         </div>
                     </div>
@@ -1366,7 +1646,10 @@
                 const response = await fetch('/api/today-bunk-advisor', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ attendance: attendanceData.attendance })
+                    body: JSON.stringify({
+                        attendance: attendanceData.attendance,
+                        todaysClasses: attendanceData.todaysClasses || []
+                    })
                 });
 
                 if (response.ok) {
@@ -1393,10 +1676,12 @@
 
             todayClasses.innerHTML = data.classes.map(cls => {
                 const rec = cls.recommendation || 'unknown';
+                const safeClsCode = String(cls.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const clickAttr = safeClsCode ? `onclick="inspectModernSubjectDates('${safeClsCode}')" style="cursor: pointer;" title="Click to inspect permission & absent dates"` : '';
                 return `
-                    <div class="class-item ${rec}">
+                    <div class="class-item ${rec}" ${clickAttr}>
                         <div class="class-time">${cls.time}</div>
-                        <div class="class-subject">${cls.subject_name || cls.subject}</div>
+                        <div class="class-subject">${cls.subject_name || cls.subject} ${cls.status_text ? `• <span style="font-size:11px;color:var(--text-secondary);">${cls.status_text}</span>` : ''}</div>
                         <span class="class-recommendation ${rec}">
                             ${cls.emoji} ${rec === 'can_bunk' ? 'Can Skip' : rec === 'must_attend' ? 'Must Attend' : 'Risky'}
                         </span>
@@ -1481,7 +1766,83 @@
             localStorage.removeItem('gemsCredentials');
             window.location.href = '/';
         }
+
+        function switchModernToGemsLogin() {
+            localStorage.removeItem('gemsCredentials');
+            window.location.href = '/';
+        }
+
+        let modernSubjectFilterMode = 'all';
+
+        function applyModernAccessibilityPrefs() {
+            const savedTheme = localStorage.getItem('portalTheme') || 'dark';
+            const savedText = localStorage.getItem('portalTextSize') || 'normal';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            document.documentElement.setAttribute('data-text-size', savedText);
+
+            const themeBtn = document.getElementById('modernThemeToggleBtn');
+            if (themeBtn) {
+                themeBtn.textContent = savedTheme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+                themeBtn.classList.toggle('active', savedTheme === 'light');
+            }
+            const textBtn = document.getElementById('modernTextSizeBtn');
+            if (textBtn) {
+                textBtn.textContent = savedText === 'large' ? 'A Normal Text' : 'A+ Larger Text';
+                textBtn.classList.toggle('active', savedText === 'large');
+            }
+        }
+
+        function toggleModernTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
+            applyModernAccessibilityPrefs();
+        }
+
+        function toggleModernTextSize() {
+            const cur = document.documentElement.getAttribute('data-text-size') || 'normal';
+            localStorage.setItem('portalTextSize', cur === 'large' ? 'normal' : 'large');
+            applyModernAccessibilityPrefs();
+        }
+
+        function setModernSubjectFilter(mode, btn) {
+            modernSubjectFilterMode = mode;
+            document.querySelectorAll('#modernSubjectsCard .filter-pill-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            filterModernSubjects();
+        }
+
+        function filterModernSubjects() {
+            const q = (document.getElementById('modernSubjectSearch')?.value || '').trim().toLowerCase();
+            const items = document.querySelectorAll('#subjectList .subject-item');
+            let shown = 0;
+            items.forEach(item => {
+                const name = (item.getAttribute('data-name') || item.textContent || '').toLowerCase();
+                const code = (item.getAttribute('data-code') || '').toLowerCase();
+                const pct = parseFloat(item.getAttribute('data-pct') || '0');
+                const matchesQuery = !q || name.includes(q) || code.includes(q);
+                const matchesMode = modernSubjectFilterMode === 'all'
+                    || (modernSubjectFilterMode === 'low' && pct < 75)
+                    || (modernSubjectFilterMode === 'safe' && pct >= 75);
+                const visible = matchesQuery && matchesMode;
+                item.style.display = visible ? '' : 'none';
+                if (visible) shown++;
+            });
+            const countEl = document.getElementById('subjectCount');
+            if (countEl && attendanceData?.attendance) {
+                countEl.textContent = `${shown} of ${attendanceData.attendance.length} subjects`;
+            }
+        }
     </script>
+
+    <!-- Mobile Thumb-Friendly Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
+        <a href="#overallCard" class="mobile-nav-item"><span>🏠</span><span>Home</span></a>
+        <a href="#modernSubjectsCard" class="mobile-nav-item"><span>📚</span><span>Subjects</span></a>
+        <a href="#modernScheduleCard" class="mobile-nav-item"><span>⏰</span><span>Today</span></a>
+        <a href="#permissionsModuleCard" class="mobile-nav-item"><span>🛡️</span><span>Perm</span></a>
+        <a href="#absentsModuleCard" class="mobile-nav-item"><span>📅</span><span>Dates</span></a>
+    </nav>
+</main>
 </body>
 </html>
 

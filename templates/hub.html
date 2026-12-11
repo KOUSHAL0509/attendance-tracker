@@ -53,6 +53,32 @@
         .role-card:hover .glow {
             opacity: 0.3;
         }
+
+        html[data-theme="light"] body {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        html[data-theme="light"] nav,
+        html[data-theme="light"] .role-card {
+            background: #ffffff;
+            border-color: rgba(15, 23, 42, 0.14);
+        }
+
+        html[data-theme="light"] .text-gray-300,
+        html[data-theme="light"] .text-gray-400,
+        html[data-theme="light"] .text-gray-500 {
+            color: #334155 !important;
+        }
+
+        html[data-text-size="large"] {
+            font-size: 18px;
+        }
+
+        button:focus-visible, a:focus-visible {
+            outline: 3px solid #60a5fa;
+            outline-offset: 2px;
+        }
     </style>
 </head>
 
@@ -60,44 +86,69 @@
     <div class="bg-grid"></div>
 
     <nav class="border-b border-white/10 bg-black/50 backdrop-blur-xl sticky top-0 z-50">
-        <div class="container mx-auto px-6 h-20 flex justify-between items-center">
+        <div class="container mx-auto px-4 sm:px-6 py-3 flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-4">
                 <div class="w-10 h-10 border border-white/20 rounded-xl flex items-center justify-center">
                     <i class="fas fa-th-large"></i>
                 </div>
                 <div>
-                    <h1 class="text-lg font-bold tracking-tight">Attendance<span class="text-gray-500">Hub</span></h1>
-                    <p class="text-[10px] text-gray-600 uppercase tracking-widest">Smart Attendance & Date Tracking</p>
+                    <h1 class="text-lg font-bold tracking-tight">Attendance<span class="text-indigo-400">Hub</span></h1>
+                    <p class="text-[11px] text-gray-300 uppercase tracking-widest">Easy Access • Dates & Permissions</p>
                 </div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <button type="button" onclick="enterHubDemo()"
+                    class="text-xs font-bold text-emerald-300 hover:text-white transition border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 rounded-full hover:bg-emerald-500/30 min-h-[40px]">
+                    ⚡ Instant Demo
+                </button>
                 <a href="/tracker"
-                    class="text-xs font-bold uppercase tracking-widest text-indigo-400 hover:text-white transition border border-indigo-500/30 px-4 py-2 rounded-full hover:bg-indigo-500/20">
-                    <i class="fas fa-calculator mr-1"></i> Attendance Tracker
+                    class="text-xs font-bold text-indigo-300 hover:text-white transition border border-indigo-500/30 px-3.5 py-2.5 rounded-full hover:bg-indigo-500/20 min-h-[40px] flex items-center">
+                    <i class="fas fa-calculator mr-1.5"></i> Tracker
                 </a>
                 <a href="/portal-classic"
-                    class="text-xs font-bold uppercase tracking-widest text-emerald-400 hover:text-white transition border border-emerald-500/30 px-4 py-2 rounded-full hover:bg-emerald-500/20">
-                    <i class="fas fa-calendar-check mr-1"></i> Permissions & Absents
+                    class="text-xs font-bold text-sky-300 hover:text-white transition border border-sky-500/30 px-3.5 py-2.5 rounded-full hover:bg-sky-500/20 min-h-[40px] flex items-center">
+                    <i class="fas fa-calendar-check mr-1.5"></i> Permissions & Absents
                 </a>
-                <a href="/dashboard"
-                    class="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition border border-white/10 px-4 py-2 rounded-full hover:bg-white/5">
-                    <i class="fas fa-home mr-1"></i> Main Portal
-                </a>
+                <button type="button" id="hubThemeBtn" onclick="toggleHubTheme()"
+                    class="text-xs font-bold text-gray-200 hover:text-white border border-white/20 px-3 py-2 rounded-full min-h-[40px]">
+                    ☀️ Light
+                </button>
+                <button type="button" id="hubTextBtn" onclick="toggleHubTextSize()"
+                    class="text-xs font-bold text-gray-200 hover:text-white border border-white/20 px-3 py-2 rounded-full min-h-[40px]">
+                    A+ Text
+                </button>
             </div>
         </div>
     </nav>
 
     <main class="flex-1 flex items-center justify-center px-6 py-16">
         <div class="max-w-5xl w-full">
-            <div class="text-center mb-16">
-                <h2 class="text-5xl font-black tracking-tight mb-3">Choose Your Workspace</h2>
-                <p class="text-gray-500 text-lg">Track subject attendance, permissions with dates, and absent dates</p>
+            <div class="text-center mb-12">
+                <h2 class="text-4xl sm:text-5xl font-black tracking-tight mb-3">Choose Your Workspace</h2>
+                <p class="text-gray-300 text-base sm:text-lg">Track subject attendance, permissions with dates, and absent dates — or try Demo Mode in 1 click</p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+                <!-- Instant Demo Portal Card -->
+                <button type="button" onclick="enterHubDemo()" class="role-card rounded-3xl p-8 sm:p-10 block group text-left w-full">
+                    <div class="glow bg-emerald-500 -top-10 -right-10"></div>
+                    <div class="relative z-10">
+                        <div
+                            class="w-16 h-16 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-emerald-400 text-2xl mb-6 group-hover:scale-110 transition-transform">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <h3 class="text-2xl font-black mb-2">Instant Demo Portal</h3>
+                        <p class="text-gray-300 text-sm leading-relaxed mb-6">Open the full dashboard immediately with sample subjects, permissions, and faculty-marked absent/present dates.</p>
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-400">
+                            <span>Try 1-Click Demo</span>
+                            <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
+                        </div>
+                    </div>
+                </button>
 
                 <!-- Attendance Tracker Card -->
-                <a href="/tracker" class="role-card rounded-3xl p-10 block group">
+                <a href="/tracker" class="role-card rounded-3xl p-8 sm:p-10 block group">
                     <div class="glow bg-indigo-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
@@ -105,7 +156,7 @@
                             <i class="fas fa-calculator"></i>
                         </div>
                         <h3 class="text-2xl font-black mb-2">Attendance Tracker</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Subject-wise balance, 75% threshold safety margin, bunk simulator, and permission & absent date logs.</p>
+                        <p class="text-gray-300 text-sm leading-relaxed mb-6">Subject-wise balance, 75% threshold safety margin, bunk simulator, and permission & absent date logs.</p>
                         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-400">
                             <span>Open Tracker</span>
                             <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
@@ -114,7 +165,7 @@
                 </a>
 
                 <!-- Classic GEMS Portal Card -->
-                <a href="/portal-classic" class="role-card rounded-3xl p-10 block group">
+                <a href="/portal-classic" class="role-card rounded-3xl p-8 sm:p-10 block group">
                     <div class="glow bg-green-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
@@ -122,7 +173,7 @@
                             <i class="fas fa-calendar-check"></i>
                         </div>
                         <h3 class="text-2xl font-black mb-2">Permissions & Absents</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">View live GEMS attendance, manage permissions with dates, and inspect subject-wise absent dates.</p>
+                        <p class="text-gray-300 text-sm leading-relaxed mb-6">View live GEMS attendance, manage permissions with dates, and inspect subject-wise absent & present dates.</p>
                         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-green-400">
                             <span>Enter Portal</span>
                             <i class="fas fa-arrow-right group-hover:translate-x-2 transition-transform"></i>
@@ -131,7 +182,7 @@
                 </a>
 
                 <!-- Teacher Card -->
-                <a href="/dashboard/teacher" class="role-card rounded-3xl p-10 block group">
+                <a href="/dashboard/teacher" class="role-card rounded-3xl p-8 sm:p-10 block group">
                     <div class="glow bg-indigo-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
@@ -139,7 +190,7 @@
                             <i class="fas fa-chalkboard-teacher"></i>
                         </div>
                         <h3 class="text-2xl font-black mb-2">Faculty Intelligence</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Class analytics, risk intelligence, AI
+                        <p class="text-gray-300 text-sm leading-relaxed mb-6">Class analytics, risk intelligence, AI
                             insights, and QR-based live attendance.</p>
                         <div
                             class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-400">
@@ -150,7 +201,7 @@
                 </a>
 
                 <!-- QR Scan Card -->
-                <a href="/attend" class="role-card rounded-3xl p-10 block group">
+                <a href="/attend" class="role-card rounded-3xl p-8 sm:p-10 block group">
                     <div class="glow bg-yellow-500 -top-10 -right-10"></div>
                     <div class="relative z-10">
                         <div
@@ -158,7 +209,7 @@
                             <i class="fas fa-qrcode"></i>
                         </div>
                         <h3 class="text-2xl font-black mb-2">QR Live Attendance</h3>
-                        <p class="text-gray-500 text-sm leading-relaxed mb-6">Scan dynamic QR codes in class to mark real-time verified attendance instantly.</p>
+                        <p class="text-gray-300 text-sm leading-relaxed mb-6">Scan dynamic QR codes in class to mark real-time verified attendance instantly.</p>
                         <div
                             class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-yellow-400">
                             <span>Scan QR</span>
@@ -171,9 +222,37 @@
         </div>
     </main>
 
-    <footer class="border-t border-white/5 py-6 text-center text-xs text-gray-700">
+    <footer class="border-t border-white/10 py-6 text-center text-xs text-gray-300">
         MITS Smart Attendance Governance System • Built with ❤️
     </footer>
+
+    <script>
+        function enterHubDemo() {
+            localStorage.setItem('gemsCredentials', JSON.stringify({ username: 'DEMO_STUDENT', demo: true }));
+            window.location.href = '/portal';
+        }
+        function applyHubA11y() {
+            const theme = localStorage.getItem('portalTheme') || 'dark';
+            const size = localStorage.getItem('portalTextSize') || 'normal';
+            document.documentElement.setAttribute('data-theme', theme);
+            document.documentElement.setAttribute('data-text-size', size);
+            const tBtn = document.getElementById('hubThemeBtn');
+            if (tBtn) tBtn.textContent = theme === 'light' ? '🌙 Dark' : '☀️ Light';
+            const sBtn = document.getElementById('hubTextBtn');
+            if (sBtn) sBtn.textContent = size === 'large' ? 'A Normal' : 'A+ Text';
+        }
+        function toggleHubTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
+            applyHubA11y();
+        }
+        function toggleHubTextSize() {
+            const cur = document.documentElement.getAttribute('data-text-size') || 'normal';
+            localStorage.setItem('portalTextSize', cur === 'large' ? 'normal' : 'large');
+            applyHubA11y();
+        }
+        window.addEventListener('DOMContentLoaded', applyHubA11y);
+    </script>
 </body>
 
 </html>

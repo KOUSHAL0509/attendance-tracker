@@ -5,7 +5,7 @@ permission dates and subject-wise absent dates, plus GEMS date-history sync.
 """
 
 from flask import Blueprint, request, jsonify
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 import secrets
@@ -80,7 +80,7 @@ def _date_in_permission_range(target_date, perm):
     return start_d <= target_date <= end_d
 
 
-def record_absent_date(user_id, subject_code, subject_name, date_str, time_str='', reason='Marked Absent', source='manual'):
+def record_absent_date(user_id, subject_code, subject_name, date_str, time_str='', reason='Marked Absent', source='manual', faculty=''):
     """Persist an absent date entry for a specific subject (used by manual logs & /api/attendance/mark)."""
     with _DATA_LOCK:
         store = _load_store()
@@ -92,12 +92,35 @@ def record_absent_date(user_id, subject_code, subject_name, date_str, time_str='
             'subject_code': str(subject_code).strip(),
             'subject_name': str(subject_name or subject_code).strip(),
             'time': str(time_str or '').strip(),
+            'faculty': str(faculty or '').strip(),
             'reason': str(reason or 'Marked Absent').strip(),
             'source': source,
             'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
         bucket['absents'].append(entry)
         bucket['absents'].sort(key=lambda x: (x.get('date', ''), x.get('created_at', '')), reverse=True)
+        _save_store(store)
+        return entry
+
+
+def record_present_date(user_id, subject_code, subject_name, date_str, time_str='', faculty='', source='manual'):
+    """Persist a present date entry for a specific subject."""
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+
+        entry = {
+            'id': f"prs_{secrets.token_hex(4)}",
+            'date': str(date_str).strip(),
+            'subject_code': str(subject_code).strip(),
+            'subject_name': str(subject_name or subject_code).strip(),
+            'time': str(time_str or '').strip(),
+            'faculty': str(faculty or '').strip(),
+            'source': source,
+            'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        }
+        bucket['presents'].append(entry)
+        bucket['presents'].sort(key=lambda x: (x.get('date', ''), x.get('created_at', '')), reverse=True)
         _save_store(store)
         return entry
 
@@ -112,6 +135,21 @@ def remove_absent_date_by_key(user_id, subject_code, date_str):
         for idx, item in enumerate(bucket['absents']):
             if str(item.get('subject_code', '')).strip().upper() == target_code and item.get('date') == target_date:
                 removed = bucket['absents'].pop(idx)
+                _save_store(store)
+                return removed
+        return None
+
+
+def remove_present_date_by_key(user_id, subject_code, date_str):
+    """Remove the most recent matching present date record (used by /api/attendance/undo)."""
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, user_id)
+        target_code = str(subject_code).strip().upper()
+        target_date = str(date_str).strip()
+        for idx, item in enumerate(bucket['presents']):
+            if str(item.get('subject_code', '')).strip().upper() == target_code and item.get('date') == target_date:
+                removed = bucket['presents'].pop(idx)
                 _save_store(store)
                 return removed
         return None
@@ -458,6 +496,7 @@ def sync_gems_dates():
 
     added_absents = 0
     added_permissions = 0
+    added_presents = 0
 
     with _DATA_LOCK:
         store = _load_store()
@@ -493,8 +532,24 @@ def sync_gems_dates():
                 existing_perm_keys.add(key)
                 added_permissions += 1
 
+        existing_prs_keys = {
+            (pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', ''))
+            for pr in bucket['presents']
+        }
+        for rec in scan_result.get('present_dates', []):
+            key = (rec['date'], rec['subject_code'].upper(), rec.get('time', ''))
+            if key not in existing_prs_keys:
+                bucket['presents'].append({
+                    'id': f"prs_{secrets.token_hex(4)}",
+                    **rec,
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                })
+                existing_prs_keys.add(key)
+                added_presents += 1
+
         bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
         bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
         _save_store(store)
         payload = _build_subject_dates_payload(bucket, '')
 
@@ -503,8 +558,236 @@ def sync_gems_dates():
         'scanned_days': scan_result['scanned_days'],
         'start_date': scan_result['start_date'],
         'end_date': scan_result['end_date'],
-        'present_classes_found': scan_result['present_classes_found'],
+        'present_classes_found': scan_result.get('present_classes_found', len(scan_result.get('present_dates', []))),
         'newly_added_absents': added_absents,
         'newly_added_permissions': added_permissions,
+        'newly_added_presents': added_presents,
         **payload
+    }), 200
+
+
+@dates_bp.route('/api/demo-data', methods=['GET'])
+def get_demo_data():
+    """Return instant demo student data and seed sample permission/absent/present dates so any visitor can explore easily."""
+    demo_uid = 'DEMO_STUDENT'
+    today = datetime.now().date()
+    d_minus_1 = (today - timedelta(days=1)).strftime('%Y-%m-%d')
+    d_minus_2 = (today - timedelta(days=2)).strftime('%Y-%m-%d')
+    d_minus_4 = (today - timedelta(days=4)).strftime('%Y-%m-%d')
+    d_minus_6 = (today - timedelta(days=6)).strftime('%Y-%m-%d')
+
+    with _DATA_LOCK:
+        store = _load_store()
+        bucket = _get_user_bucket(store, demo_uid)
+        if not bucket['absents'] and not bucket['permissions'] and not bucket['presents']:
+            bucket['permissions'] = [
+                {
+                    'id': 'perm_demo_01',
+                    'date': d_minus_2,
+                    'end_date': d_minus_2,
+                    'all_subjects': False,
+                    'subject_code': '23CST102',
+                    'subject_name': 'Database Management Systems',
+                    'permission_type': 'On-Duty (OD)',
+                    'hours': '10:15 AM - 12:15 PM',
+                    'faculty': 'Prof. M. Anitha',
+                    'reason': 'Smart India Hackathon Pitching OD',
+                    'status': 'approved',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                },
+                {
+                    'id': 'perm_demo_02',
+                    'date': d_minus_6,
+                    'end_date': d_minus_6,
+                    'all_subjects': True,
+                    'subject_code': 'ALL',
+                    'subject_name': 'All Subjects (Full Day)',
+                    'permission_type': 'Medical Leave',
+                    'hours': 'Full Day',
+                    'faculty': '',
+                    'reason': 'Dental Checkup Permission',
+                    'status': 'approved',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }
+            ]
+            bucket['absents'] = [
+                {
+                    'id': 'abs_demo_01',
+                    'date': d_minus_2,
+                    'subject_code': '23CST102',
+                    'subject_name': 'Database Management Systems',
+                    'time': '10:15 AM - 11:15 AM',
+                    'faculty': 'Prof. M. Anitha',
+                    'reason': 'Marked Absent by Faculty (Covered by Hackathon OD)',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                },
+                {
+                    'id': 'abs_demo_02',
+                    'date': d_minus_4,
+                    'subject_code': '23CST103',
+                    'subject_name': 'Operating Systems',
+                    'time': '01:30 PM - 02:30 PM',
+                    'faculty': 'Dr. R. Kiran',
+                    'reason': 'Missed afternoon lecture',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }
+            ]
+            bucket['presents'] = [
+                {
+                    'id': 'prs_demo_01',
+                    'date': d_minus_1,
+                    'subject_code': '23CST101',
+                    'subject_name': 'Compiler Design',
+                    'time': '09:15 AM - 10:15 AM',
+                    'faculty': 'Dr. K. Srinivas',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                },
+                {
+                    'id': 'prs_demo_02',
+                    'date': d_minus_1,
+                    'subject_code': '23CST102',
+                    'subject_name': 'Database Management Systems',
+                    'time': '10:15 AM - 11:15 AM',
+                    'faculty': 'Prof. M. Anitha',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                },
+                {
+                    'id': 'prs_demo_03',
+                    'date': d_minus_1,
+                    'subject_code': '23CST103',
+                    'subject_name': 'Operating Systems',
+                    'time': '01:30 PM - 02:30 PM',
+                    'faculty': 'Dr. R. Kiran',
+                    'source': 'demo',
+                    'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                }
+            ]
+            _save_store(store)
+
+    demo_subjects = [
+        {
+            'code': '23CST101',
+            'subjectName': 'Compiler Design',
+            'name': 'Compiler Design',
+            'attended': 31,
+            'conducted': 36,
+            'total': 36,
+            'percentage': 86.11,
+            'safe_bunks': 5,
+            'facultyName': 'Dr. K. Srinivas'
+        },
+        {
+            'code': '23CST102',
+            'subjectName': 'Database Management Systems',
+            'name': 'Database Management Systems',
+            'attended': 26,
+            'conducted': 35,
+            'total': 35,
+            'percentage': 74.29,
+            'safe_bunks': 0,
+            'facultyName': 'Prof. M. Anitha'
+        },
+        {
+            'code': '23CST103',
+            'subjectName': 'Operating Systems',
+            'name': 'Operating Systems',
+            'attended': 21,
+            'conducted': 31,
+            'total': 31,
+            'percentage': 67.74,
+            'safe_bunks': 0,
+            'facultyName': 'Dr. R. Kiran'
+        },
+        {
+            'code': '23CST104',
+            'subjectName': 'Computer Networks',
+            'name': 'Computer Networks',
+            'attended': 29,
+            'conducted': 34,
+            'total': 34,
+            'percentage': 85.29,
+            'safe_bunks': 4,
+            'facultyName': 'Dr. P. Lakshmi'
+        },
+        {
+            'code': '23CST105',
+            'subjectName': 'Software Engineering',
+            'name': 'Software Engineering',
+            'attended': 24,
+            'conducted': 30,
+            'total': 30,
+            'percentage': 80.0,
+            'safe_bunks': 2,
+            'facultyName': 'Prof. S. Divya'
+        }
+    ]
+
+    total_att = sum(s['attended'] for s in demo_subjects)
+    total_cond = sum(s['conducted'] for s in demo_subjects)
+    overall_pct = round((total_att / total_cond) * 100, 2) if total_cond else 0.0
+
+    return jsonify({
+        'success': True,
+        'demo': True,
+        'student': {
+            'name': 'Demo Student (MITS CSE)',
+            'usn': demo_uid,
+            'branch': 'Computer Science & Engineering',
+            'semester': 'V'
+        },
+        'attendance': demo_subjects,
+        'overallAttendance': {
+            'attended': total_att,
+            'conducted': total_cond,
+            'percentage': overall_pct
+        },
+        'overallWithTT': {
+            'attended': total_att + 10,
+            'conducted': total_cond + 12,
+            'percentage': round(((total_att + 10) / (total_cond + 12)) * 100, 2)
+        },
+        'todaysClasses': [
+            {
+                'code': '23CST101',
+                'subjectName': 'Compiler Design',
+                'facultyName': 'Dr. K. Srinivas',
+                'time': '09:15 AM - 10:15 AM',
+                'status': 'P'
+            },
+            {
+                'code': '23CST102',
+                'subjectName': 'Database Management Systems',
+                'facultyName': 'Prof. M. Anitha',
+                'time': '10:15 AM - 11:15 AM',
+                'status': 'A'
+            },
+            {
+                'code': '23CST103',
+                'subjectName': 'Operating Systems',
+                'facultyName': 'Dr. R. Kiran',
+                'time': '01:30 PM - 02:30 PM',
+                'status': 'NC'
+            },
+            {
+                'code': '23CST104',
+                'subjectName': 'Computer Networks',
+                'facultyName': 'Dr. P. Lakshmi',
+                'time': '02:30 PM - 03:30 PM',
+                'status': 'NC'
+            }
+        ],
+        'weather': {
+            'condition': 'Sunny',
+            'temp': 29,
+            'rain': 10,
+            'icon': '01d'
+        },
+        'holiday': None,
+        'ai_message': 'Demo Mode active! Tap any subject card to inspect its Permission, Absent & Faculty Present dates.'
     }), 200
