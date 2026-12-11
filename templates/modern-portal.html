@@ -1041,6 +1041,7 @@
                 <a href="#modernScheduleCard" class="easy-nav-pill">⏰ Today</a>
                 <a href="#permissionsModuleCard" class="easy-nav-pill">🛡️ Permissions</a>
                 <a href="#absentsModuleCard" class="easy-nav-pill">📅 Subject Dates</a>
+                <a href="/dashboard/teacher" class="easy-nav-pill">👨‍🏫 Faculty Entry</a>
             </div>
             <div class="a11y-controls">
                 <button type="button" id="modernThemeToggleBtn" class="a11y-btn" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme">☀️ Light Mode</button>
@@ -1145,58 +1146,42 @@
                     </div>
                 </div>
 
-                <!-- Module 1: Permissions with Dates -->
+                <!-- Module 1: Faculty-Entered Permissions with Dates -->
                 <div class="section-card fade-in" data-animate id="permissionsModuleCard" style="margin-top: 24px;">
                     <div class="section-header">
-                        <div class="section-title">🛡️ Permissions (With Dates)</div>
+                        <div class="section-title">🛡️ Faculty Permission Dates</div>
                         <span class="section-badge" id="modernPermBadge">0</span>
                     </div>
-                    <form class="dates-form" onsubmit="submitModernPermission(event)">
-                        <div class="dates-row">
-                            <input type="date" id="modPermDate" class="dates-input" required title="Permission Date">
-                            <input type="date" id="modPermEndDate" class="dates-input" title="End Date (Optional)">
-                        </div>
-                        <select id="modPermSubject" class="dates-input">
-                            <option value="ALL">All Subjects (Full Day Permission)</option>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;">
+                        <select id="modPermFilterSubject" class="dates-input" style="flex: 1;" onchange="loadModernPermissions()">
+                            <option value="ALL">All Subjects</option>
                         </select>
-                        <div class="dates-row">
-                            <select id="modPermType" class="dates-input">
-                                <option value="On-Duty (OD)">On-Duty (OD)</option>
-                                <option value="Medical Leave">Medical Leave</option>
-                                <option value="Workshop / Hackathon">Workshop / Hackathon</option>
-                                <option value="Personal Permission">Personal Permission</option>
-                            </select>
-                            <input type="text" id="modPermHours" class="dates-input" placeholder="Hours (e.g. Full Day)" value="Full Day">
-                        </div>
-                        <input type="text" id="modPermReason" class="dates-input" placeholder="Reason (e.g. Sports / Tech Event / Medical)" required>
-                        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">+ Save Permission Date</button>
-                    </form>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions()" style="padding: 8px 12px; font-size: 12px;">🔄 Refresh</button>
+                        <a href="/dashboard/teacher" class="btn btn-secondary" style="padding: 8px 12px; font-size: 12px; text-decoration: none;">👨‍🏫 Faculty Portal</a>
+                    </div>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                        Permission dates recorded by Faculty or GEMS appear automatically below.
+                    </p>
                     <div class="dates-list" id="modernPermissionsList">
-                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions logged yet.</p>
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions entered by faculty yet.</p>
                     </div>
                 </div>
 
-                <!-- Module 2: Subject Absent & Permission Dates -->
+                <!-- Module 2: Subject Absent, Permission & Present Dates -->
                 <div class="section-card fade-in" data-animate id="absentsModuleCard" style="margin-top: 24px;">
                     <div class="section-header">
-                        <div class="section-title">📅 Subject Absent & Permission Dates</div>
+                        <div class="section-title">📅 Ask Subject Absent &amp; Permission Dates</div>
                     </div>
                     <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
                         <select id="modAbsentSubjectFilter" class="dates-input" style="flex: 1;" onchange="loadModernSubjectDates()">
                             <option value="ALL">All Subjects</option>
                         </select>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()" style="padding: 8px 12px; font-size: 12px;">🔍 Show Dates</button>
                         <button type="button" class="btn btn-secondary" onclick="syncModernGemsDates()" id="modSyncBtn" style="padding: 8px 12px; font-size: 12px;">🔄 Sync GEMS</button>
                     </div>
-                    <form class="dates-form" onsubmit="submitModernAbsent(event)">
-                        <div class="dates-row">
-                            <input type="date" id="modAbsentDate" class="dates-input" required>
-                            <input type="text" id="modAbsentReason" class="dates-input" placeholder="Note (e.g. Missed lecture)">
-                        </div>
-                        <button type="submit" class="btn btn-secondary" style="width: 100%; justify-content: center;">+ Log Absent Date for Selected Subject</button>
-                    </form>
                     <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
                     <div class="dates-list" id="modernSubjectDatesList">
-                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Select a subject to see absent & permission dates.</p>
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Click any Subject Card or choose a subject above to show Faculty Permission, Absent &amp; Present dates.</p>
                     </div>
                 </div>
             </div>
@@ -1324,33 +1309,40 @@
 
         function populateModernSubjectDropdowns() {
             if (!attendanceData?.attendance) return;
-            const permSel = document.getElementById('modPermSubject');
+            const permFilterSel = document.getElementById('modPermFilterSubject');
             const absSel = document.getElementById('modAbsentSubjectFilter');
-            const prevAbs = absSel.value || 'ALL';
+            const prevPerm = permFilterSel ? (permFilterSel.value || 'ALL') : 'ALL';
+            const prevAbs = absSel ? (absSel.value || 'ALL') : 'ALL';
 
-            permSel.innerHTML = '<option value="ALL">All Subjects (Full Day Permission)</option>';
-            absSel.innerHTML = '<option value="ALL">All Subjects</option>';
+            if (permFilterSel) permFilterSel.innerHTML = '<option value="ALL">All Subjects</option>';
+            if (absSel) absSel.innerHTML = '<option value="ALL">All Subjects</option>';
 
             attendanceData.attendance.forEach(s => {
                 const label = `${s.code} - ${s.subjectName}`;
-                const opt1 = document.createElement('option');
-                opt1.value = s.code;
-                opt1.textContent = label;
-                opt1.dataset.name = s.subjectName;
-                permSel.appendChild(opt1);
+                if (permFilterSel) {
+                    const opt1 = document.createElement('option');
+                    opt1.value = s.code;
+                    opt1.textContent = label;
+                    opt1.dataset.name = s.subjectName;
+                    permFilterSel.appendChild(opt1);
+                }
 
-                const opt2 = document.createElement('option');
-                opt2.value = s.code;
-                opt2.textContent = label;
-                opt2.dataset.name = s.subjectName;
-                absSel.appendChild(opt2);
+                if (absSel) {
+                    const opt2 = document.createElement('option');
+                    opt2.value = s.code;
+                    opt2.textContent = label;
+                    opt2.dataset.name = s.subjectName;
+                    absSel.appendChild(opt2);
+                }
             });
-            absSel.value = prevAbs;
+            if (permFilterSel) permFilterSel.value = prevPerm;
+            if (absSel) absSel.value = prevAbs;
         }
 
         async function loadModernPermissions() {
             const userId = encodeURIComponent(getModernUserId());
-            const res = await fetch(`/api/permissions?user_id=${userId}`);
+            const subjectFilter = document.getElementById('modPermFilterSubject')?.value || 'ALL';
+            const res = await fetch(`/api/permissions?user_id=${userId}&subject_code=${encodeURIComponent(subjectFilter)}`);
             const data = await res.json();
             const perms = data.permissions || [];
             document.getElementById('permCountStat').textContent = perms.length;
@@ -1358,7 +1350,7 @@
 
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
-                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permissions logged yet.</p>';
+                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No permission dates entered by faculty for this selection yet.</p>';
                 return;
             }
             listEl.innerHTML = perms.map(p => `
@@ -1367,9 +1359,9 @@
                         <span class="date-pill perm">${p.date}${p.end_date && p.end_date !== p.date ? ' → ' + p.end_date : ''}</span>
                         <span style="font-size: 11px; color: var(--text-secondary); margin-left: 6px;">${p.permission_type}</span>
                         <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${p.all_subjects ? 'All Subjects (Full Day)' : `${p.subject_name} (${p.subject_code})`}</div>
-                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${p.hours} • ${p.reason}</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${p.hours} • ${p.reason}${p.faculty ? ' • 👨‍🏫 ' + p.faculty : ''}</div>
                     </div>
-                    <button class="del-mini-btn" onclick="deleteModernPermission('${p.id}')" title="Delete">✕</button>
+                    <span style="font-size: 10px; color: #60a5fa; font-weight: 700;">${(p.source || 'faculty').toUpperCase()}</span>
                 </div>
             `).join('');
         }
@@ -1430,9 +1422,7 @@
             listEl.innerHTML = timeline.map(item => {
                 const pillClass = item.kind === 'absent' ? 'absent' : (item.kind === 'present' ? 'present' : 'perm');
                 const pillLabel = item.kind === 'absent' ? 'ABSENT' : (item.kind === 'present' ? 'PRESENT' : 'PERMISSION');
-                const delAction = item.kind === 'absent'
-                    ? `deleteModernAbsent('${item.id}')`
-                    : (item.kind === 'permission' ? `deleteModernPermission('${item.id}')` : '');
+                const sourceBadge = (item.source || 'faculty').toUpperCase();
                 const facultyMeta = item.faculty ? ` • 👨‍🏫 ${item.faculty}` : '';
                 return `
                 <div class="date-record-card">
@@ -1443,7 +1433,7 @@
                         <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${item.subject_name || item.subject_code}</div>
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ' + item.time : ''}${facultyMeta}</div>
                     </div>
-                    ${delAction ? `<button class="del-mini-btn" onclick="${delAction}" title="Delete">✕</button>` : '<span style="font-size: 10px; color: #34d399; font-weight: 700;">FACULTY</span>'}
+                    <span style="font-size: 10px; color: var(--text-secondary); font-weight: 700;">${sourceBadge}</span>
                 </div>
             `;
             }).join('');

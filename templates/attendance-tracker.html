@@ -381,8 +381,14 @@
             <button onclick="closeTrackerDatesModal()" class="absolute top-6 right-6 text-gray-400 hover:text-white">
                 <i class="fas fa-times text-lg"></i>
             </button>
-            <h3 class="text-xl font-black text-white mb-1">Subject Permissions & Absent Dates</h3>
-            <p class="text-xs text-gray-400 mb-4">View and manage permission dates, absent dates, and faculty-marked present dates per subject.</p>
+            <h3 class="text-xl font-black text-white mb-1">Faculty Permission, Absent &amp; Present Dates</h3>
+            <p class="text-xs text-gray-400 mb-4">View dates entered by Faculty for your Roll No and selected subject.</p>
+
+            <div class="flex flex-wrap gap-2 items-center mb-3">
+                <input type="text" id="trackerLookupRollNo" placeholder="Enter Student Roll No (e.g. DEMO_STUDENT)" class="flex-1 min-w-[180px] bg-[#121622] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                <button type="button" onclick="saveTrackerRollNoAndLoad()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">🔍 Show Dates</button>
+                <a href="/dashboard/teacher" class="px-3 py-2 rounded-xl border border-white/15 text-xs font-semibold text-gray-300 hover:text-white">👨‍🏫 Faculty Portal</a>
+            </div>
 
             <div class="flex flex-wrap gap-3 items-center mb-4">
                 <select id="trackerDatesSubjectSelect" onchange="loadTrackerSubjectDates()" class="flex-1 min-w-[200px] bg-[#121622] border border-white/10 rounded-xl px-4 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
@@ -391,23 +397,8 @@
                 <div id="trackerDatesStats" class="text-xs text-gray-300 font-semibold"></div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-                <div class="p-3 rounded-2xl bg-sky-500/5 border border-sky-500/20 space-y-2">
-                    <div class="text-xs font-bold text-sky-300">Log Permission / OD Date</div>
-                    <input type="date" id="trackerPermDate" class="w-full bg-[#121622] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
-                    <input type="text" id="trackerPermReason" placeholder="Reason (e.g. Hackathon OD)" class="w-full bg-[#121622] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
-                    <button type="button" onclick="addTrackerPermissionDate()" class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">+ Add Permission Date</button>
-                </div>
-                <div class="p-3 rounded-2xl bg-red-500/5 border border-red-500/20 space-y-2">
-                    <div class="text-xs font-bold text-red-300">Log Absent Date</div>
-                    <input type="date" id="trackerAbsDate" class="w-full bg-[#121622] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
-                    <input type="text" id="trackerAbsReason" placeholder="Reason (e.g. Sick / Missed)" class="w-full bg-[#121622] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
-                    <button type="button" onclick="addTrackerAbsentDate()" class="w-full py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition">+ Add Absent Date</button>
-                </div>
-            </div>
-
-            <div id="trackerDatesList" class="space-y-2 max-h-64 overflow-y-auto">
-                <p class="text-xs text-gray-500 text-center py-4">Select a subject or load dates...</p>
+            <div id="trackerDatesList" class="space-y-2 max-h-72 overflow-y-auto">
+                <p class="text-xs text-gray-500 text-center py-4">Select a subject or enter your Roll No to load faculty records...</p>
             </div>
         </div>
     </div>
@@ -943,15 +934,28 @@
 
         // ==================== SUBJECT PERMISSIONS & ABSENT DATES MODAL ====================
         function getTrackerUserId() {
-            return localStorage.getItem('userRoll') || 'default_student';
+            const rollInput = document.getElementById('trackerLookupRollNo')?.value?.trim();
+            if (rollInput) return rollInput;
+            try {
+                const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+                if (creds.username) return creds.username;
+            } catch (e) {}
+            return localStorage.getItem('userRoll') || 'DEMO_STUDENT';
+        }
+
+        function saveTrackerRollNoAndLoad() {
+            const roll = document.getElementById('trackerLookupRollNo')?.value?.trim();
+            if (roll) localStorage.setItem('userRoll', roll);
+            loadTrackerSubjectDates();
         }
 
         function openTrackerDatesModal(subjectCode) {
             const modal = document.getElementById('trackerDatesModal');
             const select = document.getElementById('trackerDatesSubjectSelect');
-            const todayIso = new Date().toISOString().slice(0, 10);
-            document.getElementById('trackerPermDate').value = document.getElementById('trackerPermDate').value || todayIso;
-            document.getElementById('trackerAbsDate').value = document.getElementById('trackerAbsDate').value || todayIso;
+            const rollInp = document.getElementById('trackerLookupRollNo');
+            if (rollInp && !rollInp.value) {
+                rollInp.value = getTrackerUserId();
+            }
 
             select.innerHTML = '<option value="">All Subjects</option>';
             subjects.forEach(sub => {
@@ -982,7 +986,7 @@
                 statsEl.innerHTML = `<span class="text-red-400">Absent: ${data.absent_count || 0}</span> • <span class="text-sky-400">Permissions: ${data.permission_count || 0}</span> • <span class="text-emerald-400">Present: ${data.present_count || 0}</span>`;
                 const timeline = data.timeline || [];
                 if (timeline.length === 0) {
-                    listEl.innerHTML = '<p class="text-xs text-gray-500 text-center py-4">No absent, permission, or present dates recorded for this selection yet.</p>';
+                    listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No absent, permission, or present dates entered by faculty for this Roll No &amp; subject yet.</p>';
                     return;
                 }
                 listEl.innerHTML = timeline.map(item => {
@@ -990,7 +994,7 @@
                         ? 'bg-red-500/20 text-red-300 border-red-500/30'
                         : (item.kind === 'present' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-sky-500/20 text-sky-300 border-sky-500/30');
                     const label = item.kind === 'absent' ? 'ABSENT' : (item.kind === 'present' ? 'PRESENT' : 'PERMISSION');
-                    const canDelete = item.kind === 'absent' || item.kind === 'permission';
+                    const srcTag = (item.source || 'faculty').toUpperCase();
                     return `
                         <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/10">
                             <div>
@@ -1002,71 +1006,13 @@
                                 <div class="text-xs font-semibold text-gray-200 mt-1">${item.subject_name || item.subject_code}</div>
                                 <div class="text-[11px] text-gray-400">${item.detail || ''}${item.faculty ? ' • 👨‍🏫 ' + item.faculty : ''}</div>
                             </div>
-                            ${canDelete ? `<button onclick="deleteTrackerDateRecord('${item.kind}', '${item.id}')" class="text-gray-500 hover:text-red-400 text-xs px-1" title="Delete"><i class="fas fa-times"></i></button>` : ''}
+                            <span class="text-[10px] text-gray-400 font-bold">${srcTag}</span>
                         </div>
                     `;
                 }).join('');
             } catch (e) {
                 listEl.innerHTML = '<p class="text-xs text-amber-400 text-center py-4">Start Flask server to sync subject dates across portals.</p>';
             }
-        }
-
-        async function addTrackerPermissionDate() {
-            const select = document.getElementById('trackerDatesSubjectSelect');
-            const code = select.value || '';
-            const sub = subjects.find(s => (s.code || s.name) === code);
-            const date = document.getElementById('trackerPermDate').value;
-            const reason = document.getElementById('trackerPermReason').value.trim();
-            if (!date) return;
-            await fetch('/api/permissions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user_id: getTrackerUserId(),
-                    date,
-                    all_subjects: !code,
-                    subject_code: code || 'ALL',
-                    subject_name: sub ? sub.name : (code ? code : 'All Subjects (Full Day)'),
-                    reason: reason || 'Permission / OD',
-                    permission_type: 'OD'
-                })
-            });
-            document.getElementById('trackerPermReason').value = '';
-            loadTrackerSubjectDates();
-        }
-
-        async function addTrackerAbsentDate() {
-            const select = document.getElementById('trackerDatesSubjectSelect');
-            const code = select.value || '';
-            if (!code) {
-                alert('Please select a specific subject first.');
-                return;
-            }
-            const sub = subjects.find(s => (s.code || s.name) === code);
-            const date = document.getElementById('trackerAbsDate').value;
-            const reason = document.getElementById('trackerAbsReason').value.trim();
-            if (!date) return;
-            await fetch('/api/absents', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user_id: getTrackerUserId(),
-                    date,
-                    subject_code: code,
-                    subject_name: sub ? sub.name : code,
-                    reason: reason || 'Marked Absent'
-                })
-            });
-            document.getElementById('trackerAbsReason').value = '';
-            loadTrackerSubjectDates();
-        }
-
-        async function deleteTrackerDateRecord(kind, id) {
-            const url = kind === 'absent'
-                ? `/api/absents/${encodeURIComponent(id)}?user_id=${encodeURIComponent(getTrackerUserId())}`
-                : `/api/permissions/${encodeURIComponent(id)}?user_id=${encodeURIComponent(getTrackerUserId())}`;
-            await fetch(url, { method: 'DELETE' });
-            loadTrackerSubjectDates();
         }
 
         function filterTrackerCards() {

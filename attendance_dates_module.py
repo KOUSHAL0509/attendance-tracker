@@ -49,12 +49,13 @@ def _save_store(store):
 
 def _get_user_bucket(store, user_id):
     uid = _normalize_user_id(user_id)
-    if uid not in store or not isinstance(store[uid], dict):
-        store[uid] = {'permissions': [], 'absents': [], 'presents': []}
-    store[uid].setdefault('permissions', [])
-    store[uid].setdefault('absents', [])
-    store[uid].setdefault('presents', [])
-    return store[uid]
+    matched_key = next((k for k in store if k.upper() == uid.upper()), uid)
+    if matched_key not in store or not isinstance(store[matched_key], dict):
+        store[matched_key] = {'permissions': [], 'absents': [], 'presents': []}
+    store[matched_key].setdefault('permissions', [])
+    store[matched_key].setdefault('absents', [])
+    store[matched_key].setdefault('presents', [])
+    return store[matched_key]
 
 
 def _permission_applies_to_subject(perm, subject_code):
@@ -325,9 +326,10 @@ def add_permission():
         'subject_name': 'All Subjects (Full Day)' if all_subjects else (subject_name or subject_code),
         'permission_type': str(data.get('permission_type') or 'On-Duty (OD)').strip(),
         'hours': str(data.get('hours') or 'Full Day').strip(),
+        'faculty': str(data.get('faculty') or '').strip(),
         'reason': str(data.get('reason') or 'Official Permission').strip(),
         'status': str(data.get('status') or 'approved').strip().lower(),
-        'source': 'manual',
+        'source': str(data.get('source') or 'manual').strip().lower(),
         'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     }
 
@@ -790,4 +792,301 @@ def get_demo_data():
         },
         'holiday': None,
         'ai_message': 'Demo Mode active! Tap any subject card to inspect its Permission, Absent & Faculty Present dates.'
+    }), 200
+
+
+# ==================== FACULTY ENTRY & RECORD MANAGEMENT ====================
+
+def _parse_student_ids(raw_ids):
+    """Parse student IDs from a list or comma/newline/semicolon-separated string."""
+    if isinstance(raw_ids, list):
+        candidates = raw_ids
+    else:
+        candidates = str(raw_ids or '').replace('\n', ',').replace(';', ',').split(',')
+    seen = set()
+    result = []
+    for item in candidates:
+        sid = str(item or '').strip()
+        if sid and sid.upper() not in seen:
+            seen.add(sid.upper())
+            result.append(sid)
+    return result
+
+
+@dates_bp.route('/api/faculty/records', methods=['GET'])
+def list_faculty_records():
+    """Return stored permission, absent, and present dates across students for faculty view/audit."""
+    student_filter = request.args.get('student_id', '').strip().upper()
+    subject_filter = request.args.get('subject_code', '').strip().upper()
+    kind_filter = request.args.get('kind', '').strip().lower()
+
+    records = []
+    counts = {'permission': 0, 'absent': 0, 'present': 0}
+    student_ids = []
+
+    with _DATA_LOCK:
+        store = _load_store()
+        for uid, bucket in store.items():
+            if not isinstance(bucket, dict):
+                continue
+            student_ids.append(uid)
+            if student_filter and uid.upper() != student_filter:
+                continue
+
+            for p in bucket.get('permissions', []):
+                if subject_filter and subject_filter != 'ALL' and not _permission_applies_to_subject(p, subject_filter):
+                    continue
+                counts['permission'] += 1
+                if kind_filter and kind_filter not in ('all', 'permission'):
+                    continue
+                date_label = p.get('date', '')
+                if p.get('end_date') and p.get('end_date') != p.get('date'):
+                    date_label = f"{p.get('date')} to {p.get('end_date')}"
+                records.append({
+                    'id': p.get('id'),
+                    'kind': 'permission',
+                    'student_id': uid,
+                    'date': p.get('date', ''),
+                    'date_range': date_label,
+                    'subject_code': 'ALL' if p.get('all_subjects') else p.get('subject_code', ''),
+                    'subject_name': 'All Subjects (Full Day)' if p.get('all_subjects') else p.get('subject_name', ''),
+                    'faculty': p.get('faculty', ''),
+                    'detail': f"{p.get('permission_type', 'OD')} • {p.get('reason', '')}".strip(' •'),
+                    'time': p.get('hours', 'Full Day'),
+                    'status': p.get('status', 'approved'),
+                    'source': p.get('source', 'faculty'),
+                    'created_at': p.get('created_at', '')
+                })
+
+            for a in bucket.get('absents', []):
+                code = str(a.get('subject_code', '')).upper()
+                if subject_filter and subject_filter != 'ALL' and code != subject_filter:
+                    continue
+                counts['absent'] += 1
+                if kind_filter and kind_filter not in ('all', 'absent'):
+                    continue
+                records.append({
+                    'id': a.get('id'),
+                    'kind': 'absent',
+                    'student_id': uid,
+                    'date': a.get('date', ''),
+                    'date_range': a.get('date', ''),
+                    'subject_code': a.get('subject_code', ''),
+                    'subject_name': a.get('subject_name', ''),
+                    'faculty': a.get('faculty', ''),
+                    'detail': a.get('reason', 'Marked Absent by Faculty'),
+                    'time': a.get('time', ''),
+                    'status': 'absent',
+                    'source': a.get('source', 'faculty'),
+                    'created_at': a.get('created_at', '')
+                })
+
+            for pr in bucket.get('presents', []):
+                code = str(pr.get('subject_code', '')).upper()
+                if subject_filter and subject_filter != 'ALL' and code != subject_filter:
+                    continue
+                counts['present'] += 1
+                if kind_filter and kind_filter not in ('all', 'present'):
+                    continue
+                records.append({
+                    'id': pr.get('id'),
+                    'kind': 'present',
+                    'student_id': uid,
+                    'date': pr.get('date', ''),
+                    'date_range': pr.get('date', ''),
+                    'subject_code': pr.get('subject_code', ''),
+                    'subject_name': pr.get('subject_name', ''),
+                    'faculty': pr.get('faculty', ''),
+                    'detail': f"Marked Present by {pr.get('faculty') or 'Faculty'}",
+                    'time': pr.get('time', ''),
+                    'status': 'present',
+                    'source': pr.get('source', 'faculty'),
+                    'created_at': pr.get('created_at', '')
+                })
+
+    records.sort(key=lambda x: (x.get('date', ''), x.get('created_at', '')), reverse=True)
+    return jsonify({
+        'success': True,
+        'records': records,
+        'total': len(records),
+        'counts': counts,
+        'student_ids': sorted(student_ids)
+    }), 200
+
+
+@dates_bp.route('/api/faculty/records', methods=['POST'])
+def create_faculty_records():
+    """Faculty endpoint to store Permission, Absent, or Present dates for one or more students."""
+    data = request.get_json() or {}
+    student_ids = _parse_student_ids(data.get('student_ids') or data.get('student_id') or data.get('user_id'))
+    record_type = str(data.get('record_type') or 'permission').strip().lower()
+    date_str = str(data.get('date') or '').strip()
+    end_date_str = str(data.get('end_date') or date_str).strip()
+    all_subjects = bool(data.get('all_subjects', False))
+    subject_code = str(data.get('subject_code') or '').strip()
+    subject_name = str(data.get('subject_name') or '').strip()
+    faculty_name = str(data.get('faculty_name') or data.get('faculty') or 'Faculty').strip()
+    time_str = str(data.get('time') or data.get('hours') or '').strip()
+    reason = str(data.get('reason') or '').strip()
+    permission_type = str(data.get('permission_type') or 'On-Duty (OD)').strip()
+    status = str(data.get('status') or 'approved').strip().lower()
+
+    if not student_ids:
+        return jsonify({'success': False, 'error': 'Please enter at least one Student Roll No / ID'}), 400
+    if not date_str:
+        return jsonify({'success': False, 'error': 'Date is required'}), 400
+    if record_type not in ('permission', 'absent', 'present'):
+        return jsonify({'success': False, 'error': 'Invalid record_type (must be permission, absent, or present)'}), 400
+
+    if record_type == 'permission':
+        if end_date_str < date_str:
+            return jsonify({'success': False, 'error': 'End date cannot be before start date'}), 400
+        if not all_subjects and (not subject_code or subject_code.upper() == 'ALL'):
+            all_subjects = True
+    else:
+        if not subject_code or subject_code.upper() == 'ALL':
+            return jsonify({'success': False, 'error': 'A specific subject code is required for absent or present records'}), 400
+
+    created = []
+    now_ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    with _DATA_LOCK:
+        store = _load_store()
+        for sid in student_ids:
+            bucket = _get_user_bucket(store, sid)
+            if record_type == 'permission':
+                entry = {
+                    'id': f"perm_{secrets.token_hex(4)}",
+                    'date': date_str,
+                    'end_date': end_date_str,
+                    'all_subjects': all_subjects,
+                    'subject_code': 'ALL' if all_subjects else subject_code,
+                    'subject_name': 'All Subjects (Full Day)' if all_subjects else (subject_name or subject_code),
+                    'permission_type': permission_type,
+                    'hours': time_str or 'Full Day',
+                    'faculty': faculty_name,
+                    'reason': reason or f'{permission_type} granted by {faculty_name}',
+                    'status': status,
+                    'source': 'faculty',
+                    'created_at': now_ts
+                }
+                bucket['permissions'].append(entry)
+                bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            elif record_type == 'absent':
+                entry = {
+                    'id': f"abs_{secrets.token_hex(4)}",
+                    'date': date_str,
+                    'subject_code': subject_code,
+                    'subject_name': subject_name or subject_code,
+                    'time': time_str,
+                    'faculty': faculty_name,
+                    'reason': reason or f'Marked Absent by {faculty_name}',
+                    'source': 'faculty',
+                    'created_at': now_ts
+                }
+                bucket['absents'].append(entry)
+                bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            else:
+                entry = {
+                    'id': f"prs_{secrets.token_hex(4)}",
+                    'date': date_str,
+                    'subject_code': subject_code,
+                    'subject_name': subject_name or subject_code,
+                    'time': time_str,
+                    'faculty': faculty_name,
+                    'source': 'faculty',
+                    'created_at': now_ts
+                }
+                bucket['presents'].append(entry)
+                bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            created.append({'student_id': sid, 'record': entry})
+
+        _save_store(store)
+
+    return jsonify({
+        'success': True,
+        'created_count': len(created),
+        'student_ids': student_ids,
+        'records': created,
+        'message': f"Saved {record_type} date for {len(student_ids)} student(s)"
+    }), 201
+
+
+@dates_bp.route('/api/faculty/records/<kind>/<rec_id>', methods=['DELETE'])
+def delete_faculty_record(kind, rec_id):
+    """Allow faculty to delete a stored permission, absent, or present record."""
+    kind = kind.strip().lower()
+    list_key = {'permission': 'permissions', 'absent': 'absents', 'present': 'presents'}.get(kind)
+    if not list_key:
+        return jsonify({'success': False, 'error': 'Invalid record kind'}), 400
+
+    target_user = (request.args.get('user_id') or '').strip()
+
+    with _DATA_LOCK:
+        store = _load_store()
+        deleted = False
+        if target_user:
+            bucket = _get_user_bucket(store, target_user)
+            before = len(bucket[list_key])
+            bucket[list_key] = [r for r in bucket[list_key] if r.get('id') != rec_id]
+            deleted = len(bucket[list_key]) < before
+        else:
+            for bucket in store.values():
+                if not isinstance(bucket, dict):
+                    continue
+                items = bucket.get(list_key, [])
+                new_items = [r for r in items if r.get('id') != rec_id]
+                if len(new_items) < len(items):
+                    bucket[list_key] = new_items
+                    deleted = True
+                    break
+
+        if not deleted:
+            return jsonify({'success': False, 'error': 'Record not found'}), 404
+        _save_store(store)
+
+    return jsonify({'success': True, 'message': 'Record deleted'}), 200
+
+
+@dates_bp.route('/api/faculty/analytics', methods=['GET'])
+def get_faculty_analytics():
+    """Return class analytics + live faculty-entered permission/absent/present counts."""
+    with _DATA_LOCK:
+        store = _load_store()
+        perm_count = sum(len(b.get('permissions', [])) for b in store.values() if isinstance(b, dict))
+        abs_count = sum(len(b.get('absents', [])) for b in store.values() if isinstance(b, dict))
+        prs_count = sum(len(b.get('presents', [])) for b in store.values() if isinstance(b, dict))
+
+    students = [
+        {'id': '23691A0501', 'name': 'Aarav Sharma', 'attendance': 88.2, 'if_attend': 89.5, 'if_skip': 85.4, 'classes_needed': 0, 'risk': 'safe'},
+        {'id': '23691A0502', 'name': 'Divya Reddy', 'attendance': 72.4, 'if_attend': 74.1, 'if_skip': 69.8, 'classes_needed': 4, 'risk': 'moderate'},
+        {'id': '23691A0503', 'name': 'Karthikeya V', 'attendance': 61.8, 'if_attend': 63.9, 'if_skip': 59.1, 'classes_needed': 11, 'risk': 'critical'},
+        {'id': '23691A0504', 'name': 'Sneha Patel', 'attendance': 79.5, 'if_attend': 80.9, 'if_skip': 77.2, 'classes_needed': 0, 'risk': 'safe'},
+        {'id': '23691A0505', 'name': 'Rohit Kumar', 'attendance': 68.0, 'if_attend': 70.1, 'if_skip': 65.5, 'classes_needed': 7, 'risk': 'moderate'},
+        {'id': 'DEMO_STUDENT', 'name': 'Demo Student (MITS CSE)', 'attendance': 79.0, 'if_attend': 79.6, 'if_skip': 78.3, 'classes_needed': 0, 'risk': 'safe'},
+    ]
+    below_75 = sum(1 for s in students if s['attendance'] < 75)
+    critical = sum(1 for s in students if s['attendance'] < 65)
+    avg_att = round(sum(s['attendance'] for s in students) / len(students), 1)
+
+    return jsonify({
+        'success': True,
+        'overview': {
+            'total_students': len(students),
+            'avg_attendance': avg_att,
+            'below_75': below_75,
+            'critical': critical,
+            'permissions_entered': perm_count,
+            'absents_entered': abs_count,
+            'presents_entered': prs_count,
+        },
+        'subjects': [
+            {'code': '23CST101', 'name': 'Compiler Design', 'avg': 84},
+            {'code': '23CST102', 'name': 'DBMS', 'avg': 74},
+            {'code': '23CST103', 'name': 'Operating Systems', 'avg': 68},
+            {'code': '23CST104', 'name': 'Computer Networks', 'avg': 85},
+            {'code': '23CST105', 'name': 'Software Engg', 'avg': 80},
+        ],
+        'weekly_trend': [74.2, 76.0, 75.1, 77.8, 78.4, avg_att],
+        'students': students
     }), 200

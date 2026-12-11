@@ -2028,6 +2028,7 @@
                 <button type="button" class="easy-nav-pill" onclick="openPermissionsModal()">🛡️ Permissions</button>
                 <button type="button" class="easy-nav-pill" onclick="openAbsentsModal()">📅 Subject Dates</button>
                 <a href="/tracker" class="easy-nav-pill">🧮 Quick Tracker</a>
+                <a href="/dashboard/teacher" class="easy-nav-pill">👨‍🏫 Faculty Entry</a>
                 <a href="/hub" class="easy-nav-pill">🧭 Hub</a>
             </div>
             <div class="a11y-controls">
@@ -2046,15 +2047,15 @@
 
         <!-- Permissions & Subject Absent Dates Quick Module -->
         <div class="dates-quick-grid">
-            <!-- Module 1 Summary: Permissions with Dates -->
+            <!-- Module 1 Summary: Permissions with Dates (Entered by Faculty / GEMS) -->
             <div class="dates-quick-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
                     <div>
-                        <div style="font-size: 16px; font-weight: 800; color: var(--text-primary);">🛡️ Permissions (With Dates)</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Track approved OD, medical & event permission dates</div>
+                        <div style="font-size: 16px; font-weight: 800; color: var(--text-primary);">🛡️ Faculty Permission Dates</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Official OD, medical &amp; permission dates entered by Faculty or GEMS</div>
                     </div>
                     <button class="permissions-btn" style="padding: 8px 14px; font-size: 12px;" onclick="openPermissionsModal()">
-                        Manage
+                        View All
                     </button>
                 </div>
                 <div id="quickPermissionsPreview" style="font-size: 13px; color: var(--text-secondary);">
@@ -2066,11 +2067,11 @@
             <div class="dates-quick-card">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;">
                     <div>
-                        <div style="font-size: 16px; font-weight: 800; color: var(--text-primary);">📅 Subject Dates Lookup</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Check absent dates & permission dates for a specific subject</div>
+                        <div style="font-size: 16px; font-weight: 800; color: var(--text-primary);">📅 Ask / View Subject Dates</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Select or click any subject to see Faculty Permission, Absent &amp; Present dates</div>
                     </div>
                     <button class="absents-btn" style="padding: 8px 14px; font-size: 12px;" onclick="openAbsentsModal(document.getElementById('quickSubjectSelect')?.value || '')">
-                        Full View
+                        Show Dates
                     </button>
                 </div>
                 <div style="display: flex; gap: 8px; margin-bottom: 10px;">
@@ -3635,7 +3636,7 @@
 
             const container = document.getElementById('permissionsModalList');
             if (!items.length) {
-                container.innerHTML = `<div class="empty-dates-box">No permissions found for this filter. Use the form above to add a permission with its date(s).</div>`;
+                container.innerHTML = `<div class="empty-dates-box">No permission dates entered by Faculty or synced from GEMS for this filter yet.<br><small>Faculty can add student permission dates from the <a href="/dashboard/teacher" style="color: #60a5fa; text-decoration: underline;">Faculty Portal</a>.</small></div>`;
                 return;
             }
 
@@ -3644,29 +3645,22 @@
                     ? `${formatReadableDate(p.date)} → ${formatReadableDate(p.end_date)}`
                     : formatReadableDate(p.date);
                 const statusBadgeClass = p.status === 'pending' ? 'pending' : 'covered';
-                const nextStatus = p.status === 'pending' ? 'approved' : 'pending';
+                const sourceLabel = (p.source || 'faculty').toUpperCase();
                 return `
                     <div class="date-item-card">
                         <div style="flex: 1;">
                             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
                                 <span class="date-tag permission">📅 ${dateDisplay}</span>
                                 <span class="date-tag ${statusBadgeClass}">${(p.status || 'approved').toUpperCase()}</span>
+                                <span style="font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--text-muted);">${sourceLabel}</span>
                                 <span style="font-size: 11px; color: var(--text-muted);">${p.permission_type} • ${p.hours || 'Full Day'}</span>
                             </div>
                             <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">
                                 ${p.all_subjects ? 'All Subjects (Full Day Permission)' : `${p.subject_name || p.subject_code} (${p.subject_code})`}
                             </div>
                             <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">
-                                ${p.reason || 'Official Permission'}
+                                ${p.reason || 'Official Permission'}${p.faculty ? ' • 👨‍🏫 Entered by ' + p.faculty : ''}
                             </div>
-                        </div>
-                        <div style="display: flex; gap: 8px; align-items: center;">
-                            <button onclick="togglePermissionStatus('${p.id}', '${nextStatus}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-tertiary); color: var(--text-primary); font-size: 11px; cursor: pointer;">
-                                ${p.status === 'pending' ? '✓ Approve' : '↺ Mark Pending'}
-                            </button>
-                            <button onclick="deletePermissionRecord('${p.id}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.4); background: rgba(239,68,68,0.12); color: #f87171; font-size: 11px; cursor: pointer;">
-                                🗑
-                            </button>
                         </div>
                     </div>
                 `;
@@ -3825,7 +3819,7 @@
             // Render Absent Dates column
             const absListEl = document.getElementById('subjectAbsentsColumnList');
             if (!absents.length) {
-                absListEl.innerHTML = `<div class="empty-dates-box">No absent dates logged for ${code === 'ALL' ? 'any subject' : code} in the scanned range.<br><small>Try "Scan GEMS History" with an earlier start date or log one manually above.</small></div>`;
+                absListEl.innerHTML = `<div class="empty-dates-box">No absent dates entered by Faculty for ${code === 'ALL' ? 'any subject' : code}.<br><small>You can scan earlier dates from GEMS above, or check with Faculty.</small></div>`;
             } else {
                 absListEl.innerHTML = absents.map(a => `
                     <div class="date-item-card">
@@ -3833,16 +3827,13 @@
                             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
                                 <span class="date-tag absent">📅 ${formatReadableDate(a.date)}</span>
                                 ${a.has_permission ? `<span class="date-tag covered">🛡️ Permission: ${a.permission_info?.permission_type || 'Covered'}</span>` : ''}
-                                <span style="font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--text-muted);">${(a.source || 'manual').toUpperCase()}</span>
+                                <span style="font-size: 10px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: var(--text-muted);">${(a.source || 'faculty').toUpperCase()}</span>
                             </div>
                             <div style="font-size: 13px; font-weight: 700; color: var(--text-primary);">${a.subject_name || a.subject_code}</div>
                             <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
                                 ${a.reason || 'Marked Absent'}${a.time ? ' • ⏰ ' + a.time : ''}${a.faculty ? ' • 👨‍🏫 ' + a.faculty : ''}
                             </div>
                         </div>
-                        <button onclick="deleteAbsentRecord('${a.id}')" style="padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.4); background: rgba(239,68,68,0.12); color: #f87171; font-size: 11px; cursor: pointer;">
-                            🗑
-                        </button>
                     </div>
                 `).join('');
             }
@@ -3850,7 +3841,7 @@
             // Render Permission Dates column for this subject
             const permListEl = document.getElementById('subjectPermissionsColumnList');
             if (!perms.length) {
-                permListEl.innerHTML = `<div class="empty-dates-box">No permission dates found for ${code === 'ALL' ? 'any subject' : code}.<br><small>Click "+ Add Permission for This Subject" to record a permission date.</small></div>`;
+                permListEl.innerHTML = `<div class="empty-dates-box">No permission dates entered by Faculty for ${code === 'ALL' ? 'any subject' : code}.</div>`;
             } else {
                 permListEl.innerHTML = perms.map(p => {
                     const rangeLabel = p.end_date && p.end_date !== p.date
@@ -3867,7 +3858,7 @@
                                     ${p.all_subjects ? 'All Subjects (Full Day)' : (p.subject_name || p.subject_code)}
                                 </div>
                                 <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-                                    ${p.permission_type} • ${p.hours || 'Full Day'} • ${p.reason || ''}
+                                    ${p.permission_type} • ${p.hours || 'Full Day'} • ${p.reason || ''}${p.faculty ? ' • 👨‍🏫 ' + p.faculty : ''}
                                 </div>
                             </div>
                         </div>
@@ -4098,9 +4089,9 @@
                 <div>
                     <div class="dates-modal-title">
                         <span>🛡️</span>
-                        Permissions Tracker (With Dates)
+                        Faculty Permission Dates
                     </div>
-                    <div class="dates-modal-subtitle">View, filter, and log On-Duty (OD), Medical, Workshop, or Event permission dates</div>
+                    <div class="dates-modal-subtitle">Official On-Duty (OD), Medical, Workshop, or Event permissions recorded by your Faculty / GEMS</div>
                 </div>
                 <button class="dates-modal-close" onclick="closePermissionsModal()">✕</button>
             </div>
@@ -4121,59 +4112,20 @@
                     </div>
                 </div>
 
-                <!-- Add Permission Form -->
-                <form class="dates-form-card" onsubmit="submitPermission(event)">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                        <strong style="font-size: 14px; color: var(--text-primary);">➕ Add Permission With Date</strong>
-                        <button type="button" class="permissions-btn" style="padding: 6px 12px; font-size: 12px;" onclick="syncGemsDatesHistory(this)">
+                <!-- Faculty Sync & Entry Info -->
+                <div class="dates-form-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                    <div style="font-size: 13px; color: var(--text-secondary);">
+                        <strong>🏫 Stored by Faculty / GEMS:</strong> Permission dates entered by your faculty appear here automatically when you view them.
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="permissions-btn" style="padding: 8px 14px; font-size: 12px;" onclick="syncGemsDatesHistory(this)">
                             🔄 Sync from GEMS
                         </button>
+                        <a href="/dashboard/teacher" class="easy-nav-pill" style="font-size: 12px;">
+                            👨‍🏫 Faculty Entry Portal
+                        </a>
                     </div>
-                    <div class="dates-form-grid">
-                        <div class="dates-field">
-                            <label>Permission Date *</label>
-                            <input type="date" id="permFormDate" class="dates-input" required>
-                        </div>
-                        <div class="dates-field">
-                            <label>End Date (If Multi-Day)</label>
-                            <input type="date" id="permFormEndDate" class="dates-input">
-                        </div>
-                        <div class="dates-field">
-                            <label>Applies To Subject</label>
-                            <select id="permFormSubject" class="dates-input">
-                                <option value="ALL">All Subjects (Full Day Permission)</option>
-                            </select>
-                        </div>
-                        <div class="dates-field">
-                            <label>Permission Type</label>
-                            <select id="permFormType" class="dates-input">
-                                <option value="On-Duty (OD)">On-Duty (OD)</option>
-                                <option value="Medical Leave">Medical Leave</option>
-                                <option value="Workshop / Hackathon">Workshop / Hackathon</option>
-                                <option value="Sports / Cultural">Sports / Cultural</option>
-                                <option value="Personal Permission">Personal Permission</option>
-                            </select>
-                        </div>
-                        <div class="dates-field">
-                            <label>Hours / Periods</label>
-                            <input type="text" id="permFormHours" class="dates-input" value="Full Day" placeholder="e.g. 10:00 AM - 04:00 PM">
-                        </div>
-                        <div class="dates-field">
-                            <label>Approval Status</label>
-                            <select id="permFormStatus" class="dates-input">
-                                <option value="approved">Approved</option>
-                                <option value="pending">Pending</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="dates-form-grid" style="grid-template-columns: 1fr auto; align-items: end;">
-                        <div class="dates-field">
-                            <label>Reason / Description *</label>
-                            <input type="text" id="permFormReason" class="dates-input" required placeholder="e.g. Attended Smart India Hackathon / Medical Checkup">
-                        </div>
-                        <button type="submit" class="permissions-btn" style="height: 40px;">Save Permission</button>
-                    </div>
-                </form>
+                </div>
 
                 <!-- Filter Bar -->
                 <div class="dates-form-card" style="padding: 14px 18px;">
@@ -4239,7 +4191,7 @@
                                 🔄 Scan GEMS History
                             </button>
                             <button type="button" id="addPermForSubjectBtn" class="permissions-btn" style="padding: 10px 14px; font-size: 12px;">
-                                🛡️ + Add Permission
+                                🛡️ View All Permissions
                             </button>
                             <button type="button" id="openMarkFromDatesBtn" style="display: none; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--bg-primary); color: var(--text-primary); font-size: 12px; font-weight: 600; cursor: pointer;">
                                 ✅ Mark Today
@@ -4268,27 +4220,15 @@
                     </div>
                 </div>
 
-                <!-- Log Absent Date Form -->
-                <form class="dates-form-card" onsubmit="submitAbsentDate(event)">
-                    <strong style="font-size: 13px; color: var(--text-primary);">➕ Log Absent Date for Selected Subject</strong>
-                    <div class="dates-form-grid">
-                        <div class="dates-field">
-                            <label>Absent Date *</label>
-                            <input type="date" id="absentFormDate" class="dates-input" required>
-                        </div>
-                        <div class="dates-field">
-                            <label>Class Time (Optional)</label>
-                            <input type="text" id="absentFormTime" class="dates-input" placeholder="e.g. 10:00 AM">
-                        </div>
-                        <div class="dates-field">
-                            <label>Reason / Note</label>
-                            <input type="text" id="absentFormReason" class="dates-input" placeholder="e.g. Missed lecture / Sick">
-                        </div>
-                        <div class="dates-field" style="display: flex; align-items: end;">
-                            <button type="submit" class="absents-btn" style="width: 100%; justify-content: center; padding: 10px;">Log Absent Date</button>
-                        </div>
+                <!-- Faculty Source Banner -->
+                <div class="dates-form-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div style="font-size: 13px; color: var(--text-secondary);">
+                        <strong>👨‍🏫 Faculty &amp; GEMS Records:</strong> Showing absent, permission, and present dates recorded by Faculty for this subject.
                     </div>
-                </form>
+                    <a href="/dashboard/teacher" class="easy-nav-pill" style="font-size: 12px;">
+                        👨‍🏫 Open Faculty Entry Portal
+                    </a>
+                </div>
 
                 <!-- Subject Detail Tabs -->
                 <div style="display: flex; gap: 8px; margin-bottom: 16px; background: var(--bg-tertiary); padding: 6px; border-radius: 12px; flex-wrap: wrap;">
