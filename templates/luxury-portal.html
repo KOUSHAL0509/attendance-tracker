@@ -2595,7 +2595,7 @@
                     if (!silent && !forceNetwork && parsedCreds.username) {
                         try {
                             const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
-                            if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance) {
+                            if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance?.length > 0) {
                                 data = cached.data;
                                 usedCache = true;
                             }
@@ -2614,11 +2614,13 @@
                             return;
                         }
                         try {
-                            sessionStorage.setItem('cachedGemsData', JSON.stringify({
-                                username: username.toUpperCase(),
-                                ts: Date.now(),
-                                data
-                            }));
+                            if (data?.attendance?.length > 0) {
+                                sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                                    username: username.toUpperCase(),
+                                    ts: Date.now(),
+                                    data
+                                }));
+                            }
                         } catch (e) {}
                     }
                 }
@@ -2963,6 +2965,19 @@
 
             // All Subjects
             document.getElementById('subjectsCount').textContent = `${attendance.length} subjects`;
+            if (attendance.length === 0) {
+                const diag = data.gemsDiagnostic || {};
+                const studentLabel = student?.name ? `${student.name} (${student.usn || ''})` : 'your account';
+                const note = diag.note || 'MITS GEMS portal returned 0 active subjects for the current semester (this normally happens between semesters before courses are updated on mitsims.in).';
+                document.getElementById('subjectsList').innerHTML = `
+                    <div style="grid-column: 1 / -1; padding: 24px; border-radius: 16px; border: 1px dashed rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); text-align: center;">
+                        <div style="font-size: 16px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px;">ℹ️ Connected to GEMS as ${studentLabel} — 0 Active Subjects Found</div>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">${note}</p>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Checked Mobile GEMS API (${diag.mobile_subject_count ?? 0} subjects) &amp; Web Portal (${diag.web_fallback_count ?? 0} subjects).</div>
+                        <button type="button" onclick="manualRefresh()" style="padding: 10px 16px; border-radius: 10px; border: none; background: var(--primary); color: #fff; font-weight: 700; cursor: pointer;">🔄 Retry Live GEMS Fetch</button>
+                    </div>
+                `;
+            } else {
             document.getElementById('subjectsList').innerHTML = attendance.map((subject, index) => {
                 const percent = subject.percentage;
                 const status = percent >= 75 ? 'high' : percent >= 60 ? 'medium' : 'low';
@@ -2997,6 +3012,7 @@
                     </div>
                 `;
             }).join('');
+            }
 
             // Populate subject dropdowns and refresh permissions & absent dates overview
             populateDatesSubjectSelectors(attendance);

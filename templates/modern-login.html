@@ -700,11 +700,15 @@
                     // Save credentials and cache scraped dashboard data so /portal renders instantaneously
                     localStorage.setItem('gemsCredentials', JSON.stringify({ username, password }));
                     try {
-                        sessionStorage.setItem('cachedGemsData', JSON.stringify({
-                            username: username.toUpperCase(),
-                            ts: Date.now(),
-                            data
-                        }));
+                        if (data?.attendance?.length > 0) {
+                            sessionStorage.setItem('cachedGemsData', JSON.stringify({
+                                username: username.toUpperCase(),
+                                ts: Date.now(),
+                                data
+                            }));
+                        } else {
+                            sessionStorage.removeItem('cachedGemsData');
+                        }
                     } catch (e) {}
                     
                     // Redirect promptly without artificial 1.5s wait

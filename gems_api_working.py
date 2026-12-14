@@ -7,6 +7,7 @@ Uses the REAL endpoints discovered from the official GEMS app
 import requests
 from requests.adapters import HTTPAdapter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from html.parser import HTMLParser
 import hashlib
 import json
 import re
@@ -48,6 +49,50 @@ def sanitize_json_text(text):
             # Replace control char with space
             cleaned.append(' ')
     return ''.join(cleaned)
+
+
+class _AttendanceTableParser(HTMLParser):
+    """Lightweight HTML table extractor for MITSIMS web portal fallback."""
+    def __init__(self):
+        super().__init__()
+        self.tables = []
+        self._in_table = False
+        self._in_row = False
+        self._in_cell = False
+        self._cur_table = []
+        self._cur_row = []
+        self._cur_cell = []
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t == 'table':
+            self._in_table = True
+            self._cur_table = []
+        elif t == 'tr' and self._in_table:
+            self._in_row = True
+            self._cur_row = []
+        elif t in ('td', 'th') and self._in_row:
+            self._in_cell = True
+            self._cur_cell = []
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ('td', 'th') and self._in_cell:
+            self._in_cell = False
+            self._cur_row.append(' '.join(''.join(self._cur_cell).split()))
+        elif t == 'tr' and self._in_row:
+            self._in_row = False
+            if self._cur_row:
+                self._cur_table.append(self._cur_row)
+        elif t == 'table' and self._in_table:
+            self._in_table = False
+            if self._cur_table:
+                self.tables.append(self._cur_table)
+
+    def handle_data(self, data):
+        if self._in_cell and data:
+            self._cur_cell.append(data)
+
 
 class GemsAPIClient:
     def __init__(self):
@@ -274,7 +319,12 @@ class GemsAPIClient:
                     return None
 
                 if data.get('status') == 'success':
-                    attendance_list = data.get('attendanceDetails')
+                    attendance_list = (
+                        data.get('attendanceDetails')
+                        or data.get('studentAttendance')
+                        or data.get('attendance')
+                        or data.get('details')
+                    )
                     if attendance_list is None:
                         attendance_list = []
                     print(f"✅ Found {len(attendance_list)} subjects!")
@@ -835,6 +885,125 @@ class GemsAPIClient:
             print(f"❌ Error: {e}")
             return None
 
+    @classmethod
+    def _parse_web_portal_attendance_html(cls, html_text):
+        """Extract subject-wise attendance rows from MITSIMS web studentReDirect HTML."""
+        if not html_text:
+            return []
+        parser = _AttendanceTableParser()
+        try:
+            parser.feed(html_text)
+        except Exception:
+            return []
+
+        day_re = re.compile(r'\b(?:MON|TUE|WED|THU|FRI|SAT|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY)\b')
+        subjects = []
+        for rows in parser.tables:
+            if len(rows) < 2:
+                continue
+            if any(day_re.search(' '.join(r).upper()) for r in rows[:3]):
+                continue
+            headers_upper = [c.strip().upper() for c in rows[0]]
+            header_joined = ' '.join(headers_upper)
+            has_header = (
+                ('SUBJECT' in header_joined or 'COURSE' in header_joined)
+                and ('ATTEND' in header_joined or 'CONDUCT' in header_joined or 'TOTAL' in header_joined)
+            )
+            code_idx = name_idx = att_idx = cond_idx = pct_idx = None
+            if has_header:
+                for idx, h in enumerate(headers_upper):
+                    if code_idx is None and ('CODE' in h or 'COURSE' in h):
+                        code_idx = idx
+                    elif name_idx is None and ('NAME' in h or 'SUBJECT' in h or 'TITLE' in h):
+                        name_idx = idx
+                    elif att_idx is None and 'ATTEND' in h:
+                        att_idx = idx
+                    elif cond_idx is None and ('CONDUCT' in h or 'TOTAL' in h or 'HELD' in h):
+                        cond_idx = idx
+                    elif pct_idx is None and ('%' in h or 'PERCENT' in h):
+                        pct_idx = idx
+            start_idx = 1 if has_header else 0
+            table_subjects = []
+            for r in rows[start_idx:]:
+                if len(r) < 4:
+                    continue
+                sno = r[0].strip().rstrip('.')
+                if not sno.isdigit():
+                    continue
+                if has_header and att_idx is not None and cond_idx is not None and max(att_idx, cond_idx) < len(r):
+                    raw_code = r[code_idx].strip() if code_idx is not None and code_idx < len(r) else ''
+                    raw_name = r[name_idx].strip() if name_idx is not None and name_idx < len(r) else ''
+                    subj = raw_name or raw_code or r[1].strip()
+                    code = raw_code or subj
+                    raw_att, raw_cond = r[att_idx], r[cond_idx]
+                    raw_pct = r[pct_idx] if pct_idx is not None and pct_idx < len(r) else ''
+                else:
+                    code = subj = r[1].strip()
+                    raw_att, raw_cond = r[2], r[3]
+                    raw_pct = r[4] if len(r) >= 5 else ''
+                if not subj or len(subj) < 2:
+                    continue
+                try:
+                    att = int(float(raw_att.replace(',', '').replace('%', '').strip()))
+                    cond = int(float(raw_cond.replace(',', '').replace('%', '').strip()))
+                    if cond <= 0 or att < 0:
+                        continue
+                    pct = round(float(raw_pct.replace('%', '').strip()), 2) if raw_pct.strip() else round((att / cond) * 100, 2)
+                except Exception:
+                    continue
+                table_subjects.append({
+                    'subjectName': subj,
+                    'code': code,
+                    'attended': str(att),
+                    'conducted': str(cond),
+                    'percentage': str(pct)
+                })
+            if table_subjects:
+                subjects = table_subjects
+                break
+        return subjects
+
+    def fetch_attendance_from_web_portal(self, username, password):
+        """Pure-HTTP fallback scraping MITSIMS web portal when studentApp/getAttendanceDetails returns empty."""
+        uname = str(username).strip()
+        pw = str(password)
+        web_sess = requests.Session()
+        web_sess.headers.update({
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36',
+            'X-Requested-With': 'XMLHttpRequest'
+        })
+        try:
+            web_sess.get(f"{self.base_url}/", timeout=10)
+            logged_in = False
+            for cand_user in ([uname] if uname == uname.upper() else [uname, uname.upper()]):
+                r_login = web_sess.post(
+                    f"{self.base_url}/studentLogin/studentLogin.action",
+                    params={'personType': 'student'},
+                    data={'userId': cand_user, 'password': pw},
+                    timeout=12
+                )
+                r_login.encoding = 'utf-8'
+                parsed = self._parse_js_object(r_login.text)
+                if parsed and parsed.get('status') == 'success':
+                    logged_in = True
+                    break
+            if not logged_in:
+                return []
+            r_page = web_sess.get(
+                f"{self.base_url}/studentLogin/studentReDirect.action",
+                params={'personType': 'student'},
+                timeout=12
+            )
+            r_page.encoding = 'utf-8'
+            if r_page.status_code == 200:
+                return self._parse_web_portal_attendance_html(r_page.text)
+            return []
+        except Exception as e:
+            print(f"⚠️ Web portal fallback error: {e}")
+            return []
+        finally:
+            web_sess.close()
+
     def scrape_full_data(self, username, password):
         """
         Complete scraping: Cached Login + Parallel Attendance, Today's Classes & Weekly Timetable
@@ -904,6 +1073,17 @@ class GemsAPIClient:
         if attendance is None:
             return None
 
+        mobile_subject_count = len(attendance)
+        web_fallback_checked = False
+        web_fallback_count = 0
+        uses_native_att = getattr(self.get_attendance, '__func__', None) is GemsAPIClient.get_attendance
+        if len(attendance) == 0 and uses_native_att:
+            web_fallback_checked = True
+            web_rows = self.fetch_attendance_from_web_portal(username, password)
+            web_fallback_count = len(web_rows)
+            if web_rows:
+                attendance = web_rows
+
         # Format result
         result = {
             'success': True,
@@ -915,30 +1095,41 @@ class GemsAPIClient:
             },
             'attendance': [],
             'todaysClasses': todays_classes,  # Use today's classes instead of full timetable
-            'timetable': self.normalize_timetable(raw_timetable)
+            'timetable': self.normalize_timetable(raw_timetable),
+            'gemsDiagnostic': {
+                'mobile_subject_count': mobile_subject_count,
+                'web_fallback_checked': web_fallback_checked,
+                'web_fallback_count': web_fallback_count,
+                'note': (
+                    'MITS GEMS currently returned 0 active subjects for this semester (between semesters or subjects not yet published on mitsims.in).'
+                    if len(attendance) == 0 else ''
+                )
+            }
         }
-        
+
         # Parse attendance
         total_attended = 0
         total_conducted = 0
         total_attended_with_tt = 0
         total_conducted_with_tt = 0
-        
+
         for subject in attendance:
-            attended = int(subject['attended'].strip())
-            conducted = int(subject['conducted'].strip())
-            percentage = float(subject['percentage'].strip())
-            
+            attended = int(float(str(subject.get('attended', 0)).strip() or 0))
+            conducted = int(float(str(subject.get('conducted', 0)).strip() or 0))
+            percentage = float(str(subject.get('percentage', 0)).replace('%', '').strip() or 0)
+            s_code = str(subject.get('code') or subject.get('subjectName') or '').strip()
+            s_name = str(subject.get('subjectName') or s_code).strip()
+
             result['attendance'].append({
-                'subjectName': subject['subjectName'],
-                'code': subject['code'],
+                'subjectName': s_name,
+                'code': s_code,
                 'attended': attended,
                 'conducted': conducted,
                 'percentage': percentage
             })
-            
+
             # Calculate totals
-            code = subject['code'].upper()
+            code = s_code.upper()
             if code not in ['TECHNICALTRAINING', 'APTITUDE', 'SOFTSKILLS']:
                 # Count for official attendance (without technical training)
                 total_attended += attended

@@ -1259,7 +1259,7 @@
                 if (!forceNetwork && parsedCreds.username) {
                     try {
                         const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
-                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance) {
+                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance?.length > 0) {
                             attendanceData = cached.data;
                             await renderDashboard();
                             return;
@@ -1276,7 +1276,7 @@
                 if (response.ok) {
                     attendanceData = await response.json();
                     try {
-                        if (parsedCreds.username) {
+                        if (parsedCreds.username && attendanceData?.attendance?.length > 0) {
                             sessionStorage.setItem('cachedGemsData', JSON.stringify({
                                 username: parsedCreds.username.toUpperCase(),
                                 ts: Date.now(),
@@ -2019,9 +2019,27 @@
         // Render subjects list
         function renderSubjects() {
             const subjectList = document.getElementById('subjectList');
-            const subjects = attendanceData.attendance;
+            const subjects = attendanceData.attendance || [];
             
             document.getElementById('subjectCount').textContent = `${subjects.length} subjects`;
+
+            if (subjects.length === 0) {
+                const diag = attendanceData.gemsDiagnostic || {};
+                const studentLabel = attendanceData.student?.name ? `${attendanceData.student.name} (${attendanceData.student.usn || ''})` : 'your account';
+                const note = diag.note || 'MITS GEMS portal returned 0 active subjects for the current semester (this normally happens between semesters before new courses are uploaded on mitsims.in).';
+                subjectList.innerHTML = `
+                    <div style="padding: 20px; border-radius: 14px; border: 1px dashed rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); text-align: center;">
+                        <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">ℹ️ Connected to GEMS as ${studentLabel} — 0 Active Subjects Found</div>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">${note}</p>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Checked Mobile GEMS API (${diag.mobile_subject_count ?? 0} subjects) &amp; Web Portal (${diag.web_fallback_count ?? 0} subjects).</div>
+                        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-primary" onclick="refreshData()" style="padding: 8px 14px; font-size: 12px;">🔄 Retry Live GEMS Fetch</button>
+                            <button type="button" class="btn btn-secondary" onclick="inspectModernSubjectDates('ALL')" style="padding: 8px 14px; font-size: 12px;">🗓️ Open Stored Dates &amp; Backup</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
             
             subjectList.innerHTML = subjects.map(subject => {
                 const percentage = subject.percentage;
