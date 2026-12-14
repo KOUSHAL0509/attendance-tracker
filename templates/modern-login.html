@@ -712,8 +712,8 @@
                         window.location.href = '/portal';
                     }, 150);
                 } else {
-                    // Invalid credentials
-                    const data = await response.json();
+                    // Show exact backend/GEMS error safely
+                    const data = await response.json().catch(() => ({}));
                     errorMessage.innerHTML = `⚠️ ${data.error || 'Invalid credentials. Please check your Student ID and Password.'}`;
                     errorMessage.classList.add('show');
                     

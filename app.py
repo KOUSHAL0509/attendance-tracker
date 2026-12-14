@@ -315,13 +315,13 @@ def api_gems_scrape():
     SECURED: Rate limited, input sanitized, session-based
     """
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         
-        # Sanitize inputs
-        username = sanitize_input(data.get('username', '').strip())
-        password = sanitize_input(data.get('password', '').strip())
+        # Sanitize username while preserving exact password characters
+        username = sanitize_input(str(data.get('username', '')).strip())
+        password = str(data.get('password', ''))
         
-        if not username or not password:
+        if not username or not password.strip():
             return jsonify({
                 'success': False,
                 'error': 'Username and password are required'
@@ -364,10 +364,19 @@ def api_gems_scrape():
             print(f"✅ Login successful for {username}")
             return jsonify(result), 200
         else:
-            print(f"❌ Login failed for {username}")
+            err_info = gems_client.get_last_error() if hasattr(gems_client, 'get_last_error') else {}
+            err_kind = err_info.get('kind', '')
+            err_msg = err_info.get('message', '')
+            print(f"❌ Login failed for {username}: kind={err_kind} msg={err_msg}")
+            if err_kind in ('network', 'attendance'):
+                return jsonify({
+                    'success': False,
+                    'error': err_msg or 'MITS GEMS portal is temporarily unreachable or busy. Please wait a few seconds and try again.'
+                }), 502
+            detail = f' ({err_msg})' if err_msg else ''
             return jsonify({
                 'success': False,
-                'error': 'Invalid credentials. Please check your username and password.\n\nCommon issues:\n• Wrong password\n• Caps Lock is ON\n• Extra spaces in username/password\n• Account locked (try GEMS app first)'
+                'error': f'Invalid credentials{detail}. Please check your username and password.\n\nCommon issues:\n• Wrong password\n• Caps Lock is ON\n• Extra spaces in username/password\n• Account locked (try GEMS app first)'
             }), 401
             
     except Exception as e:

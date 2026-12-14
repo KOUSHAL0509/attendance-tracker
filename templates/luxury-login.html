@@ -488,7 +488,7 @@
         async function handleLogin(event) {
             event.preventDefault();
 
-            const username = document.getElementById('username').value;
+            const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
             const submitBtn = document.getElementById('submitBtn');
             const btnText = document.getElementById('btnText');
@@ -526,8 +526,9 @@
                     // Success - redirect to portal
                     window.location.href = '/portal';
                 } else {
-                    // Invalid credentials
-                    errorMessage.textContent = 'Invalid credentials. Please check your Student ID and Password.';
+                    // Show exact backend/GEMS error message
+                    const errData = await response.json().catch(() => ({}));
+                    errorMessage.textContent = errData.error || 'Invalid credentials. Please check your Student ID and Password.';
                     errorMessage.classList.add('show');
                     
                     // Reset form

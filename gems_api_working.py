@@ -57,6 +57,43 @@ class GemsAPIClient:
         self._auth_cache = {}
         self._auth_lock = threading.Lock()
         self._login_exec_lock = threading.Lock()
+        self._thread_error = threading.local()
+
+    def _set_last_error(self, kind, message):
+        self._thread_error.info = {'kind': kind, 'message': str(message or '')}
+
+    def get_last_error(self):
+        return getattr(self._thread_error, 'info', {'kind': 'unknown', 'message': ''})
+
+    @staticmethod
+    def _parse_js_object(text):
+        """Parse GEMS unquoted-key / single-quoted JS-style dict responses safely without corrupting colons or quotes inside values."""
+        if not text or not str(text).strip():
+            return None
+        norm = re.sub(r'\s+', ' ', str(text)).strip()
+        py_text = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*[:=]\s*', r"\1'\2': ", norm)
+        py_text = re.sub(r'\bnull\b', 'None', py_text)
+        py_text = re.sub(r'\btrue\b', 'True', py_text)
+        py_text = re.sub(r'\bfalse\b', 'False', py_text)
+        for candidate in (py_text, sanitize_json_text(py_text)):
+            try:
+                parsed = ast.literal_eval(candidate)
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                pass
+
+        json_cand = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:\s*', r'\1"\2": ', norm)
+        json_cand = re.sub(r"'([^'\\]*(?:\\.[^'\\]*)*)'", lambda m: '"' + m.group(1).replace('"', '\\"') + '"', json_cand)
+        json_cand = re.sub(r',\s*([}\]])', r'\1', json_cand)
+        for candidate in (json_cand, sanitize_json_text(json_cand)):
+            try:
+                parsed = json.loads(candidate, strict=False)
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                pass
+        return None
 
     @staticmethod
     def _make_pooled_session():
@@ -74,16 +111,17 @@ class GemsAPIClient:
 
     def _invalidate_auth_cache(self, username, password):
         uname = str(username).strip().upper()
-        pw_hash = hashlib.sha256(str(password).strip().encode('utf-8')).hexdigest()
+        pw_hash = hashlib.sha256(str(password).encode('utf-8')).hexdigest()
+        pw_strip_hash = hashlib.sha256(str(password).strip().encode('utf-8')).hexdigest()
         login_obj = getattr(self.login, '__func__', self.login)
-        cache_key = (uname, pw_hash, id(login_obj))
         with self._auth_lock:
-            self._auth_cache.pop(cache_key, None)
+            self._auth_cache.pop((uname, pw_hash, id(login_obj)), None)
+            self._auth_cache.pop((uname, pw_strip_hash, id(login_obj)), None)
 
     def _login_for_task(self, username, password, task_session=None, ttl_seconds=600, force_refresh=False):
         """Return (student_details, cookies_dict) using a short-TTL auth cache to avoid redundant login round-trips."""
         uname = str(username).strip()
-        pw = str(password).strip()
+        pw = str(password)
         pw_hash = hashlib.sha256(pw.encode('utf-8')).hexdigest()
         login_obj = getattr(self.login, '__func__', self.login)
         cache_key = (uname.upper(), pw_hash, id(login_obj))
@@ -115,93 +153,101 @@ class GemsAPIClient:
                 }
             return details, cookies_dict
         return None, {}
-    
-    def login(self, username, password):
-        """
-        Login using the REAL GEMS API endpoint
-        Discovered from HAR file: Uses GET method, not POST!
-        """
-        print(f"🔐 Logging in as {username}...")
-        
-        # Exact endpoint from HAR file
+
+    def _attempt_login_request(self, username, password):
+        """Perform single GEMS studentAppLogin GET call cleanly and classify response."""
         url = f"{self.base_url}//studentAppLogin/studentLogin.action"
-        
-        # Clean username and password (remove whitespace)
-        username = str(username).strip()
-        password = str(password).strip()
-        
-        # Exact parameters from HAR file
         params = {
             'actionType': 'studentAppLogin',
             'personType': 'student',
             'userId': username,
             'password': password
         }
-        
-        try:
-            response = self.session.get(url, params=params, timeout=15)
-            # Set UTF-8 encoding to handle Telugu characters
-            response.encoding = 'utf-8'
-            print(f"Status: {response.status_code}")
-            
-            if response.status_code == 200:
-                # Response has single quotes and unquoted keys, need to handle
+        last_exc = None
+        for attempt in range(2):
+            try:
+                response = self.session.get(url, params=params, timeout=15)
+                response.encoding = 'utf-8'
+                print(f"Status: {response.status_code}")
+                if response.status_code != 200:
+                    print(f"❌ HTTP Error: {response.status_code}")
+                    self._set_last_error('network', f'GEMS portal returned HTTP {response.status_code}')
+                    if attempt == 0 and response.status_code >= 500:
+                        time.sleep(0.25)
+                        continue
+                    return None, ''
+
                 text = response.text
-                print(f"📄 Raw response: {text[:500]}")  # Debug: show raw response
-                
-                # Fix JavaScript-style JSON to proper JSON
-                # 1. Add quotes around unquoted keys
-                text = re.sub(r'(\w+)\s*:', r'"\1":', text)
-                # 2. Fix single quotes to double quotes  
-                text = text.replace("'", '"')
-                
-                # Try parsing - if control character error, sanitize and retry
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError as e:
-                    if 'control character' in str(e).lower():
-                        print("⚠️ Control character error - applying sanitization for 3rd year student data")
-                        text = sanitize_json_text(text)
-                        data = json.loads(text)
-                    else:
-                        raise
-                
-                if data.get('status') == 'success':
+                print(f"📄 Raw response: {text[:500]}")
+                data = self._parse_js_object(text)
+                if data is None:
+                    self._set_last_error('network', 'Unexpected response from GEMS login endpoint')
+                    return None, ''
+
+                if data.get('status') == 'success' and data.get('studentLoginDetails'):
                     details = data['studentLoginDetails'][0]
-                    print(f"✅ Login successful!")
-                    print(f"   Name: {details['name']}")
-                    print(f"   Student ID: {details['id']}")
-                    print(f"   Auth Token: {details['authToken'][:20]}...")
-                    return details
-                else:
-                    error_msg = data.get('message', 'Login failed')
-                    print(f"❌ Login failed: {data}")
-                    print(f"💡 Error message: {error_msg}")
-                    return None
-            else:
-                print(f"❌ HTTP Error: {response.status_code}")
-                print(f"Response: {response.text[:200]}")
+                    self._set_last_error('', '')
+                    return details, ''
+
+                error_msg = str(data.get('message') or 'Login failed').strip()
+                print(f"❌ Login failed: {data}")
+                print(f"💡 Error message: {error_msg}")
+                self._set_last_error('auth', error_msg)
+                return None, error_msg
+            except Exception as e:
+                last_exc = e
+                if attempt == 0:
+                    time.sleep(0.25)
+                    continue
+        self._set_last_error('network', f'GEMS portal unreachable: {last_exc}')
+        return None, ''
+
+    def login(self, username, password):
+        """
+        Login using the REAL GEMS API endpoint
+        Discovered from HAR file: Uses GET method, not POST!
+        """
+        print(f"🔐 Logging in as {username}...")
+        uname_clean = str(username).strip()
+        pw_raw = str(password)
+
+        # Build clean ordered candidates (exact first; uppercase USN / trimmed password fallbacks only on auth fail)
+        candidates = [(uname_clean, pw_raw)]
+        if uname_clean.upper() != uname_clean:
+            candidates.append((uname_clean.upper(), pw_raw))
+        pw_stripped = pw_raw.strip()
+        if pw_stripped and pw_stripped != pw_raw:
+            candidates.append((uname_clean, pw_stripped))
+            if uname_clean.upper() != uname_clean:
+                candidates.append((uname_clean.upper(), pw_stripped))
+
+        for idx, (cand_user, cand_pw) in enumerate(candidates):
+            details, err_msg = self._attempt_login_request(cand_user, cand_pw)
+            if details:
+                print("✅ Login successful!")
+                print(f"   Name: {details.get('name', '')}")
+                print(f"   Student ID: {details.get('id', '')}")
+                print(f"   Auth Token: {str(details.get('authToken', ''))[:20]}...")
+                return details
+            err_kind = self.get_last_error().get('kind')
+            if err_kind == 'network':
                 return None
-                
-        except Exception as e:
-            print(f"❌ Error: {e}")
-            import traceback
-            traceback.print_exc()
-            return None
-    
+            # Only retry uppercase / trimmed variants on auth fail
+        return None
+
     def get_attendance(self, student_details, session_obj=None):
         """
         Get attendance using the REAL GEMS API endpoint
         Discovered from HAR file
         """
         print(f"\n📊 Fetching attendance...")
-        
+
         student_id = student_details['id']
         auth_token = student_details['authToken']
-        
+
         # Exact endpoint from HAR file
         url = f"{self.base_url}//studentApp/getAttendanceDetails.action"
-        
+
         # Exact parameters from HAR file
         params = {
             'tkn': auth_token,
@@ -210,52 +256,41 @@ class GemsAPIClient:
             'actionType': 'attendanceDetails',
             'studentType': 'student'
         }
-        
+
         try:
             client = session_obj or self.session
             response = client.get(url, params=params, timeout=12)
-            # Set UTF-8 encoding to handle Telugu characters
             response.encoding = 'utf-8'
             print(f"Status: {response.status_code}")
-            
+
             if response.status_code == 200:
-                # Response uses JavaScript-style JSON (unquoted keys)
-                # Need more aggressive parsing
                 text = response.text
-                
-                # Save original for debugging
                 print(f"Raw response (first 500 chars): {text[:500]}")
-                
-                # Use regex to fix JavaScript JSON to proper JSON
-                # Add quotes around unquoted keys
-                text = re.sub(r'(\w+):', r'"\1":', text)
-                # Fix single quotes to double quotes  
-                text = text.replace("'", '"')
-                
-                # Try parsing - if it fails due to control characters, sanitize and retry
-                # (Issue affects some 3rd year students intermittently)
-                try:
-                    data = json.loads(text, strict=False)
-                except json.JSONDecodeError as e:
-                    if 'control character' in str(e).lower():
-                        print("⚠️ Control character error - applying sanitization for 3rd year student data")
-                        text = sanitize_json_text(text)
-                        data = json.loads(text, strict=False)
-                    else:
-                        raise  # Re-raise if it's a different error
-                
+
+                data = self._parse_js_object(text)
+                if data is None:
+                    self._set_last_error('attendance', 'Could not parse attendance payload from GEMS')
+                    print("❌ Failed to parse attendance response")
+                    return None
+
                 if data.get('status') == 'success':
-                    attendance_list = data['attendanceDetails']
+                    attendance_list = data.get('attendanceDetails')
+                    if attendance_list is None:
+                        attendance_list = []
                     print(f"✅ Found {len(attendance_list)} subjects!")
                     return attendance_list
                 else:
-                    print(f"❌ Failed to get attendance")
+                    msg = str(data.get('message') or 'Failed to get attendance')
+                    self._set_last_error('attendance', msg)
+                    print(f"❌ Failed to get attendance: {msg}")
                     return None
             else:
+                self._set_last_error('attendance', f'Attendance endpoint HTTP {response.status_code}')
                 print(f"❌ HTTP Error: {response.status_code}")
                 return None
-                
+
         except Exception as e:
+            self._set_last_error('attendance', f'Attendance fetch error: {e}')
             print(f"❌ Error: {e}")
             import traceback
             traceback.print_exc()
@@ -808,43 +843,65 @@ class GemsAPIClient:
         print("🚀 STARTING GEMS API SCRAPE (FAST PARALLEL METHOD)")
         print("=" * 70)
 
-        # Step 1: Login (uses 10-min token cache when repeated)
+        # Step 1: Login (uses short-TTL token cache, retries fresh login if cached token fails attendance fetch)
         req_session = self._make_pooled_session()
         student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session)
         if not student_details:
             req_session.close()
             return None
 
-        # Clone lightweight sessions so attendance, today's classes & timetable run concurrently
         today_session = self._make_pooled_session()
-        today_session.cookies.update(cookies_dict)
         tt_session = self._make_pooled_session()
-        tt_session.cookies.update(cookies_dict)
-
-        def _fetch_tt():
-            try:
-                return self.get_timetable(student_details, tt_session)
-            except TypeError:
-                return self.get_timetable(student_details)
-
         raw_timetable = None
+        todays_classes = []
+
+        def _fetch_tt(details_arg, sess_arg):
+            try:
+                return self.get_timetable(details_arg, sess_arg)
+            except TypeError:
+                return self.get_timetable(details_arg)
+
         try:
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            # Run attendance + today's classes concurrently first (never competing on getAttendanceDetails.action with timetable)
+            today_session.cookies.update(cookies_dict)
+            with ThreadPoolExecutor(max_workers=2) as pool:
                 fut_att = pool.submit(self.get_attendance, student_details, req_session)
                 fut_today = pool.submit(self.get_todays_classes, student_details, today_session)
-                fut_tt = pool.submit(_fetch_tt)
                 attendance = fut_att.result()
-                todays_classes = fut_today.result()
                 try:
-                    raw_timetable = fut_tt.result()
+                    todays_classes = fut_today.result() or []
                 except Exception:
-                    raw_timetable = None
+                    todays_classes = []
+
+            # If attendance failed on a cached session, invalidate cache and re-authenticate cleanly once
+            if attendance is None:
+                self._invalidate_auth_cache(username, password)
+                req_session.close()
+                req_session = self._make_pooled_session()
+                student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session, force_refresh=True)
+                if not student_details:
+                    return None
+                today_session.cookies.update(cookies_dict)
+                attendance = self.get_attendance(student_details, req_session)
+                if attendance is None:
+                    return None
+                try:
+                    todays_classes = self.get_todays_classes(student_details, today_session) or []
+                except Exception:
+                    todays_classes = []
+
+            # Fetch weekly timetable separately so Struts2 never drops attendanceDetails
+            tt_session.cookies.update(cookies_dict)
+            try:
+                raw_timetable = _fetch_tt(student_details, tt_session)
+            except Exception:
+                raw_timetable = None
         finally:
             req_session.close()
             today_session.close()
             tt_session.close()
 
-        if not attendance:
+        if attendance is None:
             return None
 
         # Format result
