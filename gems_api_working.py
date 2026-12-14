@@ -483,6 +483,7 @@ class GemsAPIClient:
         absent_records = []
         permission_records = []
         present_records = []
+        schedule_by_date = {}
         days_with_schedule = 0
         days_with_faculty_marks = 0
         scanned_actual = 0
@@ -575,6 +576,7 @@ class GemsAPIClient:
                             days_with_schedule += 1
                             wave_has_schedule = True
                             found_active_schedule = True
+                            day_slots = []
                             for cls in classes:
                                 raw_val = None
                                 for k in ('status', 'attStatus', 'attendanceStatus', 'statusFlag', 'att_status', 'presentStatus', 'attendance', 'statusName', 'leaveStatus'):
@@ -584,6 +586,17 @@ class GemsAPIClient:
                                         break
                                 st = str(raw_val if raw_val is not None else 'NC').strip().upper()
                                 raw_statuses_seen.add(st)
+                                c_code = str(cls.get('code') or cls.get('subjectCode') or '').strip()
+                                if c_code:
+                                    day_slots.append({
+                                        'subject_code': c_code,
+                                        'subject_name': str(cls.get('subjectName') or cls.get('subject') or c_code).strip(),
+                                        'time': str(cls.get('time') or cls.get('periodTime') or '').strip(),
+                                        'faculty': str(cls.get('facultyName') or cls.get('faculty') or '').strip(),
+                                        'status': st
+                                    })
+                            if day_slots:
+                                schedule_by_date[iso_date] = day_slots
                         abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
                         if abs_r or perm_r or pres_r:
                             days_with_faculty_marks += 1
@@ -633,7 +646,8 @@ class GemsAPIClient:
             'present_classes_found': len(present_records),
             'present_dates': present_records,
             'absent_dates': absent_records,
-            'permission_dates': permission_records
+            'permission_dates': permission_records,
+            'schedule_by_date': schedule_by_date
         }
 
     def get_todays_classes(self, student_details, session_obj=None):
@@ -693,18 +707,47 @@ class GemsAPIClient:
             traceback.print_exc()
             return []
     
-    def get_timetable(self, student_details):
+    @staticmethod
+    def normalize_timetable(raw_timetable):
+        """Normalize GEMS TimeTableDetails into {DayName: [{time, subject_code, subject_name, faculty, room}]}."""
+        normalized = {}
+        items = raw_timetable if isinstance(raw_timetable, list) else ([raw_timetable] if isinstance(raw_timetable, dict) else [])
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            for day_name, periods in entry.items():
+                d_key = str(day_name or '').strip().capitalize()
+                if not d_key or not isinstance(periods, list):
+                    continue
+                cleaned_periods = []
+                for p in periods:
+                    if not isinstance(p, dict):
+                        continue
+                    code = str(p.get('code') or p.get('subjectCode') or '').strip()
+                    name = str(p.get('subjectName') or p.get('subject') or code).strip()
+                    if not code and not name:
+                        continue
+                    cleaned_periods.append({
+                        'time': str(p.get('time') or '').strip(),
+                        'subject_code': code or name,
+                        'subject_name': name,
+                        'faculty': str(p.get('facultyName') or p.get('faculty') or '').strip(),
+                        'room': str(p.get('RoomNo') or p.get('roomNo') or '').strip()
+                    })
+                if cleaned_periods:
+                    normalized[d_key] = cleaned_periods
+        return normalized
+
+    def get_timetable(self, student_details, session_obj=None):
         """
-        Get timetable using the REAL GEMS API endpoint
+        Get weekly timetable using the REAL GEMS API endpoint (handles key='val' and unquoted keys).
         """
         print(f"\n🗓️  Fetching timetable...")
-        
+
         student_id = student_details['id']
         auth_token = student_details['authToken']
-        
-        # Same endpoint, different action type
+
         url = f"{self.base_url}//studentApp/getAttendanceDetails.action"
-        
         params = {
             'tkn': auth_token,
             'stdnt.id': student_id,
@@ -712,65 +755,59 @@ class GemsAPIClient:
             'actionType': 'timeTableDetails',
             'studentType': 'student'
         }
-        
+
         try:
-            response = self.session.get(url, params=params, timeout=15)
+            client = session_obj or self.session
+            response = client.get(url, params=params, timeout=12)
             response.encoding = 'utf-8'
-            
+
             if response.status_code == 200:
                 text = response.text
-                print(f"📄 Timetable raw (first 1500 chars): {text[:1500]}")
-                
-                # GEMS uses mixed syntax: key='value' and key:'value'
-                # Convert ALL to key:'value' format first
-                text = re.sub(r"(\w+)='", r"\1:'", text)  # key='value' → key:'value'
-                text = re.sub(r'(\w+)="', r'\1:"', text)  # key="value" → key:"value"
-                text = re.sub(r'(\w+)\s*:', r'\1:', text)  # remove spaces before :
-                
+                norm = re.sub(r'\s+', ' ', text).strip()
+                norm = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*=\s*', r"\1'\2': ", norm)
+                norm = re.sub(r'([{\[,]\s*)([A-Za-z_]\w*)\s*:\s*', r"\1'\2': ", norm)
+                norm = re.sub(r'\bnull\b', 'None', norm)
+                norm = re.sub(r'\btrue\b', 'True', norm)
+                norm = re.sub(r'\bfalse\b', 'False', norm)
+
+                data = None
                 try:
-                    # Now try ast.literal_eval (Python dict format)
-                    data = ast.literal_eval(text)
-                    print(f"✅ Parsed with ast.literal_eval!")
-                except Exception as e:
-                    print(f"⚠️ ast failed: {e}")
-                    # Last resort: convert to JSON
-                    text = re.sub(r'(\w+):', r'"\1":', text)
-                    text = text.replace("'", '"')
-                    
-                    # Try parsing - if control character error, sanitize and retry
+                    data = ast.literal_eval(norm)
+                except Exception:
                     try:
-                        data = json.loads(text)
-                    except json.JSONDecodeError as e2:
-                        if 'control character' in str(e2).lower():
-                            print("⚠️ Control character error - applying sanitization for 3rd year student data")
-                            text = sanitize_json_text(text)
-                            data = json.loads(text)
-                        else:
-                            raise
-                
-                if data.get('status') == 'success':
-                    timetable = data['TimeTableDetails']
+                        sanitized = sanitize_json_text(norm)
+                        data = ast.literal_eval(sanitized)
+                    except Exception:
+                        try:
+                            json_txt = norm.replace("'", '"')
+                            json_txt = re.sub(r',\s*([}\]])', r'\1', json_txt)
+                            data = json.loads(json_txt, strict=False)
+                        except Exception as e2:
+                            print(f"⚠️ Timetable parse failed: {e2}")
+                            return None
+
+                if isinstance(data, dict) and data.get('status') == 'success':
+                    timetable = data.get('TimeTableDetails')
                     print(f"✅ Timetable retrieved!")
                     return timetable
-                else:
-                    print(f"❌ Failed to get timetable")
-                    return None
+                print(f"❌ Failed to get timetable")
+                return None
             else:
                 print(f"❌ HTTP Error: {response.status_code}")
                 return None
-                
+
         except Exception as e:
             print(f"❌ Error: {e}")
             return None
-    
+
     def scrape_full_data(self, username, password):
         """
-        Complete scraping: Cached Login + Parallel Attendance & Today's Classes
+        Complete scraping: Cached Login + Parallel Attendance, Today's Classes & Weekly Timetable
         """
         print("=" * 70)
         print("🚀 STARTING GEMS API SCRAPE (FAST PARALLEL METHOD)")
         print("=" * 70)
-        
+
         # Step 1: Login (uses 10-min token cache when repeated)
         req_session = self._make_pooled_session()
         student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session)
@@ -778,23 +815,38 @@ class GemsAPIClient:
             req_session.close()
             return None
 
-        # Clone lightweight session with same cookies so attendance + today's classes run concurrently
+        # Clone lightweight sessions so attendance, today's classes & timetable run concurrently
         today_session = self._make_pooled_session()
         today_session.cookies.update(cookies_dict)
+        tt_session = self._make_pooled_session()
+        tt_session.cookies.update(cookies_dict)
 
+        def _fetch_tt():
+            try:
+                return self.get_timetable(student_details, tt_session)
+            except TypeError:
+                return self.get_timetable(student_details)
+
+        raw_timetable = None
         try:
-            with ThreadPoolExecutor(max_workers=2) as pool:
+            with ThreadPoolExecutor(max_workers=3) as pool:
                 fut_att = pool.submit(self.get_attendance, student_details, req_session)
                 fut_today = pool.submit(self.get_todays_classes, student_details, today_session)
+                fut_tt = pool.submit(_fetch_tt)
                 attendance = fut_att.result()
                 todays_classes = fut_today.result()
+                try:
+                    raw_timetable = fut_tt.result()
+                except Exception:
+                    raw_timetable = None
         finally:
             req_session.close()
             today_session.close()
+            tt_session.close()
 
         if not attendance:
             return None
-        
+
         # Format result
         result = {
             'success': True,
@@ -805,7 +857,8 @@ class GemsAPIClient:
                 'email': student_details['email']
             },
             'attendance': [],
-            'todaysClasses': todays_classes  # Use today's classes instead of full timetable
+            'todaysClasses': todays_classes,  # Use today's classes instead of full timetable
+            'timetable': self.normalize_timetable(raw_timetable)
         }
         
         # Parse attendance

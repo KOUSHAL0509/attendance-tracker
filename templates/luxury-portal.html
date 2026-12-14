@@ -3851,6 +3851,146 @@
             document.getElementById('subjectTabDates').style.display = tabName === 'dates' ? 'block' : 'none';
             document.getElementById('subjectTabPresents').style.display = tabName === 'presents' ? 'block' : 'none';
             document.getElementById('subjectTabTimeline').style.display = tabName === 'timeline' ? 'block' : 'none';
+            const pastTab = document.getElementById('subjectTabPastClasses');
+            if (pastTab) pastTab.style.display = tabName === 'past_classes' ? 'block' : 'none';
+            if (tabName === 'past_classes') loadLuxuryPastClassesTab();
+        }
+
+        async function loadLuxuryPastClassesTab() {
+            const code = activeSubjectCodeInModal || 'ALL';
+            const listEl = document.getElementById('luxuryPastClassesList');
+            const statusEl = document.getElementById('luxuryPastClassesMeta');
+            const filterVal = document.getElementById('luxuryPastClassesFilter')?.value || 'all';
+            if (!listEl) return;
+            listEl.innerHTML = '<div class="empty-dates-box">⏳ Loading past scheduled classes from your GEMS timetable &amp; daily schedule...</div>';
+
+            try {
+                const res = await fetch(`/api/past-classes?user_id=${encodeURIComponent(getStudentUserId())}&subject_code=${encodeURIComponent(code)}&days_back=120`);
+                const data = await res.json();
+                window._luxuryPastClassSlots = data.slots || [];
+
+                const missedTotal = getLuxurySubjectMissedCount(code);
+                const datedAbs = code === 'ALL'
+                    ? (data.reconciliation?.overall?.total_dated_absents || 0)
+                    : (data.reconciliation?.subject?.dated_absent_count || 0);
+                const remaining = Math.max(0, missedTotal - datedAbs);
+
+                if (statusEl) {
+                    statusEl.innerHTML = data.has_timetable || data.has_past_schedule
+                        ? `GEMS Total Missed: <strong>${missedTotal}</strong> • Stored Absent Dates: <strong>${datedAbs}</strong> • Remaining to Tag: <strong>${remaining}</strong> (${data.total_slots} scheduled classes loaded)`
+                        : 'No stored GEMS weekly timetable yet. Click <strong>Refresh</strong> or <strong>Scan GEMS History</strong> to fetch your class schedule.';
+                }
+
+                const filtered = filterVal === 'unmarked'
+                    ? (data.slots || []).filter(s => s.status === 'unmarked')
+                    : (data.slots || []);
+
+                if (!filtered.length) {
+                    listEl.innerHTML = `<div class="empty-dates-box">${filterVal === 'unmarked' ? 'All loaded past class slots are already tagged!' : 'No past scheduled class slots found for this selection.'}</div>`;
+                    return;
+                }
+
+                const renderedSlots = filtered.slice(0, 150);
+                window._luxuryRenderedPastSlots = renderedSlots;
+
+                listEl.innerHTML = renderedSlots.map((sl, idx) => {
+                    const slotKey = `${sl.date}|${sl.subject_code}|${sl.time}`;
+                    const stBadge = sl.status === 'absent'
+                        ? '<span class="date-tag absent">📕 ABSENT</span>'
+                        : sl.status === 'permission'
+                            ? '<span class="date-tag permission">🛡️ PERMISSION</span>'
+                            : sl.status === 'present'
+                                ? '<span class="date-tag covered">✅ PRESENT</span>'
+                                : '<span style="font-size:10px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--text-muted);">UNMARKED</span>';
+                    return `
+                        <div class="date-item-card" data-slot-key="${slotKey}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                            <div style="flex:1;min-width:210px;">
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                                    ${stBadge}
+                                    <strong style="font-size:13px;">${sl.day}</strong>
+                                    ${sl.time ? `<span style="font-size:11px;color:var(--text-muted);">⏰ ${sl.time}</span>` : ''}
+                                </div>
+                                <div style="font-size:13px;font-weight:700;color:var(--text-primary);">${sl.subject_name} (${sl.subject_code})</div>
+                                <div style="font-size:11px;color:var(--text-muted);">${sl.faculty ? '👨‍🏫 ' + sl.faculty + ' • ' : ''}${sl.reason || (sl.schedule_source === 'gems_day' ? 'GEMS Daily Class' : 'GEMS Weekly Timetable')}</div>
+                            </div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                <button type="button" onclick="markLuxuryPastClassSlot('absent', ${idx})" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
+                                <button type="button" onclick="markLuxuryPastClassSlot('permission', ${idx})" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.16);color:#93c5fd;font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
+                                <button type="button" onclick="markLuxuryPastClassSlot('present', ${idx})" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#6ee7b7;font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
+                                ${sl.status !== 'unmarked' ? `<button type="button" onclick="markLuxuryPastClassSlot('clear', ${idx})" style="padding:6px 8px;border-radius:8px;border:1px solid var(--glass-border);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;" title="Clear status">✕</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) {
+                listEl.innerHTML = '<div class="empty-dates-box">Could not load past classes right now.</div>';
+            }
+        }
+
+        async function markLuxuryPastClassSlot(action, slotIdxOrObj) {
+            const slotObj = typeof slotIdxOrObj === 'number'
+                ? (window._luxuryRenderedPastSlots || [])[slotIdxOrObj]
+                : slotIdxOrObj;
+            if (!slotObj) return;
+            const reason = document.getElementById('luxuryPastClassReason')?.value?.trim() || '';
+            const permType = document.getElementById('luxuryPastClassPermType')?.value || 'On-Duty (OD)';
+            const res = await fetch('/api/past-classes/mark', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getStudentUserId(),
+                    action,
+                    reason,
+                    permission_type: permType,
+                    items: [slotObj]
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                await refreshDatesOverview();
+                await loadSubjectDatesModalData();
+                await loadLuxuryPastClassesTab();
+            } else {
+                alert(data.error || 'Could not update past class date');
+            }
+        }
+
+        async function exportLuxuryDatesBackup() {
+            const uid = getStudentUserId();
+            const res = await fetch(`/api/dates/export?user_id=${encodeURIComponent(uid)}`);
+            const payload = await res.json();
+            if (!payload.success) { alert('Export failed'); return; }
+            const blob = new Blob([JSON.stringify(payload.data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `attendance_dates_${uid}_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        async function importLuxuryDatesBackup(inputEl) {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                const res = await fetch('/api/dates/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: getStudentUserId(), data: parsed })
+                });
+                const out = await res.json();
+                if (out.success) {
+                    await refreshDatesOverview();
+                    await loadSubjectDatesModalData();
+                    await loadLuxuryPastClassesTab();
+                    alert(`Restored ${out.absent_count || 0} absent & ${out.permission_count || 0} permission dates!`);
+                } else {
+                    alert(out.error || 'Restore failed');
+                }
+            } catch (e) {
+                alert('Invalid backup JSON file.');
+            } finally {
+                inputEl.value = '';
+            }
         }
 
         async function loadSubjectDatesModalData() {
@@ -3909,7 +4049,10 @@
                     const syncNote = syncMeta?.start_date
                         ? `<br><small>Scanned GEMS ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
                         : '';
-                    absListEl.innerHTML = `<div class="empty-dates-box" style="border-color: rgba(239,68,68,0.4); color: var(--text-primary);"><strong>${subjMissedTotal} class(es) missed in GEMS totals</strong>${code === 'ALL' ? '' : ` for ${code}`}, without date-wise tags exposed by GEMS for earlier periods.${syncNote}<br><small>Future logins/refreshes automatically log the exact absent date whenever counts change.</small></div>`;
+                    absListEl.innerHTML = `<div class="empty-dates-box" style="border-color: rgba(239,68,68,0.4); color: var(--text-primary);">
+                        <strong>${subjMissedTotal} class(es) missed in GEMS totals</strong>${code === 'ALL' ? '' : ` for ${code}`}.${syncNote}
+                        <br><button type="button" onclick="switchSubjectDatesTab('past_classes', document.getElementById('luxuryPastClassesTabBtn'))" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ Pick &amp; Store Dates from Past Classes</button>
+                    </div>`;
                 } else {
                     absListEl.innerHTML = `<div class="empty-dates-box">0 absent dates or missed classes recorded for ${code === 'ALL' ? 'any subject' : code}.</div>`;
                 }
@@ -4326,6 +4469,9 @@
                     <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('dates', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;">
                         📕 Absent & 🛡️ Permission Dates
                     </button>
+                    <button type="button" class="subject-dates-tab-btn" id="luxuryPastClassesTabBtn" onclick="switchSubjectDatesTab('past_classes', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
+                        🗓️ Past Classes Register
+                    </button>
                     <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('presents', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
                         ✅ Faculty Present Dates
                     </button>
@@ -4346,6 +4492,29 @@
                             <div id="subjectPermissionsColumnList"></div>
                         </div>
                     </div>
+                </div>
+
+                <!-- Tab 1B: Past Classes Schedule Register -->
+                <div id="subjectTabPastClasses" style="display: none;">
+                    <div class="dates-form-card" style="margin-bottom: 12px;">
+                        <div id="luxuryPastClassesMeta" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;">Loading past class schedule...</div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                            <select id="luxuryPastClassesFilter" class="dates-input" onchange="loadLuxuryPastClassesTab()" style="max-width: 170px;">
+                                <option value="all">All Past Classes</option>
+                                <option value="unmarked">Unmarked Only</option>
+                            </select>
+                            <select id="luxuryPastClassPermType" class="dates-input" style="max-width: 170px;">
+                                <option value="On-Duty (OD)">On-Duty (OD)</option>
+                                <option value="Medical Leave">Medical Leave</option>
+                                <option value="Event / Hackathon">Event / Hackathon</option>
+                                <option value="Permission">Other Permission</option>
+                            </select>
+                            <input type="text" id="luxuryPastClassReason" class="dates-input" placeholder="Optional reason / note (e.g. Fever, Event OD)" style="flex: 1; min-width: 180px;">
+                            <button type="button" onclick="exportLuxuryDatesBackup()" style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-primary); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer;">💾 Export</button>
+                            <label style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--bg-primary); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer; margin: 0;">📂 Import<input type="file" accept=".json,application/json" style="display:none;" onchange="importLuxuryDatesBackup(this)"></label>
+                        </div>
+                    </div>
+                    <div id="luxuryPastClassesList" style="display: flex; flex-direction: column; gap: 8px;"></div>
                 </div>
 
                 <!-- Tab 2: Present Dates -->

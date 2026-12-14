@@ -1782,7 +1782,164 @@
                 modal.setAttribute('data-active-code', code || 'ALL');
                 modal.style.display = 'flex';
                 modal.classList.remove('hidden');
+                switchModernModalTab('timeline');
                 await loadModernModalSubjectDates(code || 'ALL');
+            }
+        }
+
+        function switchModernModalTab(tabName) {
+            const tlPane = document.getElementById('modModalSubjTimeline');
+            const pcPane = document.getElementById('modModalPastClassesPane');
+            const tlBtn = document.getElementById('modModalTabTimelineBtn');
+            const pcBtn = document.getElementById('modModalTabPastBtn');
+            if (tlPane) tlPane.style.display = tabName === 'timeline' ? 'flex' : 'none';
+            if (pcPane) pcPane.style.display = tabName === 'past_classes' ? 'block' : 'none';
+            if (tlBtn) tlBtn.style.background = tabName === 'timeline' ? 'rgba(59,130,246,0.28)' : 'transparent';
+            if (pcBtn) pcBtn.style.background = tabName === 'past_classes' ? 'rgba(59,130,246,0.28)' : 'transparent';
+            if (tabName === 'past_classes') {
+                const modal = document.getElementById('modernSubjectDatesModal');
+                const code = modal?.getAttribute('data-active-code') || 'ALL';
+                loadModernModalPastClasses(code);
+            }
+        }
+
+        async function loadModernModalPastClasses(subjectCode) {
+            const code = subjectCode || 'ALL';
+            const listEl = document.getElementById('modModalPastClassesList');
+            const metaEl = document.getElementById('modModalPastClassesMeta');
+            const filterVal = document.getElementById('modModalPastFilter')?.value || 'all';
+            if (!listEl) return;
+            listEl.innerHTML = '<p style="text-align:center;color:var(--text-secondary);padding:16px;">⏳ Loading scheduled past class dates...</p>';
+
+            try {
+                const res = await fetch(`/api/past-classes?user_id=${encodeURIComponent(getModernUserId())}&subject_code=${encodeURIComponent(code)}&days_back=120`);
+                const data = await res.json();
+                const missedTotal = getModernSubjectMissedCount(code);
+                const datedAbs = code === 'ALL'
+                    ? (data.reconciliation?.overall?.total_dated_absents || 0)
+                    : (data.reconciliation?.subject?.dated_absent_count || 0);
+                const remaining = Math.max(0, missedTotal - datedAbs);
+
+                if (metaEl) {
+                    metaEl.innerHTML = (data.has_timetable || data.has_past_schedule)
+                        ? `GEMS Total Missed: <strong>${missedTotal}</strong> • Stored Absent Dates: <strong>${datedAbs}</strong> • Remaining to Tag: <strong>${remaining}</strong> (${data.total_slots} scheduled classes)`
+                        : 'No stored GEMS weekly timetable yet. Refresh or Sync Full Semester first to load your class schedule.';
+                }
+
+                const filtered = filterVal === 'unmarked'
+                    ? (data.slots || []).filter(s => s.status === 'unmarked')
+                    : (data.slots || []);
+
+                if (!filtered.length) {
+                    listEl.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:16px;">${filterVal === 'unmarked' ? 'All past class slots are already tagged!' : 'No scheduled past classes found for this subject yet.'}</p>`;
+                    return;
+                }
+
+                const renderedModSlots = filtered.slice(0, 150);
+                window._modRenderedPastSlots = renderedModSlots;
+
+                listEl.innerHTML = renderedModSlots.map((sl, idx) => {
+                    const badge = sl.status === 'absent'
+                        ? '<span class="date-pill absent">ABSENT</span>'
+                        : sl.status === 'permission'
+                            ? '<span class="date-pill perm">PERMISSION</span>'
+                            : sl.status === 'present'
+                                ? '<span class="date-pill present">PRESENT</span>'
+                                : '<span style="font-size:10px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--text-muted);">UNMARKED</span>';
+                    return `
+                        <div class="date-record-card" style="flex-wrap:wrap;gap:8px;">
+                            <div style="flex:1;min-width:200px;">
+                                ${badge}
+                                <strong style="font-size:12px;margin-left:6px;">${sl.day}</strong>
+                                ${sl.time ? `<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">⏰ ${sl.time}</span>` : ''}
+                                <div style="font-size:13px;font-weight:600;margin-top:4px;">${sl.subject_name} (${sl.subject_code})</div>
+                                <div style="font-size:11px;color:var(--text-muted);">${sl.faculty ? '👨‍🏫 ' + sl.faculty + ' • ' : ''}${sl.reason || (sl.schedule_source === 'gems_day' ? 'GEMS Daily Class' : 'Weekly Timetable')}</div>
+                            </div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                <button type="button" onclick="markModernPastClassSlot('absent', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
+                                <button type="button" onclick="markModernPastClassSlot('permission', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.16);color:#93c5fd;font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
+                                <button type="button" onclick="markModernPastClassSlot('present', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#6ee7b7;font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
+                                ${sl.status !== 'unmarked' ? `<button type="button" onclick="markModernPastClassSlot('clear', ${idx})" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border-color);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;">✕</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) {
+                listEl.innerHTML = '<p style="text-align:center;color:#f87171;padding:16px;">Could not load past scheduled classes.</p>';
+            }
+        }
+
+        async function markModernPastClassSlot(action, slotIdxOrObj) {
+            const slotObj = typeof slotIdxOrObj === 'number'
+                ? (window._modRenderedPastSlots || [])[slotIdxOrObj]
+                : slotIdxOrObj;
+            if (!slotObj) return;
+            const reason = document.getElementById('modModalPastReason')?.value?.trim() || '';
+            const permType = document.getElementById('modModalPastPermType')?.value || 'On-Duty (OD)';
+            const res = await fetch('/api/past-classes/mark', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: getModernUserId(),
+                    action,
+                    reason,
+                    permission_type: permType,
+                    items: [slotObj]
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                cachedModernAllDates = data;
+                await loadModernPermissions(false);
+                await loadModernSubjectDates(false);
+                await refreshModernAllSubjectBadges(false);
+                const code = document.getElementById('modernSubjectDatesModal')?.getAttribute('data-active-code') || 'ALL';
+                await loadModernModalSubjectDates(code);
+                await loadModernModalPastClasses(code);
+            } else {
+                alert(data.error || 'Could not save past class status');
+            }
+        }
+
+        async function exportModernDatesBackup() {
+            const uid = getModernUserId();
+            const res = await fetch(`/api/dates/export?user_id=${encodeURIComponent(uid)}`);
+            const payload = await res.json();
+            if (!payload.success) { alert('Export failed'); return; }
+            const blob = new Blob([JSON.stringify(payload.data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `attendance_dates_${uid}_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        async function importModernDatesBackup(inputEl) {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                const res = await fetch('/api/dates/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: getModernUserId(), data: parsed })
+                });
+                const out = await res.json();
+                if (out.success) {
+                    cachedModernAllDates = out;
+                    await loadModernPermissions(false);
+                    await loadModernSubjectDates(false);
+                    await refreshModernAllSubjectBadges(false);
+                    const code = document.getElementById('modernSubjectDatesModal')?.getAttribute('data-active-code') || 'ALL';
+                    await loadModernModalSubjectDates(code);
+                    await loadModernModalPastClasses(code);
+                    alert(`Restored ${out.absent_count || 0} absent & ${out.permission_count || 0} permission dates!`);
+                } else {
+                    alert(out.error || 'Restore failed');
+                }
+            } catch (e) {
+                alert('Invalid backup JSON file.');
+            } finally {
+                inputEl.value = '';
             }
         }
 
@@ -1836,7 +1993,7 @@
                     ? `<br><small>Synced ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days; ${syncMeta.days_with_faculty_marks || 0} with faculty P/A/OD marks${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
                     : '<br><small>Click "Re-Scan Full Semester (180 Days)" to fetch semester dates from GEMS.</small>';
                 const missedMsg = missedTotal > 0
-                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), but GEMS did not return historical date tags for earlier periods.${diag}`
+                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), without historical date tags in GEMS.${diag}<br><button type="button" onclick="switchModernModalTab('past_classes')" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ Pick &amp; Store Dates from Past Classes</button>`
                     : `No absent, permission, or faculty-present dates found for ${code} yet.${diag}`;
                 bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">${missedMsg}</div>`;
                 return;
@@ -2180,10 +2337,32 @@
             </div>
             <div id="modModalSubjStats" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;"></div>
             <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12px; color: var(--text-muted);">🏫 Synced directly from GEMS Faculty Attendance</span>
+                <div style="display: flex; gap: 6px; background: rgba(255,255,255,0.04); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
+                    <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(59,130,246,0.28); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
+                    <button type="button" id="modModalTabPastBtn" onclick="switchModernModalTab('past_classes')" style="padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 700; cursor: pointer;">🗓️ Past Classes Register</button>
+                </div>
                 <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" style="padding: 8px 14px; font-size: 12px;">🔄 Re-Scan Full Semester (180 Days)</button>
             </div>
             <div id="modModalSubjTimeline" style="display: flex; flex-direction: column; gap: 8px;"></div>
+            <div id="modModalPastClassesPane" style="display: none;">
+                <div id="modModalPastClassesMeta" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <select id="modModalPastFilter" class="dates-input" onchange="loadModernModalPastClasses(document.getElementById('modernSubjectDatesModal')?.getAttribute('data-active-code') || 'ALL')" style="max-width: 160px;">
+                        <option value="all">All Past Classes</option>
+                        <option value="unmarked">Unmarked Only</option>
+                    </select>
+                    <select id="modModalPastPermType" class="dates-input" style="max-width: 160px;">
+                        <option value="On-Duty (OD)">On-Duty (OD)</option>
+                        <option value="Medical Leave">Medical Leave</option>
+                        <option value="Event / Hackathon">Event / Hackathon</option>
+                        <option value="Permission">Permission</option>
+                    </select>
+                    <input type="text" id="modModalPastReason" class="dates-input" placeholder="Optional reason / note (e.g. Fever, Event OD)" style="flex: 1; min-width: 180px;">
+                    <button type="button" onclick="exportModernDatesBackup()" style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.06); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer;">💾 Export</button>
+                    <label style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.06); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer; margin: 0;">📂 Import<input type="file" accept=".json,application/json" style="display:none;" onchange="importModernDatesBackup(this)"></label>
+                </div>
+                <div id="modModalPastClassesList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+            </div>
         </div>
     </div>
 

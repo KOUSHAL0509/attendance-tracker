@@ -347,13 +347,16 @@ def api_gems_scrape():
             session['authenticated'] = True
             session['login_time'] = datetime.now().isoformat()
 
-            # Sync today's faculty P/A/Permission statuses directly from GEMS todaysClasses
+            # Sync today's faculty P/A/Permission statuses directly from GEMS todaysClasses, then snapshot totals + timetable
             student_uid = result.get('student', {}).get('usn') or username
-            result['snapshotSummary'] = record_gems_attendance_snapshot(
-                student_uid, result.get('attendance', [])
-            )
             result['dateSummary'] = sync_todays_classes_from_gems(
                 student_uid, result.get('todaysClasses', [])
+            )
+            result['snapshotSummary'] = record_gems_attendance_snapshot(
+                student_uid,
+                result.get('attendance', []),
+                timetable=result.get('timetable'),
+                todays_classes=result.get('todaysClasses', [])
             )
 
             # Enhance with AI features
