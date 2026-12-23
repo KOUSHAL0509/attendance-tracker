@@ -1574,10 +1574,6 @@
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
             const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
-            const storageInfo = allData?.storage_info || lastGemsSyncStats?.storage_info || null;
-            const storageNote = storageInfo
-                ? `<div style="margin-top:4px;font-size:11px;color:${storageInfo.persistent_across_deploys ? '#34d399' : '#fbbf24'};">${storageInfo.persistent_across_deploys ? '☁️' : '💾'} Storage: ${storageInfo.label}</div>`
-                : '';
             const rangeMeta = syncMeta && syncMeta.start_date
                 ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} class days checked${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''})</div>`
                 : '';
@@ -1592,7 +1588,7 @@
             if (isModernGemsSyncing && datedAbsents === 0 && (data.permission_count || 0) === 0) {
                 summaryEl.innerHTML = `⏳ <strong>Scanning full semester dates from GEMS Portal...</strong>${gemsMissed > 0 ? ` (GEMS reports ${gemsMissed} total missed class(es))` : ''}`;
             } else {
-                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}${storageNote}`;
+                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}`;
             }
 
             const timeline = data.timeline || [];
