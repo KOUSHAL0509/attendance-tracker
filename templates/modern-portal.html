@@ -1217,12 +1217,6 @@
 
         // Initialize on page load
         window.addEventListener('load', async () => {
-            const todayIso = new Date().toISOString().split('T')[0];
-            const pd = document.getElementById('modPermDate');
-            const ad = document.getElementById('modAbsentDate');
-            if (pd) pd.value = todayIso;
-            if (ad) ad.value = todayIso;
-
             // Apply saved theme & text size
             applyModernAccessibilityPrefs();
 
@@ -1401,13 +1395,79 @@
             return Number(cachedModernAllDates?.reconciliation?.by_subject?.[code]?.gems_missed_classes || 0);
         }
 
+        function _getModernMirrorKey(uid) {
+            return `attendanceDatesMirror_${String(uid || 'default_student').trim().toUpperCase()}`;
+        }
+
+        function _hasUsefulStoredDates(data) {
+            if (!data) return false;
+            return (data.absent_count || 0) > 0
+                || (data.permission_count || 0) > 0
+                || (data.present_count || 0) > 0
+                || Object.keys(data.reconciliation?.by_subject || {}).length > 0;
+        }
+
+        async function saveModernMirrorToBrowser(uid) {
+            const normUid = String(uid || getModernUserId() || '').trim();
+            if (!normUid || normUid.toUpperCase() === 'DEMO_STUDENT') return;
+            try {
+                const res = await fetch(`/api/dates/export?user_id=${encodeURIComponent(normUid)}`);
+                if (!res.ok) return;
+                const exp = await res.json();
+                const b = exp?.data;
+                if (!exp.success || !b) return;
+                const hasData = (b.absents?.length || 0) > 0
+                    || (b.permissions?.length || 0) > 0
+                    || (b.presents?.length || 0) > 0
+                    || Object.keys(b.last_snapshot || {}).length > 0
+                    || Object.keys(b.past_schedule || {}).length > 0;
+                if (hasData) {
+                    localStorage.setItem(_getModernMirrorKey(normUid), JSON.stringify({
+                        ts: Date.now(),
+                        data: b
+                    }));
+                }
+            } catch (e) {}
+        }
+
+        async function restoreModernMirrorIfNeeded(uid, currentData) {
+            const normUid = String(uid || getModernUserId() || '').trim();
+            if (!normUid || normUid.toUpperCase() === 'DEMO_STUDENT') return currentData;
+            if (_hasUsefulStoredDates(currentData)) {
+                saveModernMirrorToBrowser(normUid);
+                return currentData;
+            }
+            const restoreFlag = `modMirrorRestored_${normUid.toUpperCase()}`;
+            if (sessionStorage.getItem(restoreFlag)) return currentData;
+            try {
+                const rawMirror = localStorage.getItem(_getModernMirrorKey(normUid));
+                if (!rawMirror) return currentData;
+                const parsedMirror = JSON.parse(rawMirror);
+                const payloadData = parsedMirror?.data;
+                if (!payloadData || typeof payloadData !== 'object') return currentData;
+                sessionStorage.setItem(restoreFlag, '1');
+                const impRes = await fetch('/api/dates/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: normUid, data: payloadData })
+                });
+                if (impRes.ok) {
+                    const imported = await impRes.json();
+                    if (imported.success) return imported;
+                }
+            } catch (e) {}
+            return currentData;
+        }
+
         async function loadModernAllDatesOnce(forceRefresh = false) {
             if (!forceRefresh && cachedModernAllDates) return cachedModernAllDates;
             if (!forceRefresh && modernAllDatesPromise) return modernAllDatesPromise;
             modernAllDatesPromise = (async () => {
                 try {
-                    const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(getModernUserId())}`);
-                    const data = await res.json();
+                    const uid = getModernUserId();
+                    const res = await fetch(`/api/subject-dates?user_id=${encodeURIComponent(uid)}`);
+                    let data = await res.json();
+                    data = await restoreModernMirrorIfNeeded(uid, data);
                     cachedModernAllDates = data;
                     return data;
                 } finally {
@@ -1506,49 +1566,6 @@
             `).join('');
         }
 
-        async function submitModernPermission(e) {
-            e.preventDefault();
-            const sel = document.getElementById('modPermSubject');
-            const code = sel.value;
-            const name = sel.options[sel.selectedIndex]?.dataset?.name || code;
-            const date = document.getElementById('modPermDate').value;
-            const end_date = document.getElementById('modPermEndDate').value || date;
-
-            const res = await fetch('/api/permissions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user_id: getModernUserId(),
-                    date,
-                    end_date,
-                    all_subjects: code === 'ALL',
-                    subject_code: code,
-                    subject_name: name,
-                    permission_type: document.getElementById('modPermType').value,
-                    hours: document.getElementById('modPermHours').value,
-                    reason: document.getElementById('modPermReason').value
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                document.getElementById('modPermReason').value = '';
-                await loadModernAllDatesOnce(true);
-                await loadModernPermissions(false);
-                await loadModernSubjectDates(false);
-                await refreshModernAllSubjectBadges(false);
-            } else {
-                alert(data.error || 'Could not save permission');
-            }
-        }
-
-        async function deleteModernPermission(id) {
-            await fetch(`/api/permissions/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
-            await loadModernAllDatesOnce(true);
-            await loadModernPermissions(false);
-            await loadModernSubjectDates(false);
-            await refreshModernAllSubjectBadges(false);
-        }
-
         async function loadModernSubjectDates(forceRefresh = false) {
             const subjectCode = document.getElementById('modAbsentSubjectFilter').value || 'ALL';
             const allData = await loadModernAllDatesOnce(forceRefresh);
@@ -1557,6 +1574,10 @@
             const summaryEl = document.getElementById('modernSubjectDatesSummary');
             const listEl = document.getElementById('modernSubjectDatesList');
             const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
+            const storageInfo = allData?.storage_info || lastGemsSyncStats?.storage_info || null;
+            const storageNote = storageInfo
+                ? `<div style="margin-top:4px;font-size:11px;color:${storageInfo.persistent_across_deploys ? '#34d399' : '#fbbf24'};">${storageInfo.persistent_across_deploys ? '☁️' : '💾'} Storage: ${storageInfo.label}</div>`
+                : '';
             const rangeMeta = syncMeta && syncMeta.start_date
                 ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} class days checked${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''})</div>`
                 : '';
@@ -1571,7 +1592,7 @@
             if (isModernGemsSyncing && datedAbsents === 0 && (data.permission_count || 0) === 0) {
                 summaryEl.innerHTML = `⏳ <strong>Scanning full semester dates from GEMS Portal...</strong>${gemsMissed > 0 ? ` (GEMS reports ${gemsMissed} total missed class(es))` : ''}`;
             } else {
-                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}`;
+                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}${storageNote}`;
             }
 
             const timeline = data.timeline || [];
@@ -1580,8 +1601,8 @@
                     listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Scanning GEMS portal across semester dates... Please wait a few seconds.</p>';
                 } else if (gemsMissed > 0) {
                     listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px; text-align: center; padding: 14px; border: 1px dashed rgba(239,68,68,0.35); border-radius: 12px; background: rgba(239,68,68,0.06);">
-                        <strong>${gemsMissed} class(es) missed in GEMS totals</strong>${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, but GEMS portal did not expose historical date tags (returned <code>status="NC"</code> for earlier periods).<br>
-                        <span style="font-size: 11px; color: var(--text-muted);">Every future login/refresh automatically captures the exact absent date when GEMS counts change, or you can inspect today's live classes anytime.</span>
+                        <strong>${gemsMissed} class(es) missed in GEMS totals</strong>${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, yet MITS GEMS returned <code>status="NC"</code> without historical day tags.<br>
+                        <span style="font-size: 11px; color: var(--text-muted);">Future logins automatically record exact dates whenever GEMS counts update or Faculty logs them in GEMS / Faculty Entry.</span>
                     </div>`;
                 } else {
                     listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection (0 missed classes).</p>';
@@ -1606,50 +1627,6 @@
                 </div>
             `;
             }).join('');
-        }
-
-        async function submitModernAbsent(e) {
-            e.preventDefault();
-            const sel = document.getElementById('modAbsentSubjectFilter');
-            let code = sel.value;
-            let name = sel.options[sel.selectedIndex]?.dataset?.name || code;
-            if (code === 'ALL') {
-                if (attendanceData?.attendance?.length) {
-                    code = attendanceData.attendance[0].code;
-                    name = attendanceData.attendance[0].subjectName;
-                    sel.value = code;
-                } else {
-                    alert('Please select a specific subject first.');
-                    return;
-                }
-            }
-            const res = await fetch('/api/absents', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    user_id: getModernUserId(),
-                    date: document.getElementById('modAbsentDate').value,
-                    subject_code: code,
-                    subject_name: name,
-                    reason: document.getElementById('modAbsentReason').value || 'Absent'
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                document.getElementById('modAbsentReason').value = '';
-                await loadModernAllDatesOnce(true);
-                await loadModernSubjectDates(false);
-                await refreshModernAllSubjectBadges(false);
-            } else {
-                alert(data.error || 'Could not log absent date');
-            }
-        }
-
-        async function deleteModernAbsent(id) {
-            await fetch(`/api/absents/${id}?user_id=${encodeURIComponent(getModernUserId())}`, { method: 'DELETE' });
-            await loadModernAllDatesOnce(true);
-            await loadModernSubjectDates(false);
-            await refreshModernAllSubjectBadges(false);
         }
 
         let hasAutoSyncedModernGems = false;
@@ -1716,6 +1693,7 @@
                 if (data.success) {
                     lastGemsSyncStats = data;
                     cachedModernAllDates = data;
+                    await saveModernMirrorToBrowser(getModernUserId());
                     await loadModernPermissions(false);
                     await loadModernSubjectDates(false);
                     await refreshModernAllSubjectBadges(false);
@@ -1891,6 +1869,7 @@
             const data = await res.json();
             if (data.success) {
                 cachedModernAllDates = data;
+                await saveModernMirrorToBrowser(getModernUserId());
                 await loadModernPermissions(false);
                 await loadModernSubjectDates(false);
                 await refreshModernAllSubjectBadges(false);
@@ -1927,6 +1906,7 @@
                 const out = await res.json();
                 if (out.success) {
                     cachedModernAllDates = out;
+                    await saveModernMirrorToBrowser(getModernUserId());
                     await loadModernPermissions(false);
                     await loadModernSubjectDates(false);
                     await refreshModernAllSubjectBadges(false);
@@ -1994,7 +1974,7 @@
                     ? `<br><small>Synced ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days; ${syncMeta.days_with_faculty_marks || 0} with faculty P/A/OD marks${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
                     : '<br><small>Click "Re-Scan Full Semester (180 Days)" to fetch semester dates from GEMS.</small>';
                 const missedMsg = missedTotal > 0
-                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), without historical date tags in GEMS.${diag}<br><button type="button" onclick="switchModernModalTab('past_classes')" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ Pick &amp; Store Dates from Past Classes</button>`
+                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), without historical date tags in GEMS.${diag}<br><button type="button" onclick="switchModernModalTab('past_classes')" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ View Past Class Schedule</button>`
                     : `No absent, permission, or faculty-present dates found for ${code} yet.${diag}`;
                 bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">${missedMsg}</div>`;
                 return;
@@ -2035,7 +2015,7 @@
                         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Checked Mobile GEMS API (${diag.mobile_subject_count ?? 0} subjects) &amp; Web Portal (${diag.web_fallback_count ?? 0} subjects).</div>
                         <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
                             <button type="button" class="btn btn-primary" onclick="refreshData()" style="padding: 8px 14px; font-size: 12px;">🔄 Retry Live GEMS Fetch</button>
-                            <button type="button" class="btn btn-secondary" onclick="inspectModernSubjectDates('ALL')" style="padding: 8px 14px; font-size: 12px;">🗓️ Open Stored Dates &amp; Backup</button>
+                            <button type="button" class="btn btn-secondary" onclick="inspectModernSubjectDates('ALL')" style="padding: 8px 14px; font-size: 12px;">🗓️ View Saved Dates &amp; History</button>
                         </div>
                     </div>
                 `;
@@ -2360,7 +2340,7 @@
             <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <div style="display: flex; gap: 6px; background: rgba(255,255,255,0.04); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
                     <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(59,130,246,0.28); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
-                    <button type="button" id="modModalTabPastBtn" onclick="switchModernModalTab('past_classes')" style="padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 700; cursor: pointer;">🗓️ Past Classes Register</button>
+                    <button type="button" id="modModalTabPastBtn" onclick="switchModernModalTab('past_classes')" style="padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 700; cursor: pointer;">🗓️ Past Class Schedule</button>
                 </div>
                 <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" style="padding: 8px 14px; font-size: 12px;">🔄 Re-Scan Full Semester (180 Days)</button>
             </div>

@@ -8,6 +8,7 @@ from flask import Blueprint, request, jsonify
 from datetime import datetime, timedelta
 import json
 import os
+import re
 import secrets
 import sqlite3
 import threading
@@ -16,9 +17,91 @@ dates_bp = Blueprint('attendance_dates', __name__)
 
 _DATA_LOCK = threading.Lock()
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-_DATA_FILE = os.path.join(_BASE_DIR, 'data', 'attendance_dates.json')
-_DB_FILE = os.path.join(_BASE_DIR, 'data', 'attendance_tracker.db')
+_DATA_DIR = os.environ.get('DATA_DIR', '').strip() or os.path.join(_BASE_DIR, 'data')
+_DATA_FILE = os.path.join(_DATA_DIR, 'attendance_dates.json')
+_DB_FILE = os.path.join(_DATA_DIR, 'attendance_tracker.db')
 _gems_client_ref = None
+_PG_INIT_DONE = False
+
+
+def _get_database_url():
+    url = os.environ.get('DATABASE_URL', '').strip()
+    if url.lower().startswith('psql '):
+        url = url[5:].strip()
+    if (url.startswith("'") and url.endswith("'")) or (url.startswith('"') and url.endswith('"')):
+        url = url[1:-1].strip()
+    if url.startswith('postgres://'):
+        url = 'postgresql://' + url[len('postgres://'):]
+    return url
+
+
+def _get_pg_conn():
+    """Return a PostgreSQL connection when DATABASE_URL is configured and driver is available."""
+    db_url = _get_database_url()
+    if not db_url:
+        return None, None
+    pg_driver = None
+    conn_fn = None
+    try:
+        import psycopg
+        pg_driver = 'psycopg3'
+        conn_fn = psycopg.connect
+    except ImportError:
+        try:
+            import psycopg2
+            pg_driver = 'psycopg2'
+            conn_fn = psycopg2.connect
+        except ImportError:
+            return None, None
+
+    candidates = [db_url]
+    stripped_cb = re.sub(r'([?&])channel_binding=[^&]*&?', r'\1', db_url).rstrip('?&')
+    if stripped_cb != db_url:
+        candidates.append(stripped_cb)
+    if 'sslmode=' not in db_url and '.' in db_url.split('@')[-1].split('/')[0].split(':')[0]:
+        sep = '&' if '?' in db_url else '?'
+        candidates.insert(0, f"{db_url}{sep}sslmode=require")
+
+    for cand in candidates:
+        try:
+            return conn_fn(cand, connect_timeout=8), pg_driver
+        except Exception:
+            continue
+    return None, None
+
+
+def get_storage_info():
+    """Describe active persistence backend so UI and diagnostics report durability honestly."""
+    db_url = _get_database_url()
+    if db_url:
+        conn, driver = _get_pg_conn()
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            return {
+                'backend': 'postgresql',
+                'driver': driver,
+                'persistent_across_deploys': True,
+                'label': 'PostgreSQL Cloud DB (Permanent across redeploys & sleeps)'
+            }
+        return {
+            'backend': 'ephemeral_sqlite',
+            'persistent_across_deploys': False,
+            'label': 'DATABASE_URL unreachable/driver missing — using local SQLite fallback'
+        }
+    if os.environ.get('DATA_DIR', '').strip():
+        return {
+            'backend': 'persistent_disk',
+            'persistent_across_deploys': True,
+            'label': f'Persistent Disk SQLite ({_DATA_DIR})'
+        }
+    return {
+        'backend': 'ephemeral_sqlite',
+        'persistent_across_deploys': False,
+        'label': 'Container SQLite + Auto-Browser Backup (Add DATABASE_URL on Render for cloud DB)'
+    }
 
 
 def init_dates_module(gems_client):
@@ -57,7 +140,22 @@ def _load_json_fallback():
         return {}
 
 
-def _load_store():
+def _ensure_pg_table(conn):
+    global _PG_INIT_DONE
+    if not _PG_INIT_DONE:
+        with conn.cursor() as cur:
+            cur.execute('''
+                CREATE TABLE IF NOT EXISTS user_date_stores (
+                    user_key TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            ''')
+        conn.commit()
+        _PG_INIT_DONE = True
+
+
+def _load_sqlite_store():
     """Load persisted user date stores from SQLite (auto-migrating legacy JSON if needed)."""
     try:
         conn = _get_sqlite_conn()
@@ -91,9 +189,78 @@ def _load_store():
         return _load_json_fallback()
 
 
+def _load_store():
+    """Load persisted user date stores from PostgreSQL (if configured) or SQLite/JSON."""
+    pg_conn, _ = _get_pg_conn()
+    if pg_conn is not None:
+        try:
+            _ensure_pg_table(pg_conn)
+            with pg_conn.cursor() as cur:
+                cur.execute('SELECT user_key, payload FROM user_date_stores')
+                rows = cur.fetchall()
+            if not rows:
+                local_seed = _load_sqlite_store()
+                if local_seed:
+                    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                    with pg_conn.cursor() as cur:
+                        for k, v in local_seed.items():
+                            if isinstance(v, dict):
+                                cur.execute(
+                                    'INSERT INTO user_date_stores (user_key, payload, updated_at) '
+                                    'VALUES (%s, %s, %s) ON CONFLICT (user_key) DO UPDATE SET '
+                                    'payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at',
+                                    (k, json.dumps(v), now_str)
+                                )
+                    pg_conn.commit()
+                    return local_seed
+                return {}
+            store = {}
+            for user_key, payload_txt in rows:
+                try:
+                    parsed = json.loads(payload_txt)
+                    if isinstance(parsed, dict):
+                        store[user_key] = parsed
+                except Exception:
+                    continue
+            return store
+        except Exception:
+            pass
+        finally:
+            try:
+                pg_conn.close()
+            except Exception:
+                pass
+    return _load_sqlite_store()
+
+
 def _save_store(store):
-    """Persist user date stores to SQLite atomically and mirror JSON snapshot."""
+    """Persist user date stores to PostgreSQL (if active), SQLite, and JSON snapshot."""
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    pg_conn, _ = _get_pg_conn()
+    if pg_conn is not None:
+        try:
+            _ensure_pg_table(pg_conn)
+            with pg_conn.cursor() as cur:
+                cur.execute('SELECT user_key FROM user_date_stores')
+                existing_keys = {r[0] for r in cur.fetchall()}
+                new_keys = set(store.keys())
+                for del_k in existing_keys - new_keys:
+                    cur.execute('DELETE FROM user_date_stores WHERE user_key = %s', (del_k,))
+                for k, v in store.items():
+                    cur.execute(
+                        'INSERT INTO user_date_stores (user_key, payload, updated_at) '
+                        'VALUES (%s, %s, %s) ON CONFLICT (user_key) DO UPDATE SET '
+                        'payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at',
+                        (k, json.dumps(v), now_str)
+                    )
+            pg_conn.commit()
+        except Exception:
+            pass
+        finally:
+            try:
+                pg_conn.close()
+            except Exception:
+                pass
     try:
         conn = _get_sqlite_conn()
         try:
@@ -414,7 +581,8 @@ def _build_subject_dates_payload(bucket, subject_code=''):
             'overall': overall_recon,
             'by_subject': by_subject
         },
-        'sync_meta': dict(bucket.get('sync_meta') or {})
+        'sync_meta': dict(bucket.get('sync_meta') or {}),
+        'storage_info': get_storage_info()
     }
 
 
@@ -1530,7 +1698,8 @@ def list_faculty_records():
         'records': records,
         'total': len(records),
         'counts': counts,
-        'student_ids': sorted(student_ids)
+        'student_ids': sorted(student_ids),
+        'storage_info': get_storage_info()
     }), 200
 
 
@@ -1926,19 +2095,25 @@ def mark_past_classes():
     return jsonify({'success': True, 'updated': updated, **payload}), 200
 
 
+@dates_bp.route('/api/storage-status', methods=['GET'])
+def storage_status():
+    """Report active database persistence mode for student & faculty portals."""
+    return jsonify({'success': True, **get_storage_info()}), 200
+
+
 @dates_bp.route('/api/dates/export', methods=['GET'])
 def export_user_dates():
-    """Export all persisted dates, schedule history, and permissions for backup."""
+    """Export all persisted dates, schedule history, snapshots, and permissions for backup."""
     user_id = request.args.get('user_id', 'default_student')
     with _DATA_LOCK:
         store = _load_store()
         bucket = _get_user_bucket(store, user_id)
-    return jsonify({'success': True, 'user_id': user_id, 'data': bucket}), 200
+    return jsonify({'success': True, 'user_id': user_id, 'data': bucket, 'storage_info': get_storage_info()}), 200
 
 
 @dates_bp.route('/api/dates/import', methods=['POST'])
 def import_user_dates():
-    """Restore backed-up absent, permission, present, and schedule date records."""
+    """Restore backed-up absent, permission, present, schedule history, and GEMS snapshot baselines."""
     body = request.get_json() or {}
     user_id = body.get('user_id', 'default_student')
     incoming = body.get('data') or {}
@@ -1951,15 +2126,42 @@ def import_user_dates():
         for key in ('permissions', 'absents', 'presents'):
             if isinstance(incoming.get(key), list):
                 existing_ids = {r.get('id') for r in bucket[key] if r.get('id')}
+                existing_slots = {
+                    (
+                        r.get('date', ''),
+                        str(r.get('subject_code', '')).strip().upper(),
+                        _normalize_time_key(r.get('hours') if key == 'permissions' else r.get('time', ''))
+                    )
+                    for r in bucket[key]
+                }
                 for rec in incoming[key]:
-                    if isinstance(rec, dict) and rec.get('date') and rec.get('id') not in existing_ids:
-                        bucket[key].append(rec)
-                        if rec.get('id'):
-                            existing_ids.add(rec['id'])
-        if isinstance(incoming.get('timetable'), dict) and incoming['timetable']:
+                    if not isinstance(rec, dict) or not rec.get('date'):
+                        continue
+                    slot_sig = (
+                        rec.get('date', ''),
+                        str(rec.get('subject_code', '')).strip().upper(),
+                        _normalize_time_key(rec.get('hours') if key == 'permissions' else rec.get('time', ''))
+                    )
+                    if rec.get('id') in existing_ids or slot_sig in existing_slots:
+                        continue
+                    bucket[key].append(rec)
+                    if rec.get('id'):
+                        existing_ids.add(rec['id'])
+                    existing_slots.add(slot_sig)
+        if isinstance(incoming.get('timetable'), dict) and incoming['timetable'] and not bucket.get('timetable'):
             bucket['timetable'] = incoming['timetable']
         if isinstance(incoming.get('past_schedule'), dict) and incoming['past_schedule']:
-            bucket['past_schedule'].update(incoming['past_schedule'])
+            for d_k, slots_val in incoming['past_schedule'].items():
+                if d_k not in bucket['past_schedule'] and isinstance(slots_val, list):
+                    bucket['past_schedule'][d_k] = slots_val
+        if isinstance(incoming.get('last_snapshot'), dict) and incoming['last_snapshot']:
+            for s_k, s_val in incoming['last_snapshot'].items():
+                bucket['last_snapshot'].setdefault(s_k, s_val)
+        if isinstance(incoming.get('gems_subject_summary'), dict) and incoming['gems_subject_summary']:
+            for g_k, g_val in incoming['gems_subject_summary'].items():
+                bucket['gems_subject_summary'].setdefault(g_k, g_val)
+        if isinstance(incoming.get('sync_meta'), dict) and incoming['sync_meta'] and not bucket.get('sync_meta'):
+            bucket['sync_meta'] = incoming['sync_meta']
         bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
         bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
         bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)

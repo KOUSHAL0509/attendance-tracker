@@ -3588,12 +3588,69 @@
             }
         }
 
+        function _getLuxuryMirrorKey(uid) {
+            return `attendanceDatesMirror_${String(uid || 'default_student').trim().toUpperCase()}`;
+        }
+
+        async function saveLuxuryMirrorToBrowser(uid) {
+            const normUid = String(uid || getStudentUserId() || '').trim();
+            if (!normUid || normUid.toUpperCase() === 'DEMO_STUDENT') return;
+            try {
+                const res = await fetch(`/api/dates/export?user_id=${encodeURIComponent(normUid)}`);
+                if (!res.ok) return;
+                const exp = await res.json();
+                const b = exp?.data;
+                if (!exp.success || !b) return;
+                const hasData = (b.absents?.length || 0) > 0
+                    || (b.permissions?.length || 0) > 0
+                    || (b.presents?.length || 0) > 0
+                    || Object.keys(b.last_snapshot || {}).length > 0
+                    || Object.keys(b.past_schedule || {}).length > 0;
+                if (hasData) {
+                    localStorage.setItem(_getLuxuryMirrorKey(normUid), JSON.stringify({
+                        ts: Date.now(),
+                        data: b
+                    }));
+                }
+            } catch (e) {}
+        }
+
         async function refreshDatesOverview() {
             try {
-                const userId = encodeURIComponent(getStudentUserId());
+                const rawUid = getStudentUserId();
+                const userId = encodeURIComponent(rawUid);
                 const res = await fetch(`/api/subject-dates?user_id=${userId}`);
                 if (!res.ok) return;
-                const data = await res.json();
+                let data = await res.json();
+
+                const isEmptyServer = (data.absent_count || 0) === 0
+                    && (data.permission_count || 0) === 0
+                    && (data.present_count || 0) === 0
+                    && Object.keys(data.reconciliation?.by_subject || {}).length === 0;
+                const restoreFlag = `luxMirrorRestored_${String(rawUid).toUpperCase()}`;
+                if (isEmptyServer && String(rawUid).toUpperCase() !== 'DEMO_STUDENT' && !sessionStorage.getItem(restoreFlag)) {
+                    const rawMirror = localStorage.getItem(_getLuxuryMirrorKey(rawUid));
+                    if (rawMirror) {
+                        try {
+                            const parsedMirror = JSON.parse(rawMirror);
+                            if (parsedMirror?.data && typeof parsedMirror.data === 'object') {
+                                sessionStorage.setItem(restoreFlag, '1');
+                                const impRes = await fetch('/api/dates/import', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ user_id: rawUid, data: parsedMirror.data })
+                                });
+                                if (impRes.ok) {
+                                    const impJson = await impRes.json();
+                                    if (impJson.success) data = impJson;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                } else if (!isEmptyServer) {
+                    saveLuxuryMirrorToBrowser(rawUid);
+                }
+
                 cachedPermissions = data.permission_dates || [];
                 cachedAbsents = data.absent_dates || [];
                 cachedPresents = data.present_dates || [];
@@ -4069,7 +4126,7 @@
                         : '';
                     absListEl.innerHTML = `<div class="empty-dates-box" style="border-color: rgba(239,68,68,0.4); color: var(--text-primary);">
                         <strong>${subjMissedTotal} class(es) missed in GEMS totals</strong>${code === 'ALL' ? '' : ` for ${code}`}.${syncNote}
-                        <br><button type="button" onclick="switchSubjectDatesTab('past_classes', document.getElementById('luxuryPastClassesTabBtn'))" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ Pick &amp; Store Dates from Past Classes</button>
+                        <br><button type="button" onclick="switchSubjectDatesTab('past_classes', document.getElementById('luxuryPastClassesTabBtn'))" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ View Past Class Schedule</button>
                     </div>`;
                 } else {
                     absListEl.innerHTML = `<div class="empty-dates-box">0 absent dates or missed classes recorded for ${code === 'ALL' ? 'any subject' : code}.</div>`;
@@ -4488,7 +4545,7 @@
                         📕 Absent & 🛡️ Permission Dates
                     </button>
                     <button type="button" class="subject-dates-tab-btn" id="luxuryPastClassesTabBtn" onclick="switchSubjectDatesTab('past_classes', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
-                        🗓️ Past Classes Register
+                        🗓️ Past Class Schedule
                     </button>
                     <button type="button" class="subject-dates-tab-btn" onclick="switchSubjectDatesTab('presents', this)" style="flex: 1; padding: 10px 14px; border: none; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer;">
                         ✅ Faculty Present Dates

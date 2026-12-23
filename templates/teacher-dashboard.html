@@ -764,7 +764,8 @@
                 const data = await res.json();
                 const recs = data.records || [];
                 const counts = data.counts || { permission: 0, absent: 0, present: 0 };
-                summaryEl.textContent = `Permissions: ${counts.permission} • Absents: ${counts.absent} • Presents: ${counts.present}`;
+                const storageTxt = data.storage_info?.label ? ` • ${data.storage_info.label}` : '';
+                summaryEl.textContent = `Permissions: ${counts.permission} • Absents: ${counts.absent} • Presents: ${counts.present}${storageTxt}`;
 
                 if (!recs.length) {
                     listEl.innerHTML = '<div class="text-center text-gray-500 py-12 border border-dashed border-white/10 rounded-2xl text-sm">No faculty records stored yet. Use the form on the left to add Permission, Absent, or Present dates for a student.</div>';
