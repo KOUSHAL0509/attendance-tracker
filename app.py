@@ -12,6 +12,8 @@ import random
 import secrets
 import hashlib
 import hmac
+import threading
+import time
 from datetime import datetime, timedelta
 from collections import defaultdict
 from functools import wraps
@@ -40,6 +42,7 @@ from attendance_dates_module import (
 )
 
 app = Flask(__name__)
+_APP_START_TIME = time.time()
 
 # ==================== SECURITY CONFIGURATION ====================
 # Generate a secret key for session management (change this in production)
@@ -233,8 +236,22 @@ OPENWEATHER_BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 @app.route('/')
 def index():
+    """Serve fast loading shell first so Render wakes smoothly before redirecting"""
+    return render_template('loading.html')
+
+@app.route('/loading')
+def loading_page():
+    """Dedicated Render cold-start and GEMS sync loading screen"""
+    return render_template('loading.html')
+
+@app.route('/index')
+def app_index():
+    """Serve launcher / status entry page"""
+    return render_template('index.html')
+
+@app.route('/login')
+def login_page():
     """Serve the modern login page"""
-    # Generate CSRF token for the session
     if 'csrf_token' not in session:
         session['csrf_token'] = secrets.token_hex(32)
     return render_template('modern-login.html', show_ads=False)
@@ -272,7 +289,7 @@ def dashboard():
     """Serve the dashboard - redirects to portal if logged in, else to login page"""
     # Ensure user is logged in
     if 'user_id' not in session:
-        return redirect(url_for('index'))
+        return redirect(url_for('login_page'))
     return redirect(url_for('portal'))
 
 @app.route('/portal')
@@ -645,10 +662,51 @@ def calculate_safe_bunks_overall(current_percent, threshold=75):
     
     return max(0, safe_bunks)
 
+def _start_render_keepalive():
+    """Optional background self-ping when ENABLE_KEEP_ALIVE=true and RENDER_EXTERNAL_URL is set."""
+    if os.environ.get('ENABLE_KEEP_ALIVE', '').lower() != 'true':
+        return
+    base_url = os.environ.get('RENDER_EXTERNAL_URL', '').rstrip('/')
+    if not base_url:
+        return
+
+    def _keepalive_loop():
+        while True:
+            time.sleep(600)
+            try:
+                requests.get(f"{base_url}/health", timeout=8)
+            except Exception:
+                pass
+
+    t = threading.Thread(target=_keepalive_loop, name='render-keepalive', daemon=True)
+    t.start()
+
+_start_render_keepalive()
+
 @app.route('/health')
 def health():
-    """Health check endpoint"""
-    return jsonify({'status': 'healthy', 'method': 'GEMS API'}), 200
+    """Health check endpoint (no-store for accurate Render readiness probes)"""
+    resp = jsonify({
+        'status': 'healthy',
+        'method': 'GEMS API',
+        'uptime_seconds': int(time.time() - _APP_START_TIME),
+        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
+
+@app.route('/api/status')
+def api_status():
+    """Lightweight backend readiness endpoint polled by templates/loading.html"""
+    resp = jsonify({
+        'success': True,
+        'status': 'ready',
+        'uptime_seconds': int(time.time() - _APP_START_TIME),
+        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'version': 'v4.0'
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
 
 @app.route('/api/bunk-calc', methods=['POST'])
 @rate_limit(max_requests=30, window_seconds=60)  # 30 requests per minute

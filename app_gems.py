@@ -9,6 +9,7 @@ import sys
 import os
 import requests
 import random
+import time
 from datetime import datetime, timedelta
 from collections import defaultdict
 
@@ -33,6 +34,7 @@ from attendance_dates_module import (
 )
 
 app = Flask(__name__)
+_APP_START_TIME = time.time()
 
 # Register Blueprints
 app.register_blueprint(argument_bp)
@@ -53,6 +55,21 @@ def favicon():
 
 @app.route('/')
 def index():
+    """Serve fast loading shell first before redirecting to login or portal"""
+    return render_template('loading.html')
+
+@app.route('/loading')
+def loading_page():
+    """Dedicated loading screen"""
+    return render_template('loading.html')
+
+@app.route('/index')
+def app_index():
+    """Serve launcher / status entry page"""
+    return render_template('index.html')
+
+@app.route('/login')
+def login_page():
     """Serve the luxury login page"""
     return render_template('luxury-login.html')
 
@@ -350,7 +367,27 @@ def generate_bunk_advice(attendance, weather, holiday):
 @app.route('/health')
 def health():
     """Health check endpoint"""
-    return jsonify({'status': 'healthy', 'method': 'GEMS API'}), 200
+    resp = jsonify({
+        'status': 'healthy',
+        'method': 'GEMS API',
+        'uptime_seconds': int(time.time() - _APP_START_TIME),
+        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
+
+@app.route('/api/status')
+def api_status():
+    """Backend readiness endpoint polled by loading.html"""
+    resp = jsonify({
+        'success': True,
+        'status': 'ready',
+        'uptime_seconds': int(time.time() - _APP_START_TIME),
+        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'version': 'v4.0'
+    })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
 
 @app.route('/api/bunk-calc', methods=['POST'])
 def bunk_calculator():

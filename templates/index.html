@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home • Attendance Optimizer</title>
+    <style>html, body { background: #0a0b0d; color: #f8fafc; margin: 0; }</style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='script.js') }}"></script>
+</head>
+<body data-page-mode="index">
+    <main class="launcher-shell">
+        <section class="launcher-card">
+            <div class="brand-row">
+                <div class="brand-icon" aria-hidden="true">🎓</div>
+                <div>
+                    <h1 class="brand-title">Attendance Optimizer</h1>
+                    <p class="brand-subtitle">MITS GEMS Sync • Absent &amp; Permission Dates • Render Ready</p>
+                </div>
+            </div>
+
+            <div class="meta-row">
+                <span class="status-pill" id="indexHealthBadge">Checking Server...</span>
+                <span id="indexHealthDetail">Verifying backend health...</span>
+            </div>
+
+            <div class="action-row">
+                <a href="/login" class="btn btn-primary" id="indexPrimaryAction">🔐 Sign In with GEMS</a>
+                <a href="/portal" class="btn btn-secondary">📊 Student Portal</a>
+                <a href="/loading?next=/portal" class="btn btn-secondary">⚡ Warm Up &amp; Open</a>
+            </div>
+
+            <div class="launcher-grid">
+                <a href="/login" class="nav-tile">
+                    <h3>🔐 GEMS Student Login</h3>
+                    <p>Sign in with your MITS IMS credentials to fetch live subject attendance.</p>
+                </a>
+                <a href="/portal" class="nav-tile">
+                    <h3>🗓️ Subject Dates &amp; Permissions</h3>
+                    <p>View recorded absent dates, permission dates, and past classes history.</p>
+                </a>
+                <a href="/tracker" class="nav-tile">
+                    <h3>🧮 Quick Bunk Calculator</h3>
+                    <p>Test how skipping or attending classes impacts your 75% goal.</p>
+                </a>
+                <a href="/dashboard/teacher" class="nav-tile">
+                    <h3>👨‍🏫 Faculty Entry</h3>
+                    <p>Log permission and absent dates or inspect student attendance summaries.</p>
+                </a>
+            </div>
+
+            <p class="helper-note">
+                Keep this page or the student portal open to maintain active keep-alive pings to <code>/health</code> while using the app.
+            </p>
+        </section>
+    </main>
+</body>
+</html>
