@@ -41,6 +41,7 @@ from attendance_dates_module import (
     sync_scrape_dates_and_snapshot,
     analyze_today_classes_bunk,
 )
+from self_ping import start_self_ping, get_self_ping_status
 
 app = Flask(__name__)
 _APP_START_TIME = time.time()
@@ -670,26 +671,7 @@ def calculate_safe_bunks_overall(current_percent, threshold=75):
     
     return max(0, safe_bunks)
 
-def _start_render_keepalive():
-    """Optional background self-ping when ENABLE_KEEP_ALIVE=true and RENDER_EXTERNAL_URL is set."""
-    if os.environ.get('ENABLE_KEEP_ALIVE', '').lower() != 'true':
-        return
-    base_url = os.environ.get('RENDER_EXTERNAL_URL', '').rstrip('/')
-    if not base_url:
-        return
-
-    def _keepalive_loop():
-        while True:
-            time.sleep(600)
-            try:
-                requests.get(f"{base_url}/health", timeout=8)
-            except Exception:
-                pass
-
-    t = threading.Thread(target=_keepalive_loop, name='render-keepalive', daemon=True)
-    t.start()
-
-_start_render_keepalive()
+start_self_ping()
 
 @app.route('/health')
 def health():
@@ -711,8 +693,16 @@ def api_status():
         'status': 'ready',
         'uptime_seconds': int(time.time() - _APP_START_TIME),
         'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'version': 'v4.0'
+        'version': 'v4.0',
+        'self_ping': get_self_ping_status()
     })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
+
+@app.route('/api/self-ping')
+def api_self_ping():
+    """Expose background Render self-ping status cleanly."""
+    resp = jsonify({'success': True, **get_self_ping_status()})
     resp.headers['Cache-Control'] = 'no-store'
     return resp, 200
 

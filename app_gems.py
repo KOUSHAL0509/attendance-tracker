@@ -33,9 +33,11 @@ from attendance_dates_module import (
     sync_scrape_dates_and_snapshot,
     analyze_today_classes_bunk,
 )
+from self_ping import start_self_ping, get_self_ping_status
 
 app = Flask(__name__)
 _APP_START_TIME = time.time()
+start_self_ping()
 
 # Register Blueprints
 app.register_blueprint(argument_bp)
@@ -382,8 +384,16 @@ def api_status():
         'status': 'ready',
         'uptime_seconds': int(time.time() - _APP_START_TIME),
         'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'version': 'v4.0'
+        'version': 'v4.0',
+        'self_ping': get_self_ping_status()
     })
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, 200
+
+@app.route('/api/self-ping')
+def api_self_ping():
+    """Expose background Render self-ping status cleanly."""
+    resp = jsonify({'success': True, **get_self_ping_status()})
     resp.headers['Cache-Control'] = 'no-store'
     return resp, 200
 
