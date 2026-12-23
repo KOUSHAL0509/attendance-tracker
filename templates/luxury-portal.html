@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Attendance Optimizer Dashboard</title>
-    <script defer src="{{ url_for('static', filename='script.js') }}"></script>
     {%- if show_ads %}
     <meta name="google-adsense-account" content="ca-pub-9236610331494664">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664"
@@ -3113,7 +3112,7 @@
             if (confirm('Are you sure you want to logout?')) {
                 localStorage.removeItem('gemsCredentials');
                 sessionStorage.removeItem('cachedGemsData');
-                window.location.href = '/login';
+                window.location.href = '/';
             }
         }
 
@@ -4649,7 +4648,7 @@
         function switchToGemsLogin() {
             localStorage.removeItem('gemsCredentials');
             sessionStorage.removeItem('cachedGemsData');
-            window.location.href = '/login';
+            window.location.href = '/';
         }
 
         document.addEventListener('keydown', (e) => {

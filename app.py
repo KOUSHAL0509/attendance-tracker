@@ -248,25 +248,15 @@ OPENWEATHER_BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 @app.route('/')
 def index():
-    """Serve fast loading shell first so Render wakes smoothly before redirecting"""
-    return render_template('loading.html')
-
-@app.route('/loading')
-def loading_page():
-    """Dedicated Render cold-start and GEMS sync loading screen"""
-    return render_template('loading.html')
-
-@app.route('/index')
-def app_index():
-    """Serve launcher / status entry page"""
-    return render_template('index.html')
-
-@app.route('/login')
-def login_page():
     """Serve the modern login page"""
     if 'csrf_token' not in session:
         session['csrf_token'] = secrets.token_hex(32)
     return render_template('modern-login.html', show_ads=False)
+
+@app.route('/login')
+def login_page():
+    """Redirect legacy /login path directly to root login page"""
+    return redirect(url_for('index'))
 
 @app.route('/login-classic')
 def login_classic():
@@ -301,7 +291,7 @@ def dashboard():
     """Serve the dashboard - redirects to portal if logged in, else to login page"""
     # Ensure user is logged in
     if 'user_id' not in session:
-        return redirect(url_for('login_page'))
+        return redirect(url_for('index'))
     return redirect(url_for('portal'))
 
 @app.route('/portal')
@@ -687,7 +677,7 @@ def health():
 
 @app.route('/api/status')
 def api_status():
-    """Lightweight backend readiness endpoint polled by templates/loading.html"""
+    """Lightweight backend readiness and self-ping status endpoint"""
     resp = jsonify({
         'success': True,
         'status': 'ready',

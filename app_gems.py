@@ -58,21 +58,6 @@ def favicon():
 
 @app.route('/')
 def index():
-    """Serve fast loading shell first before redirecting to login or portal"""
-    return render_template('loading.html')
-
-@app.route('/loading')
-def loading_page():
-    """Dedicated loading screen"""
-    return render_template('loading.html')
-
-@app.route('/index')
-def app_index():
-    """Serve launcher / status entry page"""
-    return render_template('index.html')
-
-@app.route('/login')
-def login_page():
     """Serve the luxury login page"""
     return render_template('luxury-login.html')
 
@@ -378,7 +363,7 @@ def health():
 
 @app.route('/api/status')
 def api_status():
-    """Backend readiness endpoint polled by loading.html"""
+    """Backend readiness and self-ping status endpoint"""
     resp = jsonify({
         'success': True,
         'status': 'ready',
