@@ -3533,7 +3533,7 @@
                 if (quickPrev) {
                     quickPrev.innerHTML = '<div style="padding:10px;color:var(--text-secondary);">⏳ Checking GEMS absent & permission dates across semester...</div>';
                 }
-                // Stage 1: Fast incremental / 14-day scan
+                // Lightweight recent 3-day check on load (use Scan GEMS History button for full 180-day backfill)
                 const res = await fetch('/api/gems/sync-dates', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -3541,38 +3541,13 @@
                         username: creds.username,
                         password: creds.password,
                         user_id: getStudentUserId(),
-                        days_back: 14,
+                        days_back: 3,
                         mode: 'auto'
                     })
                 });
                 if (res.ok) {
                     const syncData = await res.json();
                     window._lastLuxuryGemsSync = syncData;
-                    await refreshDatesOverview();
-                    if (document.getElementById('absentsModal')?.classList.contains('active')) {
-                        await loadSubjectDatesModalData();
-                    }
-                    if (document.getElementById('permissionsModal')?.classList.contains('active')) {
-                        await loadPermissionsModalData();
-                    }
-                    // Stage 2: Full-semester backfill if not cleanly synced yet
-                    if (!syncData.full_sem_synced) {
-                        const resFull = await fetch('/api/gems/sync-dates', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                username: creds.username,
-                                password: creds.password,
-                                user_id: getStudentUserId(),
-                                days_back: 180,
-                                mode: 'full'
-                            })
-                        });
-                        if (resFull.ok) {
-                            const fullDataSync = await resFull.json();
-                            window._lastLuxuryGemsSync = fullDataSync;
-                        }
-                    }
                 }
             } catch (e) {
                 console.warn('Background GEMS date sync skipped:', e);

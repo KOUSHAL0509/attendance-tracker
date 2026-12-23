@@ -38,6 +38,7 @@ from attendance_dates_module import (
     remove_present_date_by_key,
     sync_todays_classes_from_gems,
     record_gems_attendance_snapshot,
+    sync_scrape_dates_and_snapshot,
     analyze_today_classes_bunk,
 )
 
@@ -83,38 +84,48 @@ def set_security_headers(response):
     
     return response
 
-# Rate limiting storage
+# Rate limiting storage (bounded in-memory bucket per client IP / student account)
 rate_limit_storage = defaultdict(lambda: {'count': 0, 'reset_time': datetime.now()})
+_RATE_LIMIT_LOCK = threading.Lock()
 
 def rate_limit(max_requests=10, window_seconds=60):
-    """Rate limiting decorator to prevent API abuse"""
+    """Rate limiting decorator keyed per IP + username so campus Wi-Fi students never block each other."""
     def decorator(f):
         @wraps(f)
         def wrapped(*args, **kwargs):
-            # Get client IP
-            client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-            if client_ip:
-                client_ip = client_ip.split(',')[0].strip()
-            
+            client_ip = request.headers.get('X-Forwarded-For', request.remote_addr) or 'unknown'
+            client_ip = client_ip.split(',')[0].strip()
+
+            uname_key = ''
+            if request.is_json:
+                body = request.get_json(silent=True) or {}
+                if isinstance(body, dict) and body.get('username'):
+                    uname_key = str(body.get('username')).strip().upper()[:50]
+            bucket_key = f"{client_ip}:{uname_key}" if uname_key else client_ip
+
             now = datetime.now()
-            client_data = rate_limit_storage[client_ip]
-            
-            # Reset counter if window expired
-            if now > client_data['reset_time']:
-                client_data['count'] = 0
-                client_data['reset_time'] = now + timedelta(seconds=window_seconds)
-            
-            # Check if rate limit exceeded
-            if client_data['count'] >= max_requests:
-                return jsonify({
-                    'success': False,
-                    'error': 'Rate limit exceeded. Please try again later.',
-                    'retry_after': int((client_data['reset_time'] - now).total_seconds())
-                }), 429
-            
-            # Increment counter
-            client_data['count'] += 1
-            
+            with _RATE_LIMIT_LOCK:
+                if len(rate_limit_storage) > 2000:
+                    expired = [k for k, v in rate_limit_storage.items() if now > v['reset_time']]
+                    for ek in expired:
+                        rate_limit_storage.pop(ek, None)
+                    while len(rate_limit_storage) > 2000:
+                        rate_limit_storage.pop(next(iter(rate_limit_storage)), None)
+
+                client_data = rate_limit_storage[bucket_key]
+                if now > client_data['reset_time']:
+                    client_data['count'] = 0
+                    client_data['reset_time'] = now + timedelta(seconds=window_seconds)
+
+                if client_data['count'] >= max_requests:
+                    return jsonify({
+                        'success': False,
+                        'error': 'Rate limit exceeded. Please try again later.',
+                        'retry_after': int((client_data['reset_time'] - now).total_seconds())
+                    }), 429
+
+                client_data['count'] += 1
+
             return f(*args, **kwargs)
         return wrapped
     return decorator
@@ -364,12 +375,9 @@ def api_gems_scrape():
             session['authenticated'] = True
             session['login_time'] = datetime.now().isoformat()
 
-            # Sync today's faculty P/A/Permission statuses directly from GEMS todaysClasses, then snapshot totals + timetable
+            # Sync today's faculty P/A/OD statuses and attendance snapshot in ONE DB round-trip
             student_uid = result.get('student', {}).get('usn') or username
-            result['dateSummary'] = sync_todays_classes_from_gems(
-                student_uid, result.get('todaysClasses', [])
-            )
-            result['snapshotSummary'] = record_gems_attendance_snapshot(
+            result['dateSummary'], result['snapshotSummary'] = sync_scrape_dates_and_snapshot(
                 student_uid,
                 result.get('attendance', []),
                 timetable=result.get('timetable'),

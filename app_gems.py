@@ -30,6 +30,7 @@ from attendance_dates_module import (
     remove_present_date_by_key,
     sync_todays_classes_from_gems,
     record_gems_attendance_snapshot,
+    sync_scrape_dates_and_snapshot,
     analyze_today_classes_bunk,
 )
 
@@ -139,10 +140,7 @@ def api_gems_scrape():
         
         if result:
             student_uid = result.get('student', {}).get('usn') or username
-            result['dateSummary'] = sync_todays_classes_from_gems(
-                student_uid, result.get('todaysClasses', [])
-            )
-            result['snapshotSummary'] = record_gems_attendance_snapshot(
+            result['dateSummary'], result['snapshotSummary'] = sync_scrape_dates_and_snapshot(
                 student_uid,
                 result.get('attendance', []),
                 timetable=result.get('timetable'),

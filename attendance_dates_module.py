@@ -12,16 +12,21 @@ import re
 import secrets
 import sqlite3
 import threading
+import zlib
 
 dates_bp = Blueprint('attendance_dates', __name__)
 
-_DATA_LOCK = threading.Lock()
+_DATA_LOCK = threading.RLock()
+_USER_LOCKS = [threading.RLock() for _ in range(64)]
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DATA_DIR = os.environ.get('DATA_DIR', '').strip() or os.path.join(_BASE_DIR, 'data')
 _DATA_FILE = os.path.join(_DATA_DIR, 'attendance_dates.json')
 _DB_FILE = os.path.join(_DATA_DIR, 'attendance_tracker.db')
 _gems_client_ref = None
 _PG_INIT_DONE = False
+_PG_POOL = None
+_PG_POOL_URL = ''
+_PG_POOL_LOCK = threading.Lock()
 
 
 def _get_database_url():
@@ -35,25 +40,7 @@ def _get_database_url():
     return url
 
 
-def _get_pg_conn():
-    """Return a PostgreSQL connection when DATABASE_URL is configured and driver is available."""
-    db_url = _get_database_url()
-    if not db_url:
-        return None, None
-    pg_driver = None
-    conn_fn = None
-    try:
-        import psycopg
-        pg_driver = 'psycopg3'
-        conn_fn = psycopg.connect
-    except ImportError:
-        try:
-            import psycopg2
-            pg_driver = 'psycopg2'
-            conn_fn = psycopg2.connect
-        except ImportError:
-            return None, None
-
+def _connect_pg_candidates(conn_fn, db_url):
     candidates = [db_url]
     stripped_cb = re.sub(r'([?&])channel_binding=[^&]*&?', r'\1', db_url).rstrip('?&')
     if stripped_cb != db_url:
@@ -61,28 +48,98 @@ def _get_pg_conn():
     if 'sslmode=' not in db_url and '.' in db_url.split('@')[-1].split('/')[0].split(':')[0]:
         sep = '&' if '?' in db_url else '?'
         candidates.insert(0, f"{db_url}{sep}sslmode=require")
-
     for cand in candidates:
         try:
-            return conn_fn(cand, connect_timeout=8), pg_driver
+            return conn_fn(cand, connect_timeout=8), cand
         except Exception:
             continue
     return None, None
+
+
+def _get_pg_conn():
+    """Return (conn, driver, from_pool) using ThreadedConnectionPool when available for high concurrency."""
+    global _PG_POOL, _PG_POOL_URL, _PG_INIT_DONE
+    db_url = _get_database_url()
+    if not db_url:
+        return None, None, False
+
+    try:
+        import psycopg
+        pg_driver = 'psycopg3'
+        conn, _ = _connect_pg_candidates(psycopg.connect, db_url)
+        return conn, pg_driver, False
+    except ImportError:
+        pass
+
+    try:
+        import psycopg2
+    except ImportError:
+        return None, None, False
+
+    pg_pool_mod = getattr(psycopg2, 'pool', None)
+    if pg_pool_mod is not None and hasattr(pg_pool_mod, 'ThreadedConnectionPool'):
+        with _PG_POOL_LOCK:
+            if _PG_POOL is not None and _PG_POOL_URL != db_url:
+                try:
+                    _PG_POOL.closeall()
+                except Exception:
+                    pass
+                _PG_POOL = None
+                _PG_INIT_DONE = False
+            if _PG_POOL is None:
+                probe_conn, working_dsn = _connect_pg_candidates(psycopg2.connect, db_url)
+                if probe_conn is None:
+                    return None, None, False
+                try:
+                    probe_conn.close()
+                except Exception:
+                    pass
+                try:
+                    max_conns = max(4, min(int(os.environ.get('PG_POOL_MAX', '15') or 15), 40))
+                    _PG_POOL = pg_pool_mod.ThreadedConnectionPool(1, max_conns, dsn=working_dsn, connect_timeout=8)
+                    _PG_POOL_URL = db_url
+                except Exception:
+                    _PG_POOL = None
+        if _PG_POOL is not None:
+            try:
+                conn = _PG_POOL.getconn()
+                if getattr(conn, 'closed', 0):
+                    _PG_POOL.putconn(conn, close=True)
+                    conn = _PG_POOL.getconn()
+                return conn, 'psycopg2', True
+            except Exception:
+                pass
+
+    conn, _ = _connect_pg_candidates(psycopg2.connect, db_url)
+    return conn, 'psycopg2', False
+
+
+def _release_pg_conn(conn, from_pool=False, broken=False):
+    if conn is None:
+        return
+    if from_pool and _PG_POOL is not None:
+        try:
+            _PG_POOL.putconn(conn, close=bool(broken or getattr(conn, 'closed', 0)))
+            return
+        except Exception:
+            pass
+    try:
+        conn.close()
+    except Exception:
+        pass
 
 
 def get_storage_info():
     """Describe active persistence backend so UI and diagnostics report durability honestly."""
     db_url = _get_database_url()
     if db_url:
-        conn, driver = _get_pg_conn()
+        conn, driver, from_pool = _get_pg_conn()
         if conn is not None:
-            try:
-                conn.close()
-            except Exception:
-                pass
+            _release_pg_conn(conn, from_pool=from_pool, broken=False)
             return {
                 'backend': 'postgresql',
                 'driver': driver,
+                'pooled': from_pool,
                 'persistent_across_deploys': True,
                 'label': 'PostgreSQL Cloud DB (Permanent across redeploys & sleeps)'
             }
@@ -113,6 +170,12 @@ def init_dates_module(gems_client):
 def _normalize_user_id(user_id):
     uid = str(user_id or 'default_student').strip()
     return uid if uid else 'default_student'
+
+
+def _get_user_lock(user_id):
+    """Return a deterministic per-user RLock so unrelated users never block each other."""
+    uid_norm = _normalize_user_id(user_id).upper().encode('utf-8')
+    return _USER_LOCKS[zlib.crc32(uid_norm) % len(_USER_LOCKS)]
 
 
 def _get_sqlite_conn():
@@ -151,8 +214,19 @@ def _ensure_pg_table(conn):
                     updated_at TEXT NOT NULL
                 )
             ''')
+            cur.execute('''
+                CREATE INDEX IF NOT EXISTS idx_user_date_stores_upper
+                ON user_date_stores (UPPER(user_key))
+            ''')
         conn.commit()
         _PG_INIT_DONE = True
+
+
+class _TrackedStore(dict):
+    """Dict subclass tracking modified user keys so concurrent workers never overwrite other users."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._dirty_keys = set()
 
 
 def _load_sqlite_store():
@@ -172,9 +246,9 @@ def _load_sqlite_store():
                                 (k, json.dumps(v), now_str)
                             )
                     conn.commit()
-                    return legacy
-                return {}
-            store = {}
+                    return _TrackedStore(legacy)
+                return _TrackedStore()
+            store = _TrackedStore()
             for user_key, payload_txt in rows:
                 try:
                     parsed = json.loads(payload_txt)
@@ -186,13 +260,14 @@ def _load_sqlite_store():
         finally:
             conn.close()
     except Exception:
-        return _load_json_fallback()
+        return _TrackedStore(_load_json_fallback())
 
 
 def _load_store():
     """Load persisted user date stores from PostgreSQL (if configured) or SQLite/JSON."""
-    pg_conn, _ = _get_pg_conn()
+    pg_conn, _, from_pool = _get_pg_conn()
     if pg_conn is not None:
+        broken = False
         try:
             _ensure_pg_table(pg_conn)
             with pg_conn.cursor() as cur:
@@ -212,9 +287,9 @@ def _load_store():
                                     (k, json.dumps(v), now_str)
                                 )
                     pg_conn.commit()
-                    return local_seed
-                return {}
-            store = {}
+                    return _TrackedStore(local_seed)
+                return _TrackedStore()
+            store = _TrackedStore()
             for user_key, payload_txt in rows:
                 try:
                     parsed = json.loads(payload_txt)
@@ -224,54 +299,123 @@ def _load_store():
                     continue
             return store
         except Exception:
-            pass
+            broken = True
         finally:
-            try:
-                pg_conn.close()
-            except Exception:
-                pass
+            _release_pg_conn(pg_conn, from_pool=from_pool, broken=broken)
     return _load_sqlite_store()
 
 
-def _save_store(store):
-    """Persist user date stores to PostgreSQL (if active), SQLite, and JSON snapshot."""
-    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    pg_conn, _ = _get_pg_conn()
+def _load_sqlite_user_row(uid):
+    """Fetch a single student's bucket from local SQLite or legacy JSON fallback."""
+    try:
+        conn = _get_sqlite_conn()
+        try:
+            row = conn.execute(
+                'SELECT user_key, payload FROM user_date_stores WHERE UPPER(user_key) = UPPER(?) LIMIT 1',
+                (uid,)
+            ).fetchone()
+            if row:
+                try:
+                    parsed = json.loads(row[1])
+                    if isinstance(parsed, dict):
+                        return _TrackedStore({row[0]: parsed})
+                except Exception:
+                    return _TrackedStore()
+            if os.path.exists(_DATA_FILE):
+                legacy = _load_json_fallback()
+                matched_key = next((k for k in legacy if k.upper() == uid.upper()), None)
+                if matched_key and isinstance(legacy[matched_key], dict):
+                    return _TrackedStore({matched_key: legacy[matched_key]})
+            return _TrackedStore()
+        finally:
+            conn.close()
+    except Exception:
+        legacy = _load_json_fallback()
+        matched_key = next((k for k in legacy if k.upper() == uid.upper()), None)
+        if matched_key and isinstance(legacy[matched_key], dict):
+            return _TrackedStore({matched_key: legacy[matched_key]})
+        return _TrackedStore()
+
+
+def _load_user_store(user_id):
+    """O(1) single-user load from PostgreSQL (or SQLite/JSON) so hundreds of users never load each other's rows."""
+    uid = _normalize_user_id(user_id)
+    pg_conn, _, from_pool = _get_pg_conn()
     if pg_conn is not None:
+        broken = False
         try:
             _ensure_pg_table(pg_conn)
             with pg_conn.cursor() as cur:
-                cur.execute('SELECT user_key FROM user_date_stores')
-                existing_keys = {r[0] for r in cur.fetchall()}
-                new_keys = set(store.keys())
-                for del_k in existing_keys - new_keys:
-                    cur.execute('DELETE FROM user_date_stores WHERE user_key = %s', (del_k,))
-                for k, v in store.items():
+                cur.execute(
+                    'SELECT user_key, payload FROM user_date_stores WHERE UPPER(user_key) = UPPER(%s) LIMIT 1',
+                    (uid,)
+                )
+                row = cur.fetchone()
+            if row:
+                try:
+                    parsed = json.loads(row[1])
+                    if isinstance(parsed, dict):
+                        return _TrackedStore({row[0]: parsed})
+                except Exception:
+                    return _TrackedStore()
+            local_user = _load_sqlite_user_row(uid)
+            if local_user:
+                now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                with pg_conn.cursor() as cur:
+                    for k, v in local_user.items():
+                        cur.execute(
+                            'INSERT INTO user_date_stores (user_key, payload, updated_at) '
+                            'VALUES (%s, %s, %s) ON CONFLICT (user_key) DO UPDATE SET '
+                            'payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at',
+                            (k, json.dumps(v), now_str)
+                        )
+                pg_conn.commit()
+                return _TrackedStore(local_user)
+            return _TrackedStore()
+        except Exception:
+            broken = True
+        finally:
+            _release_pg_conn(pg_conn, from_pool=from_pool, broken=broken)
+    return _load_sqlite_user_row(uid)
+
+
+def _save_store(store):
+    """Persist modified user buckets to PostgreSQL (or SQLite/JSON when Postgres is inactive)."""
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    dirty = getattr(store, '_dirty_keys', None)
+    target_keys = [k for k in dirty if k in store] if dirty else list(store.keys())
+    if not target_keys:
+        return
+
+    pg_conn, _, from_pool = _get_pg_conn()
+    pg_wrote = False
+    if pg_conn is not None:
+        broken = False
+        try:
+            _ensure_pg_table(pg_conn)
+            with pg_conn.cursor() as cur:
+                for k in target_keys:
                     cur.execute(
                         'INSERT INTO user_date_stores (user_key, payload, updated_at) '
                         'VALUES (%s, %s, %s) ON CONFLICT (user_key) DO UPDATE SET '
                         'payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at',
-                        (k, json.dumps(v), now_str)
+                        (k, json.dumps(store[k]), now_str)
                     )
             pg_conn.commit()
+            pg_wrote = True
         except Exception:
-            pass
+            broken = True
         finally:
-            try:
-                pg_conn.close()
-            except Exception:
-                pass
+            _release_pg_conn(pg_conn, from_pool=from_pool, broken=broken)
+    if pg_wrote:
+        return
     try:
         conn = _get_sqlite_conn()
         try:
-            existing_keys = {r[0] for r in conn.execute('SELECT user_key FROM user_date_stores').fetchall()}
-            new_keys = set(store.keys())
-            for del_k in existing_keys - new_keys:
-                conn.execute('DELETE FROM user_date_stores WHERE user_key = ?', (del_k,))
-            for k, v in store.items():
+            for k in target_keys:
                 conn.execute(
                     'INSERT OR REPLACE INTO user_date_stores (user_key, payload, updated_at) VALUES (?, ?, ?)',
-                    (k, json.dumps(v), now_str)
+                    (k, json.dumps(store[k]), now_str)
                 )
             conn.commit()
         finally:
@@ -280,8 +424,11 @@ def _save_store(store):
         pass
     try:
         os.makedirs(os.path.dirname(_DATA_FILE), exist_ok=True)
+        disk_store = _load_json_fallback()
+        for k in target_keys:
+            disk_store[k] = store[k]
         with open(_DATA_FILE, 'w', encoding='utf-8') as f:
-            json.dump(store, f, indent=2)
+            json.dump(disk_store, f, indent=2)
     except Exception:
         pass
 
@@ -289,6 +436,8 @@ def _save_store(store):
 def _get_user_bucket(store, user_id):
     uid = _normalize_user_id(user_id)
     matched_key = next((k for k in store if k.upper() == uid.upper()), uid)
+    if isinstance(store, _TrackedStore):
+        store._dirty_keys.add(matched_key)
     if matched_key not in store or not isinstance(store[matched_key], dict):
         store[matched_key] = {
             'permissions': [],
@@ -336,8 +485,8 @@ def _date_in_permission_range(target_date, perm):
 
 def record_absent_date(user_id, subject_code, subject_name, date_str, time_str='', reason='Marked Absent', source='manual', faculty=''):
     """Persist an absent date entry for a specific subject (used by manual logs & /api/attendance/mark)."""
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
 
         entry = {
@@ -359,8 +508,8 @@ def record_absent_date(user_id, subject_code, subject_name, date_str, time_str='
 
 def record_present_date(user_id, subject_code, subject_name, date_str, time_str='', faculty='', source='manual'):
     """Persist a present date entry for a specific subject."""
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
 
         entry = {
@@ -381,8 +530,8 @@ def record_present_date(user_id, subject_code, subject_name, date_str, time_str=
 
 def remove_absent_date_by_key(user_id, subject_code, date_str):
     """Remove the most recent matching absent date record (used by /api/attendance/undo)."""
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         target_code = str(subject_code).strip().upper()
         target_date = str(date_str).strip()
@@ -396,8 +545,8 @@ def remove_absent_date_by_key(user_id, subject_code, date_str):
 
 def remove_present_date_by_key(user_id, subject_code, date_str):
     """Remove the most recent matching present date record (used by /api/attendance/undo)."""
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         target_code = str(subject_code).strip().upper()
         target_date = str(date_str).strip()
@@ -594,8 +743,8 @@ def list_permissions():
     user_id = request.args.get('user_id', 'default_student')
     subject_code = request.args.get('subject_code', '').strip()
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         items = [
             p for p in bucket['permissions']
@@ -644,8 +793,8 @@ def add_permission():
         'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     }
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         bucket['permissions'].append(entry)
         bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
@@ -660,8 +809,8 @@ def update_permission(perm_id):
     data = request.get_json() or {}
     user_id = data.get('user_id', 'default_student')
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         target = next((p for p in bucket['permissions'] if p.get('id') == perm_id), None)
         if not target:
@@ -687,8 +836,8 @@ def delete_permission(perm_id):
     """Delete a permission record."""
     user_id = request.args.get('user_id') or (request.get_json(silent=True) or {}).get('user_id', 'default_student')
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         before = len(bucket['permissions'])
         bucket['permissions'] = [p for p in bucket['permissions'] if p.get('id') != perm_id]
@@ -707,8 +856,8 @@ def list_absents():
     user_id = request.args.get('user_id', 'default_student')
     subject_code = request.args.get('subject_code', '').strip()
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         payload = _build_subject_dates_payload(bucket, subject_code)
 
@@ -751,8 +900,8 @@ def delete_absent(abs_id):
     """Delete an absent date record."""
     user_id = request.args.get('user_id') or (request.get_json(silent=True) or {}).get('user_id', 'default_student')
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         before = len(bucket['absents'])
         bucket['absents'] = [a for a in bucket['absents'] if a.get('id') != abs_id]
@@ -771,8 +920,8 @@ def get_subject_dates():
     user_id = request.args.get('user_id', 'default_student')
     subject_code = request.args.get('subject_code', '').strip()
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         payload = _build_subject_dates_payload(bucket, subject_code)
 
@@ -794,8 +943,8 @@ def merge_gems_date_records(user_id, absent_records, permission_records, present
         for r in (absent_records or [])
     }
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
 
         # Reconcile when faculty updates an existing GEMS slot (e.g., A -> P or P -> A)
@@ -938,8 +1087,8 @@ def record_gems_attendance_snapshot(user_id, attendance_list, timetable=None, to
     detected_absents = 0
     total_gems_missed = 0
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         if isinstance(timetable, dict) and timetable:
             bucket['timetable'] = timetable
@@ -1042,22 +1191,26 @@ def record_gems_attendance_snapshot(user_id, attendance_list, timetable=None, to
                             existing_day_codes.add((sl['date'], code_upper))
                             detected_absents += 1
                     elif unmarked_slots:
-                        chosen = unmarked_slots[0]
                         cand_str = ', '.join(f"{sl['date']} ({sl['time'] or 'Class'})" for sl in unmarked_slots[:3])
-                        bucket['absents'].append({
-                            'id': f"abs_{secrets.token_hex(4)}",
-                            'date': chosen['date'],
-                            'subject_code': code,
-                            'subject_name': name,
-                            'time': chosen['time'] or 'Scheduled Period',
-                            'faculty': chosen['faculty'],
-                            'reason': f'GEMS missed +{need_to_log} class (scheduled slots since last sync: {cand_str})',
-                            'source': 'gems_snapshot',
-                            'created_at': now_str
-                        })
-                        existing_day_slots.add((chosen['date'], code_upper, _normalize_time_key(chosen['time'])))
-                        existing_day_codes.add((chosen['date'], code_upper))
-                        detected_absents += 1
+                        for sl in unmarked_slots[:need_to_log]:
+                            bucket['absents'].append({
+                                'id': f"abs_{secrets.token_hex(4)}",
+                                'date': sl['date'],
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': sl['time'] or 'Scheduled Period',
+                                'faculty': sl['faculty'],
+                                'reason': (
+                                    'GEMS attendance dropped during this scheduled class'
+                                    if delta_a == 0
+                                    else f'GEMS missed +{need_to_log} class (scheduled slots since last sync: {cand_str})'
+                                ),
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
+                            existing_day_slots.add((sl['date'], code_upper, _normalize_time_key(sl['time'])))
+                            existing_day_codes.add((sl['date'], code_upper))
+                            detected_absents += 1
                     elif (iso_today, code_upper) not in existing_day_codes:
                         bucket['absents'].append({
                             'id': f"abs_{secrets.token_hex(4)}",
@@ -1072,6 +1225,49 @@ def record_gems_attendance_snapshot(user_id, attendance_list, timetable=None, to
                         })
                         existing_day_codes.add((iso_today, code_upper))
                         detected_absents += 1
+                elif delta_missed == 0 and delta_a > 0:
+                    existing_prs_slots = {
+                        (pr.get('date'), str(pr.get('subject_code', '')).strip().upper(), _normalize_time_key(pr.get('time', '')))
+                        for pr in bucket['presents']
+                    }
+                    already_prs_window = sum(
+                        1 for pr in bucket['presents']
+                        if str(pr.get('subject_code', '')).strip().upper() == code_upper and _in_delta_window(pr.get('date'))
+                    )
+                    need_prs = max(0, delta_a - already_prs_window)
+                    if need_prs > 0:
+                        window_slots = _find_scheduled_slots_for_window(bucket, code_upper, prev_date, iso_today)
+                        unmarked_prs_slots = [
+                            sl for sl in window_slots
+                            if (sl['date'], code_upper, _normalize_time_key(sl['time'])) not in existing_day_slots
+                            and (sl['date'], code_upper, _normalize_time_key(sl['time'])) not in existing_prs_slots
+                        ]
+                        for sl in unmarked_prs_slots[:need_prs]:
+                            bucket['presents'].append({
+                                'id': f"prs_{secrets.token_hex(4)}",
+                                'date': sl['date'],
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': sl['time'] or 'Scheduled Period',
+                                'faculty': sl['faculty'],
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
+                            existing_prs_slots.add((sl['date'], code_upper, _normalize_time_key(sl['time'])))
+                        if not unmarked_prs_slots and not any(
+                            pr.get('date') == iso_today and str(pr.get('subject_code', '')).strip().upper() == code_upper
+                            for pr in bucket['presents']
+                        ):
+                            bucket['presents'].append({
+                                'id': f"prs_{secrets.token_hex(4)}",
+                                'date': iso_today,
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': 'Detected on Sync',
+                                'faculty': '',
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
 
             last_snap[code_upper] = {
                 'attended': att,
@@ -1080,6 +1276,7 @@ def record_gems_attendance_snapshot(user_id, attendance_list, timetable=None, to
             }
 
         bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
         _save_store(store)
 
     return {'detected_absents': detected_absents, 'total_gems_missed': total_gems_missed}
@@ -1097,6 +1294,261 @@ def sync_todays_classes_from_gems(user_id, todays_classes):
         'present_count': payload['present_count'],
         'covered_absent_count': payload['covered_absent_count']
     }
+
+
+def _merge_date_records_into_bucket(bucket, absent_records, permission_records, present_records):
+    """Merge GEMS-fetched absent, permission, and present records into an already-locked user bucket."""
+    added_absents = 0
+    added_permissions = 0
+    added_presents = 0
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    incoming_present_keys = {
+        (r['date'], str(r.get('subject_code', '')).upper(), r.get('time', ''))
+        for r in (present_records or [])
+    }
+    incoming_absent_keys = {
+        (r['date'], str(r.get('subject_code', '')).upper(), r.get('time', ''))
+        for r in (absent_records or [])
+    }
+    if incoming_present_keys:
+        bucket['absents'] = [
+            a for a in bucket['absents']
+            if not (a.get('source') == 'gems' and (a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', '')) in incoming_present_keys)
+        ]
+    if incoming_absent_keys:
+        bucket['presents'] = [
+            pr for pr in bucket['presents']
+            if not (pr.get('source') == 'gems' and (pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', '')) in incoming_absent_keys)
+        ]
+    incoming_day_codes = {
+        (r['date'], str(r.get('subject_code', '')).upper())
+        for r in (absent_records or []) + (present_records or [])
+    }
+    if incoming_day_codes:
+        bucket['absents'] = [
+            a for a in bucket['absents']
+            if not (a.get('source') == 'gems_snapshot' and (a.get('date'), str(a.get('subject_code', '')).upper()) in incoming_day_codes)
+        ]
+
+    existing_abs_keys = {(a.get('date'), str(a.get('subject_code', '')).upper(), a.get('time', '')) for a in bucket['absents']}
+    for rec in (absent_records or []):
+        key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('time', ''))
+        if key not in existing_abs_keys:
+            bucket['absents'].append({'id': f"abs_{secrets.token_hex(4)}", **rec, 'created_at': now_str})
+            existing_abs_keys.add(key)
+            added_absents += 1
+
+    existing_perm_keys = {(p.get('date'), str(p.get('subject_code', '')).upper(), p.get('hours', '')) for p in bucket['permissions']}
+    for rec in (permission_records or []):
+        key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('hours', ''))
+        if key not in existing_perm_keys:
+            bucket['permissions'].append({'id': f"perm_{secrets.token_hex(4)}", **rec, 'created_at': now_str})
+            existing_perm_keys.add(key)
+            added_permissions += 1
+
+    existing_prs_keys = {(pr.get('date'), str(pr.get('subject_code', '')).upper(), pr.get('time', '')) for pr in bucket['presents']}
+    for rec in (present_records or []):
+        key = (rec['date'], str(rec.get('subject_code', '')).upper(), rec.get('time', ''))
+        if key not in existing_prs_keys:
+            bucket['presents'].append({'id': f"prs_{secrets.token_hex(4)}", **rec, 'created_at': now_str})
+            existing_prs_keys.add(key)
+            added_presents += 1
+
+    return added_absents, added_permissions, added_presents
+
+
+def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, todays_classes=None):
+    """Perform today's P/A/OD merge AND GEMS snapshot tracking in a SINGLE DB read/write round-trip per login."""
+    if not user_id:
+        return (
+            {'absent_count': 0, 'permission_count': 0, 'present_count': 0, 'covered_absent_count': 0},
+            {'detected_absents': 0, 'total_gems_missed': 0}
+        )
+    from gems_api_working import GemsAPIClient
+    iso_today = datetime.now().strftime('%Y-%m-%d')
+    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    abs_r, perm_r, pres_r = GemsAPIClient.extract_date_records(todays_classes or [], iso_today)
+
+    detected_absents = 0
+    total_gems_missed = 0
+
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
+        bucket = _get_user_bucket(store, user_id)
+
+        _merge_date_records_into_bucket(bucket, abs_r, perm_r, pres_r)
+
+        if isinstance(timetable, dict) and timetable:
+            bucket['timetable'] = timetable
+        if todays_classes:
+            today_slots = []
+            for cls in todays_classes:
+                c_code = str(cls.get('code') or cls.get('subjectCode') or '').strip()
+                if c_code:
+                    today_slots.append({
+                        'subject_code': c_code,
+                        'subject_name': str(cls.get('subjectName') or cls.get('subject') or c_code).strip(),
+                        'time': str(cls.get('time') or cls.get('periodTime') or '').strip(),
+                        'faculty': str(cls.get('facultyName') or cls.get('faculty') or '').strip(),
+                        'status': str(cls.get('status') or cls.get('attStatus') or 'NC').strip().upper()
+                    })
+            if today_slots:
+                bucket['past_schedule'][iso_today] = today_slots
+
+        summary_map = bucket['gems_subject_summary']
+        last_snap = bucket['last_snapshot']
+        existing_day_slots = {(a.get('date'), str(a.get('subject_code', '')).strip().upper(), _normalize_time_key(a.get('time', ''))) for a in bucket['absents']}
+        existing_day_codes = {(a.get('date'), str(a.get('subject_code', '')).strip().upper()) for a in bucket['absents']}
+
+        for subj in (attendance_list or []):
+            code = str(subj.get('code', '')).strip()
+            if not code:
+                continue
+            code_upper = code.upper()
+            name = str(subj.get('subjectName') or subj.get('name') or code).strip()
+            try:
+                att = int(subj.get('attended', 0))
+                cond = int(subj.get('conducted', subj.get('total', 0)))
+                pct = float(subj.get('percentage', 0))
+            except (TypeError, ValueError):
+                continue
+
+            missed = max(0, cond - att)
+            total_gems_missed += missed
+            summary_map[code_upper] = {
+                'subject_code': code,
+                'subject_name': name,
+                'attended': att,
+                'conducted': cond,
+                'percentage': round(pct, 2),
+                'missed_classes': missed,
+                'updated_at': now_str
+            }
+
+            prev = last_snap.get(code_upper)
+            if prev and cond > int(prev.get('conducted', 0)):
+                delta_c = cond - int(prev.get('conducted', 0))
+                delta_a = max(0, att - int(prev.get('attended', 0)))
+                delta_missed = max(0, delta_c - delta_a)
+                prev_date = str(prev.get('date', '')).strip()
+
+                def _in_delta_window(rec_d):
+                    d_str = str(rec_d or '').strip()
+                    if not prev_date:
+                        return d_str == iso_today
+                    return (d_str == iso_today) if prev_date == iso_today else (prev_date < d_str <= iso_today)
+
+                already_logged_window = sum(
+                    1 for a in bucket['absents']
+                    if str(a.get('subject_code', '')).strip().upper() == code_upper and _in_delta_window(a.get('date'))
+                )
+                need_to_log = max(0, delta_missed - already_logged_window)
+                if need_to_log > 0:
+                    window_slots = _find_scheduled_slots_for_window(bucket, code_upper, prev_date, iso_today)
+                    unmarked_slots = [
+                        sl for sl in window_slots
+                        if (sl['date'], code_upper, _normalize_time_key(sl['time'])) not in existing_day_slots
+                        and not (not _normalize_time_key(sl['time']) and (sl['date'], code_upper) in existing_day_codes)
+                        and not any(
+                            str(pr.get('subject_code', '')).strip().upper() == code_upper and pr.get('date') == sl['date']
+                            and (not _normalize_time_key(sl['time']) or not _normalize_time_key(pr.get('time')) or _normalize_time_key(pr.get('time')) == _normalize_time_key(sl['time']))
+                            for pr in bucket['presents']
+                        )
+                    ]
+                    if unmarked_slots:
+                        cand_str = ', '.join(f"{sl['date']} ({sl['time'] or 'Class'})" for sl in unmarked_slots[:3])
+                        for sl in unmarked_slots[:need_to_log]:
+                            bucket['absents'].append({
+                                'id': f"abs_{secrets.token_hex(4)}",
+                                'date': sl['date'],
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': sl['time'] or 'Scheduled Period',
+                                'faculty': sl['faculty'],
+                                'reason': (
+                                    'GEMS attendance dropped during this scheduled class'
+                                    if delta_a == 0
+                                    else f'GEMS missed +{need_to_log} class (scheduled slots since last sync: {cand_str})'
+                                ),
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
+                            existing_day_slots.add((sl['date'], code_upper, _normalize_time_key(sl['time'])))
+                            existing_day_codes.add((sl['date'], code_upper))
+                            detected_absents += 1
+                    elif (iso_today, code_upper) not in existing_day_codes:
+                        bucket['absents'].append({
+                            'id': f"abs_{secrets.token_hex(4)}",
+                            'date': iso_today,
+                            'subject_code': code,
+                            'subject_name': name,
+                            'time': 'Detected on Sync',
+                            'faculty': '',
+                            'reason': f'GEMS attendance count dropped (+{need_to_log} missed class of {delta_c} held)',
+                            'source': 'gems_snapshot',
+                            'created_at': now_str
+                        })
+                        existing_day_codes.add((iso_today, code_upper))
+                        detected_absents += 1
+                elif delta_missed == 0 and delta_a > 0:
+                    existing_prs_slots = {(pr.get('date'), str(pr.get('subject_code', '')).strip().upper(), _normalize_time_key(pr.get('time', ''))) for pr in bucket['presents']}
+                    already_prs_window = sum(
+                        1 for pr in bucket['presents']
+                        if str(pr.get('subject_code', '')).strip().upper() == code_upper and _in_delta_window(pr.get('date'))
+                    )
+                    need_prs = max(0, delta_a - already_prs_window)
+                    if need_prs > 0:
+                        window_slots = _find_scheduled_slots_for_window(bucket, code_upper, prev_date, iso_today)
+                        unmarked_prs_slots = [
+                            sl for sl in window_slots
+                            if (sl['date'], code_upper, _normalize_time_key(sl['time'])) not in existing_day_slots
+                            and (sl['date'], code_upper, _normalize_time_key(sl['time'])) not in existing_prs_slots
+                        ]
+                        for sl in unmarked_prs_slots[:need_prs]:
+                            bucket['presents'].append({
+                                'id': f"prs_{secrets.token_hex(4)}",
+                                'date': sl['date'],
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': sl['time'] or 'Scheduled Period',
+                                'faculty': sl['faculty'],
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
+                            existing_prs_slots.add((sl['date'], code_upper, _normalize_time_key(sl['time'])))
+                        if not unmarked_prs_slots and not any(pr.get('date') == iso_today and str(pr.get('subject_code', '')).strip().upper() == code_upper for pr in bucket['presents']):
+                            bucket['presents'].append({
+                                'id': f"prs_{secrets.token_hex(4)}",
+                                'date': iso_today,
+                                'subject_code': code,
+                                'subject_name': name,
+                                'time': 'Detected on Sync',
+                                'faculty': '',
+                                'source': 'gems_snapshot',
+                                'created_at': now_str
+                            })
+
+            last_snap[code_upper] = {'attended': att, 'conducted': cond, 'date': iso_today}
+
+        bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+        _save_store(store)
+
+        covered_count = sum(
+            1 for a in bucket['absents']
+            if any(_date_in_permission_range(a.get('date', ''), p) and _permission_applies_to_subject(p, a.get('subject_code', '')) for p in bucket['permissions'])
+        )
+        date_summary = {
+            'absent_count': len(bucket['absents']),
+            'permission_count': len(bucket['permissions']),
+            'present_count': len(bucket['presents']),
+            'covered_absent_count': covered_count
+        }
+        snapshot_summary = {'detected_absents': detected_absents, 'total_gems_missed': total_gems_missed}
+
+    return date_summary, snapshot_summary
 
 
 def analyze_today_classes_bunk(todays_classes_raw, attendance_list):
@@ -1266,8 +1718,8 @@ def sync_gems_dates():
     if not username or not password:
         return jsonify({'success': False, 'error': 'GEMS username and password are required to sync date history'}), 400
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         sync_meta = bucket.get('sync_meta') or {}
         already_full_synced = bool(
@@ -1313,8 +1765,8 @@ def sync_gems_dates():
             or (bool(start_date and end_date and scan_result.get('scanned_days', 0) >= 60))
         )
     )
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         incoming_sched = scan_result.get('schedule_by_date') or {}
         if isinstance(incoming_sched, dict) and incoming_sched:
@@ -1366,8 +1818,8 @@ def get_demo_data():
     d_minus_4 = (today - timedelta(days=4)).strftime('%Y-%m-%d')
     d_minus_6 = (today - timedelta(days=6)).strftime('%Y-%m-%d')
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(demo_uid):
+        store = _load_user_store(demo_uid)
         bucket = _get_user_bucket(store, demo_uid)
         if not bucket['absents'] and not bucket['permissions'] and not bucket['presents']:
             bucket['permissions'] = [
@@ -1612,14 +2064,21 @@ def list_faculty_records():
     counts = {'permission': 0, 'absent': 0, 'present': 0}
     student_ids = []
 
-    with _DATA_LOCK:
-        store = _load_store()
-        for uid, bucket in store.items():
-            if not isinstance(bucket, dict):
-                continue
-            student_ids.append(uid)
-            if student_filter and uid.upper() != student_filter:
-                continue
+    if student_filter:
+        with _get_user_lock(student_filter):
+            store = _load_user_store(student_filter)
+            items_iter = list(store.items())
+    else:
+        with _DATA_LOCK:
+            store = _load_store()
+            items_iter = list(store.items())
+
+    for uid, bucket in items_iter:
+        if not isinstance(bucket, dict):
+            continue
+        student_ids.append(uid)
+        if student_filter and uid.upper() != student_filter:
+            continue
 
             for p in bucket.get('permissions', []):
                 if subject_filter and subject_filter != 'ALL' and not _permission_applies_to_subject(p, subject_filter):
@@ -1739,10 +2198,11 @@ def create_faculty_records():
     created = []
     now_ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    with _DATA_LOCK:
-        store = _load_store()
-        for sid in student_ids:
-            bucket = _get_user_bucket(store, sid)
+    if len(student_ids) == 1:
+        sid_lock = _get_user_lock(student_ids[0])
+        with sid_lock:
+            store = _load_user_store(student_ids[0])
+            bucket = _get_user_bucket(store, student_ids[0])
             if record_type == 'permission':
                 entry = {
                     'id': f"perm_{secrets.token_hex(4)}",
@@ -1788,9 +2248,61 @@ def create_faculty_records():
                 }
                 bucket['presents'].append(entry)
                 bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
-            created.append({'student_id': sid, 'record': entry})
+            created.append({'student_id': student_ids[0], 'record': entry})
+            _save_store(store)
+    else:
+        with _DATA_LOCK:
+            store = _load_store()
+            for sid in student_ids:
+                bucket = _get_user_bucket(store, sid)
+                if record_type == 'permission':
+                    entry = {
+                        'id': f"perm_{secrets.token_hex(4)}",
+                        'date': date_str,
+                        'end_date': end_date_str,
+                        'all_subjects': all_subjects,
+                        'subject_code': 'ALL' if all_subjects else subject_code,
+                        'subject_name': 'All Subjects (Full Day)' if all_subjects else (subject_name or subject_code),
+                        'permission_type': permission_type,
+                        'hours': time_str or 'Full Day',
+                        'faculty': faculty_name,
+                        'reason': reason or f'{permission_type} granted by {faculty_name}',
+                        'status': status,
+                        'source': 'faculty',
+                        'created_at': now_ts
+                    }
+                    bucket['permissions'].append(entry)
+                    bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+                elif record_type == 'absent':
+                    entry = {
+                        'id': f"abs_{secrets.token_hex(4)}",
+                        'date': date_str,
+                        'subject_code': subject_code,
+                        'subject_name': subject_name or subject_code,
+                        'time': time_str,
+                        'faculty': faculty_name,
+                        'reason': reason or f'Marked Absent by {faculty_name}',
+                        'source': 'faculty',
+                        'created_at': now_ts
+                    }
+                    bucket['absents'].append(entry)
+                    bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+                else:
+                    entry = {
+                        'id': f"prs_{secrets.token_hex(4)}",
+                        'date': date_str,
+                        'subject_code': subject_code,
+                        'subject_name': subject_name or subject_code,
+                        'time': time_str,
+                        'faculty': faculty_name,
+                        'source': 'faculty',
+                        'created_at': now_ts
+                    }
+                    bucket['presents'].append(entry)
+                    bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+                created.append({'student_id': sid, 'record': entry})
 
-        _save_store(store)
+            _save_store(store)
 
     return jsonify({
         'success': True,
@@ -1811,28 +2323,34 @@ def delete_faculty_record(kind, rec_id):
 
     target_user = (request.args.get('user_id') or '').strip()
 
-    with _DATA_LOCK:
-        store = _load_store()
-        deleted = False
-        if target_user:
+    if target_user:
+        with _get_user_lock(target_user):
+            store = _load_user_store(target_user)
             bucket = _get_user_bucket(store, target_user)
             before = len(bucket[list_key])
             bucket[list_key] = [r for r in bucket[list_key] if r.get('id') != rec_id]
             deleted = len(bucket[list_key]) < before
-        else:
-            for bucket in store.values():
+            if not deleted:
+                return jsonify({'success': False, 'error': 'Record not found'}), 404
+            _save_store(store)
+    else:
+        with _DATA_LOCK:
+            store = _load_store()
+            deleted = False
+            for k, bucket in store.items():
                 if not isinstance(bucket, dict):
                     continue
                 items = bucket.get(list_key, [])
                 new_items = [r for r in items if r.get('id') != rec_id]
                 if len(new_items) < len(items):
                     bucket[list_key] = new_items
+                    if isinstance(store, _TrackedStore):
+                        store._dirty_keys.add(k)
                     deleted = True
                     break
-
-        if not deleted:
-            return jsonify({'success': False, 'error': 'Record not found'}), 404
-        _save_store(store)
+            if not deleted:
+                return jsonify({'success': False, 'error': 'Record not found'}), 404
+            _save_store(store)
 
     return jsonify({'success': True, 'message': 'Record deleted'}), 200
 
@@ -1930,8 +2448,8 @@ def get_past_classes():
     except ValueError:
         days_back = 120
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         past_sched = bucket.get('past_schedule') or {}
         tt = bucket.get('timetable') or {}
@@ -2015,8 +2533,8 @@ def mark_past_classes():
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     updated = 0
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
 
         for sl in items:
@@ -2105,8 +2623,8 @@ def storage_status():
 def export_user_dates():
     """Export all persisted dates, schedule history, snapshots, and permissions for backup."""
     user_id = request.args.get('user_id', 'default_student')
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
     return jsonify({'success': True, 'user_id': user_id, 'data': bucket, 'storage_info': get_storage_info()}), 200
 
@@ -2120,8 +2638,8 @@ def import_user_dates():
     if not isinstance(incoming, dict):
         return jsonify({'success': False, 'error': 'Invalid backup payload'}), 400
 
-    with _DATA_LOCK:
-        store = _load_store()
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
         for key in ('permissions', 'absents', 'presents'):
             if isinstance(incoming.get(key), list):

@@ -1,10 +1,14 @@
 import os
 
 bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
-workers = 2
-worker_class = "sync"
+workers = int(os.getenv('WEB_CONCURRENCY', '2'))
+worker_class = "gthread"
+threads = int(os.getenv('GUNICORN_THREADS', '32'))
+backlog = 2048
 timeout = 120
 keepalive = 5
+max_requests = 1000
+max_requests_jitter = 100
 accesslog = "-"
 errorlog = "-"
 loglevel = "info"

@@ -101,7 +101,7 @@ class GemsAPIClient:
         self.session = self._make_pooled_session()
         self._auth_cache = {}
         self._auth_lock = threading.Lock()
-        self._login_exec_lock = threading.Lock()
+        self._scan_semaphore = threading.BoundedSemaphore(6)
         self._thread_error = threading.local()
 
     def _set_last_error(self, kind, message):
@@ -179,27 +179,41 @@ class GemsAPIClient:
                         task_session.cookies.update(cached['cookies'])
                     return cached['details'], dict(cached['cookies'])
 
-        with self._login_exec_lock:
-            orig_session = self.session
-            if task_session is not None:
-                self.session = task_session
-            try:
+        temp_session = None
+        sess_to_use = task_session
+        if sess_to_use is None:
+            temp_session = self._make_pooled_session()
+            sess_to_use = temp_session
+        try:
+            uses_custom_login = getattr(self.login, '__func__', None) is not GemsAPIClient.login
+            if uses_custom_login:
                 details = self.login(uname, pw)
-                cookies_dict = self.session.cookies.get_dict() if self.session else {}
-            finally:
-                self.session = orig_session
+            else:
+                details = self.login(uname, pw, session_obj=sess_to_use)
+            cookies_dict = sess_to_use.cookies.get_dict() if sess_to_use else {}
+        finally:
+            if temp_session is not None:
+                temp_session.close()
 
         if details:
+            now_ts = time.time()
             with self._auth_lock:
+                if len(self._auth_cache) > 500:
+                    expired_keys = [k for k, v in self._auth_cache.items() if v['expires_at'] <= now_ts]
+                    for ek in expired_keys:
+                        self._auth_cache.pop(ek, None)
+                    while len(self._auth_cache) > 500:
+                        oldest_k = next(iter(self._auth_cache))
+                        self._auth_cache.pop(oldest_k, None)
                 self._auth_cache[cache_key] = {
                     'details': details,
                     'cookies': dict(cookies_dict),
-                    'expires_at': time.time() + ttl_seconds
+                    'expires_at': now_ts + ttl_seconds
                 }
             return details, cookies_dict
         return None, {}
 
-    def _attempt_login_request(self, username, password):
+    def _attempt_login_request(self, username, password, session_obj=None):
         """Perform single GEMS studentAppLogin GET call cleanly and classify response."""
         url = f"{self.base_url}//studentAppLogin/studentLogin.action"
         params = {
@@ -208,10 +222,11 @@ class GemsAPIClient:
             'userId': username,
             'password': password
         }
+        client = session_obj or self.session
         last_exc = None
         for attempt in range(2):
             try:
-                response = self.session.get(url, params=params, timeout=15)
+                response = client.get(url, params=params, timeout=15)
                 response.encoding = 'utf-8'
                 print(f"Status: {response.status_code}")
                 if response.status_code != 200:
@@ -247,7 +262,7 @@ class GemsAPIClient:
         self._set_last_error('network', f'GEMS portal unreachable: {last_exc}')
         return None, ''
 
-    def login(self, username, password):
+    def login(self, username, password, session_obj=None):
         """
         Login using the REAL GEMS API endpoint
         Discovered from HAR file: Uses GET method, not POST!
@@ -267,7 +282,7 @@ class GemsAPIClient:
                 candidates.append((uname_clean.upper(), pw_stripped))
 
         for idx, (cand_user, cand_pw) in enumerate(candidates):
-            details, err_msg = self._attempt_login_request(cand_user, cand_pw)
+            details, err_msg = self._attempt_login_request(cand_user, cand_pw, session_obj=session_obj)
             if details:
                 print("✅ Login successful!")
                 print(f"   Name: {details.get('name', '')}")
@@ -645,59 +660,69 @@ class GemsAPIClient:
         wave_size = 32
         found_active_schedule = False
         empty_waves_after_active = 0
+        acquired = self._scan_semaphore.acquire(timeout=12)
+        if not acquired:
+            return {
+                'success': False,
+                'error': 'Server busy syncing other users — live attendance is loaded, retry semester scan in a few seconds.'
+            }
         try:
-            with ThreadPoolExecutor(max_workers=8) as executor:
-                for start_idx in range(0, len(dates_to_scan), wave_size):
-                    wave = dates_to_scan[start_idx:start_idx + wave_size]
-                    wave_has_schedule = False
-                    futures = [executor.submit(_fetch_one, d) for d in wave]
-                    for fut in as_completed(futures):
-                        target_date, classes, _ = fut.result()
-                        scanned_actual += 1
-                        if target_date < oldest_scanned:
-                            oldest_scanned = target_date
-                        iso_date = target_date.strftime('%Y-%m-%d')
-                        if classes:
-                            days_with_schedule += 1
-                            wave_has_schedule = True
-                            found_active_schedule = True
-                            day_slots = []
-                            for cls in classes:
-                                raw_val = None
-                                for k in ('status', 'attStatus', 'attendanceStatus', 'statusFlag', 'att_status', 'presentStatus', 'attendance', 'statusName', 'leaveStatus'):
-                                    v = cls.get(k)
-                                    if v is not None and str(v).strip():
-                                        raw_val = v
-                                        break
-                                st = str(raw_val if raw_val is not None else 'NC').strip().upper()
-                                raw_statuses_seen.add(st)
-                                c_code = str(cls.get('code') or cls.get('subjectCode') or '').strip()
-                                if c_code:
-                                    day_slots.append({
-                                        'subject_code': c_code,
-                                        'subject_name': str(cls.get('subjectName') or cls.get('subject') or c_code).strip(),
-                                        'time': str(cls.get('time') or cls.get('periodTime') or '').strip(),
-                                        'faculty': str(cls.get('facultyName') or cls.get('faculty') or '').strip(),
-                                        'status': st
-                                    })
-                            if day_slots:
-                                schedule_by_date[iso_date] = day_slots
-                        abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
-                        if abs_r or perm_r or pres_r:
-                            days_with_faculty_marks += 1
-                        absent_records.extend(abs_r)
-                        permission_records.extend(perm_r)
-                        present_records.extend(pres_r)
+            with ThreadPoolExecutor(max_workers=4) as executor:
+                    for start_idx in range(0, len(dates_to_scan), wave_size):
+                        wave = dates_to_scan[start_idx:start_idx + wave_size]
+                        wave_has_schedule = False
+                        futures = [executor.submit(_fetch_one, d) for d in wave]
+                        for fut in as_completed(futures):
+                            target_date, classes, _ = fut.result()
+                            scanned_actual += 1
+                            if target_date < oldest_scanned:
+                                oldest_scanned = target_date
+                            iso_date = target_date.strftime('%Y-%m-%d')
+                            if classes:
+                                days_with_schedule += 1
+                                wave_has_schedule = True
+                                found_active_schedule = True
+                                day_slots = []
+                                for cls in classes:
+                                    raw_val = None
+                                    for k in ('status', 'attStatus', 'attendanceStatus', 'statusFlag', 'att_status', 'presentStatus', 'attendance', 'statusName', 'leaveStatus'):
+                                        v = cls.get(k)
+                                        if v is not None and str(v).strip():
+                                            raw_val = v
+                                            break
+                                    st = str(raw_val if raw_val is not None else 'NC').strip().upper()
+                                    raw_statuses_seen.add(st)
+                                    c_code = str(cls.get('code') or cls.get('subjectCode') or '').strip()
+                                    if c_code:
+                                        day_slots.append({
+                                            'subject_code': c_code,
+                                            'subject_name': str(cls.get('subjectName') or cls.get('subject') or c_code).strip(),
+                                            'time': str(cls.get('time') or cls.get('periodTime') or '').strip(),
+                                            'faculty': str(cls.get('facultyName') or cls.get('faculty') or '').strip(),
+                                            'status': st
+                                        })
+                                if day_slots:
+                                    schedule_by_date[iso_date] = day_slots
+                            abs_r, perm_r, pres_r = self.extract_date_records(classes, iso_date)
+                            if abs_r or perm_r or pres_r:
+                                days_with_faculty_marks += 1
+                            absent_records.extend(abs_r)
+                            permission_records.extend(perm_r)
+                            present_records.extend(pres_r)
 
-                    # Only stop early after finding semester classes and then hitting TWO consecutive empty ~5-week waves
-                    if found_active_schedule:
-                        if wave_has_schedule:
-                            empty_waves_after_active = 0
-                        else:
-                            empty_waves_after_active += 1
-                            if not start_date_str and empty_waves_after_active >= 2:
-                                break
+                        # Only stop early after finding semester classes and then hitting TWO consecutive empty ~5-week waves
+                        if found_active_schedule:
+                            if wave_has_schedule:
+                                empty_waves_after_active = 0
+                            else:
+                                empty_waves_after_active += 1
+                                if not start_date_str and empty_waves_after_active >= 2:
+                                    break
         finally:
+            try:
+                self._scan_semaphore.release()
+            except ValueError:
+                pass
             for ws in worker_sessions:
                 try:
                     ws.close()

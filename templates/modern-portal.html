@@ -1637,13 +1637,8 @@
             await refreshModernAllSubjectBadges(false);
 
             try {
-                // Stage 1: Fast incremental / recent 14-day scan
-                const quickData = await syncModernGemsDates(true, 14, 'auto', false);
-
-                // Stage 2: Full-semester 180-day scan whenever full sem not yet cleanly synced
-                if (!quickData || !quickData.full_sem_synced) {
-                    await syncModernGemsDates(true, 180, 'full', false);
-                }
+                // Lightweight recent 3-day check on load (avoids flooding MITS/Render with 180-day scans on mass logins; manual button scans full 180 days)
+                await syncModernGemsDates(true, 3, 'auto', false);
             } finally {
                 isModernGemsSyncing = false;
                 await loadModernPermissions(false);
