@@ -24,6 +24,7 @@
         :root {
             --ig-bg: #f3f2ee;
             --ig-surface: #faf9f6;
+            --ig-surface-glass: rgba(250, 249, 246, 0.88);
             --ig-elevated: #eceae3;
             --ig-input-bg: #f3f2ee;
             --ig-border: #dcd9d0;
@@ -40,6 +41,7 @@
         html[data-theme="dark"] {
             --ig-bg: #1c1e22;
             --ig-surface: #23252a;
+            --ig-surface-glass: rgba(35, 37, 42, 0.88);
             --ig-elevated: #2b2e35;
             --ig-input-bg: #1c1e22;
             --ig-border: #34373f;
@@ -98,14 +100,16 @@
         }
 
         .chuskoo-bg-layer img {
-            width: min(74vw, 390px);
+            width: min(76vw, 410px);
             height: auto;
-            opacity: 0.065;
+            opacity: 0.15;
+            filter: drop-shadow(0 6px 22px rgba(92, 115, 136, 0.22));
             user-select: none;
         }
 
         html[data-theme="dark"] .chuskoo-bg-layer img {
-            opacity: 0.08;
+            opacity: 0.17;
+            filter: drop-shadow(0 6px 24px rgba(120, 144, 166, 0.28));
         }
 
         /* Centered Login Stage */
@@ -129,7 +133,8 @@
         }
 
         .login-card {
-            background: var(--ig-surface);
+            background: var(--ig-surface-glass);
+            backdrop-filter: blur(4px);
             border: 1px solid var(--ig-border);
             border-radius: 14px;
             padding: 32px 28px 24px;
