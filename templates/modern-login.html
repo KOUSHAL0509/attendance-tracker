@@ -83,132 +83,13 @@
             border-color: var(--ig-border-strong);
         }
 
-        /* Instagram Desktop Split Stage */
+        /* Centered Login Stage */
         .ig-login-stage {
             width: 100%;
-            max-width: 860px;
+            max-width: 420px;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 44px;
-        }
-
-        /* Left Phone Mockup (Desktop >= 876px) */
-        .ig-phone-showcase {
-            flex: 0 0 360px;
-            background: var(--ig-surface);
-            border: 2px solid var(--ig-border-strong);
-            border-radius: 40px;
-            padding: 18px 16px 22px;
-            box-shadow: 0 18px 44px rgba(47, 51, 55, 0.12);
-        }
-
-        .ig-phone-notch {
-            width: 96px;
-            height: 6px;
-            border-radius: 999px;
-            background: var(--ig-border-strong);
-            margin: 0 auto 14px;
-        }
-
-        .ig-preview-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 4px 4px 12px;
-            border-bottom: 1px solid var(--ig-border);
-            font-size: 14px;
-            font-weight: 700;
-        }
-
-        .ig-preview-stories {
-            display: flex;
-            gap: 12px;
-            padding: 12px 2px;
-            border-bottom: 1px solid var(--ig-border);
-        }
-
-        .ig-preview-story {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 5px;
-            font-size: 10px;
-            color: var(--ig-text-muted);
-        }
-
-        .ig-story-ring {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            padding: 2.5px;
-            background: var(--ig-gradient);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .ig-story-inner {
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            background: var(--ig-surface);
-            border: 2px solid var(--ig-surface);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            font-size: 13px;
-            color: var(--ig-text);
-        }
-
-        .ig-preview-card {
-            margin-top: 12px;
-            background: var(--ig-elevated);
-            border: 1px solid var(--ig-border);
-            border-radius: 16px;
-            padding: 14px;
-        }
-
-        .ig-preview-post-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-
-        .ig-preview-pill {
-            padding: 3px 8px;
-            border-radius: 999px;
-            font-size: 10px;
-            font-weight: 700;
-            background: rgba(0, 186, 124, 0.16);
-            color: var(--ig-green);
-        }
-
-        .ig-preview-bar {
-            height: 7px;
-            border-radius: 999px;
-            background: var(--ig-border);
-            overflow: hidden;
-            margin: 10px 0 8px;
-        }
-
-        .ig-preview-bar > span {
-            display: block;
-            width: 84%;
-            height: 100%;
-            background: var(--ig-gradient);
-            border-radius: 999px;
-        }
-
-        .ig-preview-meta {
-            display: flex;
-            justify-content: space-between;
-            font-size: 11px;
-            color: var(--ig-text-muted);
         }
 
         /* Right Instagram Auth Column */
@@ -380,47 +261,6 @@
             to { transform: rotate(360deg); }
         }
 
-        .quick-access-divider {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            margin: 18px 0 14px;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--ig-text-muted);
-            text-transform: uppercase;
-        }
-
-        .quick-access-divider::before,
-        .quick-access-divider::after {
-            content: '';
-            flex: 1;
-            height: 1px;
-            background: var(--ig-border);
-        }
-
-        .demo-btn {
-            width: 100%;
-            background: transparent;
-            border: 1px solid var(--ig-border-strong);
-            border-radius: 8px;
-            padding: 10px 14px;
-            min-height: 42px;
-            font-size: 13px;
-            font-weight: 700;
-            color: var(--ig-blue);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: background 0.15s;
-        }
-
-        .demo-btn:hover {
-            background: var(--ig-elevated);
-        }
-
         /* Error Message */
         .error-message {
             background: rgba(179, 92, 97, 0.12);
@@ -489,9 +329,6 @@
 
         /* Phone Responsive */
         @media (max-width: 875px) {
-            .ig-phone-showcase {
-                display: none;
-            }
             body {
                 padding: 16px 12px;
             }
@@ -512,49 +349,6 @@
     </div>
 
     <div class="ig-login-stage">
-        <!-- Instagram-Style Desktop Phone Showcase -->
-        <aside class="ig-phone-showcase" aria-hidden="true">
-            <div class="ig-phone-notch"></div>
-            <div class="ig-preview-header">
-                <span>📊 Attendance</span>
-                <span style="color: var(--ig-blue); font-size: 12px;">Live GEMS</span>
-            </div>
-            <div class="ig-preview-stories">
-                <div class="ig-preview-story">
-                    <div class="ig-story-ring"><div class="ig-story-inner">84%</div></div>
-                    <span>Overall</span>
-                </div>
-                <div class="ig-preview-story">
-                    <div class="ig-story-ring"><div class="ig-story-inner">5</div></div>
-                    <span>Today</span>
-                </div>
-                <div class="ig-preview-story">
-                    <div class="ig-story-ring"><div class="ig-story-inner">📅</div></div>
-                    <span>Dates</span>
-                </div>
-                <div class="ig-preview-story">
-                    <div class="ig-story-ring"><div class="ig-story-inner">🛡️</div></div>
-                    <span>OD/Perm</span>
-                </div>
-            </div>
-            <div class="ig-preview-card">
-                <div class="ig-preview-post-head">
-                    <span>Database Systems • 23CST102</span>
-                    <span class="ig-preview-pill">Safe</span>
-                </div>
-                <div style="font-size: 24px; font-weight: 800;">85.0%</div>
-                <div class="ig-preview-bar"><span></span></div>
-                <div class="ig-preview-meta">
-                    <span>Attended: 34/40</span>
-                    <span>📅 2 Perm • 6 Dates</span>
-                </div>
-            </div>
-            <div class="ig-preview-card" style="margin-top: 10px;">
-                <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">⏰ Today's Classes</div>
-                <div style="font-size: 11px; color: var(--ig-text-muted);">View your daily class schedule on Home and switch to Subjects, Permissions, Dates &amp; Profile sub-tabs cleanly.</div>
-            </div>
-        </aside>
-
         <!-- Auth Column -->
         <main class="login-container">
             <div class="login-card">
@@ -616,13 +410,6 @@
                         <span id="btnLoading" class="loading-spinner" style="display: none;"></span>
                     </button>
                 </form>
-
-                <div class="quick-access-divider">OR</div>
-
-                <button type="button" class="demo-btn" onclick="enterDemoMode()">
-                    <span>⚡</span>
-                    <span>Try Instant Demo Mode</span>
-                </button>
             </div>
 
             <div class="login-footer">
@@ -725,14 +512,6 @@
             inp.type = isHidden ? 'text' : 'password';
             btn.textContent = isHidden ? '🙈' : '👁️';
             btn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-        }
-
-        function enterDemoMode() {
-            localStorage.setItem('gemsCredentials', JSON.stringify({
-                username: 'DEMO_STUDENT',
-                demo: true
-            }));
-            window.location.href = '/portal';
         }
 
         document.getElementById('password').addEventListener('keypress', (e) => {
