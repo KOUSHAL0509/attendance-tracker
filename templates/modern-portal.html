@@ -23,39 +23,47 @@
         }
 
         :root {
-            --bg-primary: #000000;
-            --bg-secondary: #121212;
-            --bg-tertiary: #1c1e21;
-            --bg-card: #121212;
-            --border-color: #262626;
-            --border-strong: #363636;
-            --text-primary: #f5f5f5;
-            --text-secondary: #a8a8a8;
-            --text-muted: #737373;
-            --ig-blue: #0095f6;
-            --ig-blue-hover: #1877f2;
-            --ig-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-            --color-success: #00ba7c;
-            --color-warning: #f59e0b;
-            --color-danger: #ed4956;
-            --color-info: #0095f6;
+            /* Light & Dull Matte Palette (Default) */
+            --bg-primary: #f3f2ee;
+            --bg-secondary: #eae8e2;
+            --bg-tertiary: #e6e4dd;
+            --bg-card: #faf9f6;
+            --border-color: #dcd9d0;
+            --border-strong: #c7c3b8;
+            --text-primary: #2f3337;
+            --text-secondary: #64686f;
+            --text-muted: #8a8d93;
+            --ig-blue: #5c7388;
+            --ig-blue-hover: #495d6f;
+            --ig-gradient: linear-gradient(135deg, #b8a99a 0%, #8ea3b0 50%, #92a68a 100%);
+            --color-success: #4d856a;
+            --color-warning: #b0864c;
+            --color-danger: #b35c61;
+            --color-info: #5c7388;
             --sidebar-width: 244px;
-            --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.55);
-            --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.75);
+            --shadow-md: 0 4px 18px rgba(47, 51, 55, 0.08);
+            --shadow-lg: 0 14px 38px rgba(47, 51, 55, 0.16);
         }
 
-        html[data-theme="light"] {
-            --bg-primary: #fafafa;
-            --bg-secondary: #ffffff;
-            --bg-tertiary: #f3f4f6;
-            --bg-card: #ffffff;
-            --border-color: #dbdbdb;
-            --border-strong: #c7c7c7;
-            --text-primary: #262626;
-            --text-secondary: #525252;
-            --text-muted: #737373;
-            --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
-            --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14);
+        html[data-theme="dark"] {
+            /* Muted Soft Slate Dark Theme (Optional Toggle) */
+            --bg-primary: #1c1e22;
+            --bg-secondary: #23252a;
+            --bg-tertiary: #2a2d33;
+            --bg-card: #23252a;
+            --border-color: #34373f;
+            --border-strong: #454954;
+            --text-primary: #e3e4e6;
+            --text-secondary: #9ca0a8;
+            --text-muted: #747880;
+            --ig-blue: #7890a6;
+            --ig-blue-hover: #8ca3b8;
+            --color-success: #669b80;
+            --color-warning: #c2985e;
+            --color-danger: #c67277;
+            --color-info: #7890a6;
+            --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.58);
         }
 
         html[data-text-size="large"] {
@@ -65,10 +73,6 @@
         html[data-text-size="large"] body {
             font-size: 17px;
             line-height: 1.55;
-        }
-
-        html {
-            scroll-behavior: smooth;
         }
 
         body {
@@ -127,13 +131,13 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 36px;
+            font-size: 34px;
             animation: pulse 1.6s ease-in-out infinite;
         }
 
         @keyframes pulse {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.07); }
+            50% { transform: scale(1.06); }
         }
 
         .loading-text {
@@ -164,16 +168,16 @@
             100% { transform: translateX(300%); }
         }
 
-        /* Instagram Left Navigation Sidebar (Desktop >= 768px) */
+        /* Left Navigation Sidebar (Desktop >= 768px) */
         .ig-sidebar {
             position: fixed;
             top: 0;
             left: 0;
             bottom: 0;
             width: var(--sidebar-width);
-            background: var(--bg-primary);
+            background: var(--bg-card);
             border-right: 1px solid var(--border-color);
-            padding: 24px 12px 20px;
+            padding: 22px 12px 18px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -184,9 +188,14 @@
             display: flex;
             align-items: center;
             gap: 12px;
-            padding: 10px 12px 22px;
-            text-decoration: none;
+            padding: 8px 12px 20px;
+            background: transparent;
+            border: none;
             color: var(--text-primary);
+            cursor: pointer;
+            font-family: inherit;
+            text-align: left;
+            width: 100%;
         }
 
         .ig-brand-emblem {
@@ -202,7 +211,7 @@
         }
 
         .ig-brand-text {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 800;
             letter-spacing: -0.02em;
         }
@@ -218,31 +227,34 @@
             align-items: center;
             gap: 14px;
             width: 100%;
-            padding: 12px;
-            border-radius: 12px;
-            border: none;
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 1px solid transparent;
             background: transparent;
-            color: var(--text-primary);
+            color: var(--text-secondary);
             font-family: inherit;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 500;
             text-decoration: none;
             cursor: pointer;
-            transition: background 0.15s;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
             text-align: left;
         }
 
         .ig-nav-item:hover {
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
         }
 
         .ig-nav-item.active {
             font-weight: 700;
+            color: var(--text-primary);
             background: var(--bg-secondary);
+            border-color: var(--border-color);
         }
 
         .ig-nav-icon {
-            font-size: 21px;
+            font-size: 19px;
             width: 26px;
             text-align: center;
             flex-shrink: 0;
@@ -257,10 +269,7 @@
         }
 
         /* Mobile Top Header Bar (< 768px) */
-        .ig-mobile-topbar {
-            display: none;
-        }
-
+        .ig-mobile-topbar,
         .ig-mobile-substrip {
             display: none;
         }
@@ -268,31 +277,74 @@
         /* Main Workspace Stage */
         .ig-shell {
             margin-left: var(--sidebar-width);
-            padding: 24px 20px 48px;
+            padding: 24px 24px 48px;
             display: flex;
             justify-content: center;
         }
 
+        .ig-main-wrap {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        /* Sub-Tab Panels */
+        .ig-tab-panel {
+            display: none;
+        }
+
+        .ig-tab-panel.active {
+            display: block;
+            animation: tabFadeIn 0.18s ease-out;
+        }
+
+        @keyframes tabFadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ig-subtab-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 12px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+        }
+
+        .ig-subtab-title {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         .ig-workspace {
             width: 100%;
-            max-width: 1000px;
             display: grid;
-            grid-template-columns: minmax(0, 630px) 330px;
-            gap: 32px;
+            grid-template-columns: minmax(0, 620px) 320px;
+            gap: 28px;
             align-items: start;
         }
 
         .ig-feed-col {
             display: flex;
             flex-direction: column;
-            gap: 18px;
+            gap: 16px;
             min-width: 0;
         }
 
         .ig-right-col {
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 14px;
             position: sticky;
             top: 20px;
         }
@@ -304,8 +356,8 @@
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 10px;
-            background: rgba(0, 149, 246, 0.12);
-            border: 1px solid rgba(0, 149, 246, 0.35);
+            background: rgba(92, 115, 136, 0.12);
+            border: 1px solid rgba(92, 115, 136, 0.35);
             border-radius: 12px;
             padding: 12px 14px;
             font-size: 13px;
@@ -339,7 +391,7 @@
         }
 
         .btn-secondary {
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
             color: var(--text-primary);
             border: 1px solid var(--border-color);
         }
@@ -348,23 +400,7 @@
             border-color: var(--border-strong);
         }
 
-        .a11y-btn {
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            background: var(--bg-tertiary);
-            color: var(--text-primary);
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .a11y-btn.active {
-            border-color: var(--ig-blue);
-            color: var(--ig-blue);
-        }
-
-        /* Instagram Stories Tray */
+        /* Stories Tray */
         .ig-stories-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -401,8 +437,8 @@
         }
 
         .ig-story-ring {
-            width: 62px;
-            height: 62px;
+            width: 60px;
+            height: 60px;
             border-radius: 50%;
             padding: 2.5px;
             background: var(--ig-gradient);
@@ -417,11 +453,11 @@
         }
 
         .ig-story-ring.safe {
-            background: linear-gradient(45deg, #00ba7c, #0095f6);
+            background: linear-gradient(135deg, #6fa388, #7b93a8);
         }
 
         .ig-story-ring.danger {
-            background: linear-gradient(45deg, #ed4956, #f59e0b);
+            background: linear-gradient(135deg, #c2787d, #c29c6b);
         }
 
         .ig-story-ring.muted {
@@ -452,7 +488,7 @@
             text-align: center;
         }
 
-        /* Instagram Post Cards */
+        /* Muted Feed & Tab Cards */
         .ig-post-card,
         .section-card {
             background: var(--bg-card);
@@ -491,13 +527,13 @@
             width: 100%;
             height: 100%;
             border-radius: 50%;
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
             border: 2px solid var(--bg-card);
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: 800;
-            font-size: 14px;
+            font-size: 13px;
             color: var(--text-primary);
         }
 
@@ -515,7 +551,7 @@
             color: var(--text-secondary);
         }
 
-        /* Instagram Profile Metrics Row */
+        /* Profile Metrics Strip */
         .ig-metrics-strip {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -527,7 +563,7 @@
         .ig-metric-box {
             padding: 10px 6px;
             border-radius: 10px;
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             border: 1px solid var(--border-color);
         }
 
@@ -537,10 +573,11 @@
 
         .ig-metric-box.clickable:hover {
             border-color: var(--border-strong);
+            background: var(--bg-secondary);
         }
 
         .stat-value {
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 800;
             line-height: 1.1;
             margin-bottom: 3px;
@@ -559,7 +596,7 @@
 
         .stat-progress {
             height: 7px;
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
             border-radius: 999px;
             overflow: hidden;
             margin: 10px 0 12px;
@@ -587,7 +624,8 @@
             gap: 10px;
             padding: 12px;
             border-radius: 10px;
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
             font-size: 13px;
             line-height: 1.45;
         }
@@ -624,7 +662,7 @@
             font-weight: 700;
             padding: 3px 9px;
             border-radius: 999px;
-            background: rgba(0, 149, 246, 0.16);
+            background: rgba(92, 115, 136, 0.14);
             color: var(--ig-blue);
         }
 
@@ -644,7 +682,7 @@
             padding: 8px 12px;
             border-radius: 8px;
             border: 1px solid var(--border-color);
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             color: var(--text-primary);
             font-size: 13px;
             font-family: inherit;
@@ -660,7 +698,7 @@
             padding: 6px 12px;
             border-radius: 8px;
             border: 1px solid var(--border-color);
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
             color: var(--text-secondary);
             font-size: 12px;
             font-weight: 600;
@@ -668,16 +706,16 @@
         }
 
         .filter-pill-btn.active {
-            background: var(--text-primary);
-            border-color: var(--text-primary);
-            color: var(--bg-primary);
+            background: var(--ig-blue);
+            border-color: var(--ig-blue);
+            color: #ffffff;
         }
 
-        /* Subject Feed Cards */
+        /* Subject Cards */
         .subject-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 12px;
         }
 
         .subject-item {
@@ -689,12 +727,9 @@
             transition: border-color 0.15s, background 0.15s;
         }
 
-        html[data-theme="light"] .subject-item {
-            background: #ffffff;
-        }
-
         .subject-item:hover {
             border-color: var(--border-strong);
+            background: var(--bg-secondary);
         }
 
         .subject-header {
@@ -727,7 +762,7 @@
             display: flex;
             align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 8px;
             font-size: 12px;
             color: var(--text-secondary);
             margin-top: 8px;
@@ -736,7 +771,7 @@
         .subject-progress {
             margin-top: 10px;
             height: 5px;
-            background: var(--bg-tertiary);
+            background: var(--bg-secondary);
             border-radius: 999px;
             overflow: hidden;
         }
@@ -753,13 +788,16 @@
             height: 260px;
         }
 
-        /* Right Column: Schedule & Date Cards */
+        /* Quick Right Summary Cards (Home Tab Desktop) */
         .ig-account-card {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            padding: 6px 2px 10px;
+            padding: 12px 14px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
         }
 
         .ig-text-link {
@@ -776,18 +814,52 @@
             color: var(--text-primary);
         }
 
+        .ig-quick-jump-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ig-quick-jump-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .ig-quick-jump-btn:hover {
+            border-color: var(--border-strong);
+            background: var(--bg-secondary);
+        }
+
+        /* Today Schedule & Date Lists */
         .classes-list {
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 10px;
         }
 
         .class-item {
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             border: 1px solid var(--border-color);
             border-left: 3px solid var(--ig-blue);
             border-radius: 10px;
-            padding: 11px 12px;
+            padding: 12px 14px;
         }
 
         .class-item.must-attend { border-left-color: var(--color-danger); }
@@ -801,7 +873,7 @@
         }
 
         .class-subject {
-            font-size: 12px;
+            font-size: 13px;
             color: var(--text-secondary);
             margin-bottom: 6px;
         }
@@ -814,9 +886,9 @@
             border-radius: 6px;
         }
 
-        .class-recommendation.must-attend { background: rgba(237, 73, 86, 0.16); color: #ff6b78; }
-        .class-recommendation.can-bunk { background: rgba(0, 186, 124, 0.16); color: var(--color-success); }
-        .class-recommendation.risky { background: rgba(245, 158, 11, 0.16); color: var(--color-warning); }
+        .class-recommendation.must-attend { background: rgba(179, 92, 97, 0.14); color: var(--color-danger); }
+        .class-recommendation.can-bunk { background: rgba(77, 133, 106, 0.14); color: var(--color-success); }
+        .class-recommendation.risky { background: rgba(176, 134, 76, 0.14); color: var(--color-warning); }
 
         .dates-row {
             display: grid;
@@ -826,7 +898,7 @@
 
         .dates-input {
             width: 100%;
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 8px 10px;
@@ -844,15 +916,15 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 260px;
+            max-height: 520px;
             overflow-y: auto;
         }
 
         .date-record-card {
-            background: var(--bg-tertiary);
+            background: var(--bg-primary);
             border: 1px solid var(--border-color);
             border-radius: 10px;
-            padding: 10px 12px;
+            padding: 11px 13px;
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
@@ -867,12 +939,12 @@
             font-weight: 700;
         }
 
-        .date-pill.perm { background: rgba(0, 149, 246, 0.16); color: #60a5fa; border: 1px solid rgba(0, 149, 246, 0.35); }
-        .date-pill.absent { background: rgba(237, 73, 86, 0.16); color: #ff6b78; border: 1px solid rgba(237, 73, 86, 0.35); }
-        .date-pill.covered { background: rgba(0, 186, 124, 0.16); color: var(--color-success); border: 1px solid rgba(0, 186, 124, 0.35); }
-        .date-pill.present { background: rgba(0, 186, 124, 0.16); color: var(--color-success); border: 1px solid rgba(0, 186, 124, 0.35); }
+        .date-pill.perm { background: rgba(92, 115, 136, 0.14); color: var(--ig-blue); border: 1px solid rgba(92, 115, 136, 0.3); }
+        .date-pill.absent { background: rgba(179, 92, 97, 0.14); color: var(--color-danger); border: 1px solid rgba(179, 92, 97, 0.3); }
+        .date-pill.covered { background: rgba(77, 133, 106, 0.14); color: var(--color-success); border: 1px solid rgba(77, 133, 106, 0.3); }
+        .date-pill.present { background: rgba(77, 133, 106, 0.14); color: var(--color-success); border: 1px solid rgba(77, 133, 106, 0.3); }
 
-        /* Mobile Bottom Tab Bar (Hidden on >= 768px) */
+        /* Mobile Bottom Tab Bar */
         .mobile-bottom-nav {
             display: none;
         }
@@ -888,20 +960,20 @@
             }
             .ig-brand {
                 justify-content: center;
-                padding: 8px 0 22px;
+                padding: 8px 0 20px;
             }
             .ig-nav-item {
                 justify-content: center;
-                padding: 12px 0;
+                padding: 11px 0;
             }
         }
 
-        /* Single-Column Balanced Feed below 1024px */
+        /* Balanced Single-Column Feed below 1024px */
         @media (max-width: 1024px) {
             .ig-workspace {
-                grid-template-columns: minmax(0, 630px);
+                grid-template-columns: minmax(0, 680px);
                 justify-content: center;
-                gap: 18px;
+                gap: 16px;
             }
             .ig-right-col {
                 position: static;
@@ -911,7 +983,7 @@
             }
         }
 
-        /* Authentic Instagram Phone Layout (< 768px) */
+        /* Phone Layout (< 768px) */
         @media (max-width: 767px) {
             .ig-sidebar {
                 display: none;
@@ -923,16 +995,16 @@
                 position: sticky;
                 top: 0;
                 z-index: 400;
-                height: 56px;
+                height: 54px;
                 padding: 0 14px;
-                background: var(--bg-primary);
+                background: var(--bg-card);
                 border-bottom: 1px solid var(--border-color);
             }
             .ig-mobile-top-left {
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                font-size: 18px;
+                gap: 8px;
+                font-size: 17px;
                 font-weight: 800;
             }
             .ig-mobile-top-actions {
@@ -941,13 +1013,13 @@
                 gap: 6px;
             }
             .ig-icon-btn {
-                width: 36px;
-                height: 36px;
+                width: 34px;
+                height: 34px;
                 border-radius: 50%;
                 border: 1px solid var(--border-color);
-                background: var(--bg-secondary);
+                background: var(--bg-primary);
                 color: var(--text-primary);
-                font-size: 15px;
+                font-size: 14px;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -959,7 +1031,7 @@
                 gap: 8px;
                 overflow-x: auto;
                 padding: 8px 12px;
-                background: var(--bg-primary);
+                background: var(--bg-card);
                 border-bottom: 1px solid var(--border-color);
                 scrollbar-width: none;
             }
@@ -970,7 +1042,7 @@
                 flex: 0 0 auto;
                 padding: 6px 12px;
                 border-radius: 999px;
-                background: var(--bg-secondary);
+                background: var(--bg-primary);
                 border: 1px solid var(--border-color);
                 color: var(--text-primary);
                 font-size: 12px;
@@ -988,11 +1060,16 @@
             }
             .ig-stories-card,
             .ig-post-card,
-            .section-card {
+            .section-card,
+            .ig-subtab-topbar,
+            .ig-quick-jump-card {
                 border-left: none;
                 border-right: none;
                 border-radius: 0;
                 padding: 14px;
+            }
+            .subject-list {
+                grid-template-columns: 1fr;
             }
             .demo-mode-banner {
                 margin: 0 10px;
@@ -1007,7 +1084,7 @@
                 left: 0;
                 right: 0;
                 height: 60px;
-                background: var(--bg-primary);
+                background: var(--bg-card);
                 border-top: 1px solid var(--border-color);
                 z-index: 950;
                 justify-content: space-around;
@@ -1022,10 +1099,13 @@
                 justify-content: center;
                 gap: 2px;
                 min-height: 48px;
-                color: var(--text-secondary);
+                background: transparent;
+                border: none;
+                color: var(--text-muted);
+                font-family: inherit;
                 font-size: 10px;
                 font-weight: 600;
-                text-decoration: none;
+                cursor: pointer;
             }
             .mobile-nav-item.active {
                 color: var(--text-primary);
@@ -1042,9 +1122,6 @@
                 animation-duration: 0.01ms !important;
                 transition-duration: 0.01ms !important;
             }
-            html {
-                scroll-behavior: auto;
-            }
         }
     </style>
 </head>
@@ -1060,35 +1137,35 @@
         </div>
     </div>
 
-    <!-- Desktop Instagram Left Sidebar -->
+    <!-- Desktop Left Sidebar -->
     <aside class="ig-sidebar" aria-label="Primary Navigation">
         <div>
-            <a href="#overallCard" class="ig-brand">
+            <button type="button" class="ig-brand" onclick="switchPortalTab('home')">
                 <div class="ig-brand-emblem" aria-hidden="true">📊</div>
                 <span class="ig-brand-text">Attendance</span>
-            </a>
+            </button>
 
             <nav class="ig-nav-list">
-                <a href="#overallCard" class="ig-nav-item active" data-nav="overallCard" onclick="setActiveNav('overallCard')">
+                <button type="button" class="ig-nav-item active" data-tab="home" onclick="switchPortalTab('home')">
                     <span class="ig-nav-icon">🏠</span>
                     <span class="ig-nav-label">Home</span>
-                </a>
-                <a href="#modernSubjectsCard" class="ig-nav-item" data-nav="modernSubjectsCard" onclick="setActiveNav('modernSubjectsCard')">
+                </button>
+                <button type="button" class="ig-nav-item" data-tab="subjects" onclick="switchPortalTab('subjects')">
                     <span class="ig-nav-icon">📚</span>
                     <span class="ig-nav-label">Subjects</span>
-                </a>
-                <a href="#modernScheduleCard" class="ig-nav-item" data-nav="modernScheduleCard" onclick="setActiveNav('modernScheduleCard')">
+                </button>
+                <button type="button" class="ig-nav-item" data-tab="today" onclick="switchPortalTab('today')">
                     <span class="ig-nav-icon">⏰</span>
                     <span class="ig-nav-label">Today</span>
-                </a>
-                <a href="#permissionsModuleCard" class="ig-nav-item" data-nav="permissionsModuleCard" onclick="setActiveNav('permissionsModuleCard')">
+                </button>
+                <button type="button" class="ig-nav-item" data-tab="permissions" onclick="switchPortalTab('permissions')">
                     <span class="ig-nav-icon">🛡️</span>
                     <span class="ig-nav-label">Permissions</span>
-                </a>
-                <a href="#absentsModuleCard" class="ig-nav-item" data-nav="absentsModuleCard" onclick="setActiveNav('absentsModuleCard')">
+                </button>
+                <button type="button" class="ig-nav-item" data-tab="dates" onclick="switchPortalTab('dates')">
                     <span class="ig-nav-icon">📅</span>
                     <span class="ig-nav-label">Subject Dates</span>
-                </a>
+                </button>
                 <a href="/tracker" class="ig-nav-item">
                     <span class="ig-nav-icon">🧮</span>
                     <span class="ig-nav-label">Calculator</span>
@@ -1114,8 +1191,8 @@
                 <span class="ig-nav-label">Export CSV</span>
             </button>
             <button type="button" id="modernThemeToggleBtn" class="ig-nav-item" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme" title="Light / Dark Mode">
-                <span class="ig-nav-icon">☀️</span>
-                <span class="ig-nav-label">Light Mode</span>
+                <span class="ig-nav-icon">🌙</span>
+                <span class="ig-nav-label">Dark Mode</span>
             </button>
             <button type="button" id="modernTextSizeBtn" class="ig-nav-item" onclick="toggleModernTextSize()" aria-label="Toggle larger text size" title="Larger Text">
                 <span class="ig-nav-icon">🔤</span>
@@ -1136,7 +1213,7 @@
         </div>
         <div class="ig-mobile-top-actions">
             <button type="button" class="ig-icon-btn" onclick="refreshData()" aria-label="Refresh attendance" title="Refresh">🔄</button>
-            <button type="button" id="igMobileThemeBtn" class="ig-icon-btn" onclick="toggleModernTheme()" aria-label="Toggle theme" title="Light / Dark Mode">☀️</button>
+            <button type="button" id="igMobileThemeBtn" class="ig-icon-btn" onclick="toggleModernTheme()" aria-label="Toggle theme" title="Light / Dark Mode">🌙</button>
             <button type="button" class="ig-icon-btn" onclick="exportData()" aria-label="Export CSV" title="Export">📥</button>
             <button type="button" class="ig-icon-btn" onclick="logout()" aria-label="Logout" title="Logout">🚪</button>
         </div>
@@ -1150,205 +1227,279 @@
         <button type="button" class="ig-chip-link" onclick="toggleModernTextSize()">🔤 Text Size</button>
     </div>
 
-    <!-- Main Instagram Shell -->
+    <!-- Main Workspace Shell with Dedicated Sub-Tabs -->
     <main id="mainModernContent" class="ig-shell">
-        <div class="ig-workspace">
-            <!-- Center Instagram Feed -->
-            <div class="ig-feed-col">
-                <div class="demo-mode-banner" id="modernDemoBanner" role="status">
-                    <div>
-                        <strong>🧪 Demo Mode Active:</strong> Sample MITS student data, permissions &amp; dates.
-                    </div>
-                    <button type="button" class="btn btn-primary" onclick="switchModernToGemsLogin()">🔐 GEMS Login</button>
+        <div class="ig-main-wrap">
+            <div class="demo-mode-banner" id="modernDemoBanner" role="status">
+                <div>
+                    <strong>🧪 Demo Mode Active:</strong> Sample MITS student data, permissions &amp; dates.
                 </div>
+                <button type="button" class="btn btn-primary" onclick="switchModernToGemsLogin()">🔐 GEMS Login</button>
+            </div>
 
-                <!-- Instagram Stories Ring Strip (Subjects + Overview Shortcuts) -->
-                <section class="ig-stories-card" aria-label="Quick Subject Stories">
-                    <div class="ig-stories-tray" id="igStoriesTray">
-                        <button type="button" class="ig-story-btn" onclick="document.getElementById('overallCard').scrollIntoView({behavior:'smooth'})">
-                            <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">--%</div></div>
-                            <span class="ig-story-label">Overall</span>
-                        </button>
-                        <button type="button" class="ig-story-btn" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
-                            <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">0</div></div>
-                            <span class="ig-story-label">Today</span>
-                        </button>
-                        <button type="button" class="ig-story-btn" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
-                            <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryPermVal">0</div></div>
-                            <span class="ig-story-label">Perms</span>
-                        </button>
-                    </div>
-                </section>
-
-                <!-- Overall Attendance Post Card -->
-                <article class="ig-post-card stat-card success" id="overallCard">
-                    <div class="ig-post-header">
-                        <div class="ig-user-row">
-                            <div class="ig-avatar"><div class="ig-avatar-inner" id="igFeedAvatar">ST</div></div>
-                            <div style="min-width: 0;">
-                                <div class="ig-username" id="studentName">Loading...</div>
-                                <div class="ig-submeta" id="igFeedUsn">MITS GEMS Overview</div>
+            <!-- SUB-TAB 1: HOME OVERVIEW FEED -->
+            <div class="ig-tab-panel active" id="tabPanel-home">
+                <div class="ig-workspace">
+                    <div class="ig-feed-col">
+                        <!-- Stories Strip -->
+                        <section class="ig-stories-card" aria-label="Quick Subject Stories">
+                            <div class="ig-stories-tray" id="igStoriesTray">
+                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('home')">
+                                    <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">--%</div></div>
+                                    <span class="ig-story-label">Overall</span>
+                                </button>
+                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('today')">
+                                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">0</div></div>
+                                    <span class="ig-story-label">Today</span>
+                                </button>
+                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
+                                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">0</div></div>
+                                    <span class="ig-story-label">Perms</span>
+                                </button>
                             </div>
-                        </div>
-                        <span class="section-badge" id="igOverallBadge">Live</span>
+                        </section>
+
+                        <!-- Overall Attendance Card -->
+                        <article class="ig-post-card stat-card success" id="overallCard">
+                            <div class="ig-post-header">
+                                <div class="ig-user-row">
+                                    <div class="ig-avatar"><div class="ig-avatar-inner" id="igFeedAvatar">ST</div></div>
+                                    <div style="min-width: 0;">
+                                        <div class="ig-username" id="studentName">Loading...</div>
+                                        <div class="ig-submeta" id="igFeedUsn">MITS GEMS Overview</div>
+                                    </div>
+                                </div>
+                                <span class="section-badge" id="igOverallBadge">Live</span>
+                            </div>
+
+                            <div class="ig-metrics-strip">
+                                <div class="ig-metric-box clickable" onclick="switchPortalTab('subjects')">
+                                    <div class="stat-value" id="overallPercentage">--</div>
+                                    <div class="stat-label">Overall</div>
+                                    <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
+                                </div>
+                                <div class="ig-metric-box info clickable" id="todayCard" onclick="switchPortalTab('today')">
+                                    <div class="stat-value" id="todayCount">--</div>
+                                    <div class="stat-label">Today</div>
+                                    <div class="stat-sublabel">Open Schedule</div>
+                                </div>
+                                <div class="ig-metric-box warning clickable" id="lowCard" onclick="openLowSubjectsTab()">
+                                    <div class="stat-value" id="lowCount">--</div>
+                                    <div class="stat-label">Below 75%</div>
+                                    <div class="stat-sublabel">View Alert</div>
+                                </div>
+                                <div class="ig-metric-box info clickable" id="permStatCard" onclick="switchPortalTab('permissions')">
+                                    <div class="stat-value" id="permCountStat">0</div>
+                                    <div class="stat-label">Permissions</div>
+                                    <div class="stat-sublabel">Open Tab</div>
+                                </div>
+                            </div>
+
+                            <div class="stat-progress">
+                                <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
+                            </div>
+
+                            <div class="ai-banner" id="aiBanner">
+                                <span style="font-size: 19px; line-height: 1;">🤖</span>
+                                <div>
+                                    <strong>AI Advisor</strong>
+                                    <span class="ai-message" id="aiMessage">Analyzing your attendance...</span>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- Attendance Trends Chart -->
+                        <section class="ig-post-card">
+                            <div class="section-header">
+                                <div class="section-title">📊 Attendance Trends</div>
+                                <button type="button" class="ig-text-link" onclick="switchPortalTab('subjects')">All Subjects →</button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="attendanceChart"></canvas>
+                            </div>
+                        </section>
                     </div>
 
-                    <div class="ig-metrics-strip">
-                        <div class="ig-metric-box">
-                            <div class="stat-value" id="overallPercentage">--</div>
-                            <div class="stat-label">Overall</div>
-                            <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
+                    <!-- Home Right Quick Navigation Column -->
+                    <aside class="ig-right-col">
+                        <div class="ig-account-card">
+                            <div class="ig-user-row">
+                                <div class="ig-avatar"><div class="ig-avatar-inner" id="igRightAvatar">ST</div></div>
+                                <div style="min-width: 0;">
+                                    <div class="ig-username" id="igRightName">Student</div>
+                                    <div class="ig-submeta" id="igRightUsn">MITS Portal</div>
+                                </div>
+                            </div>
+                            <button type="button" class="ig-text-link" onclick="logout()">Switch</button>
                         </div>
-                        <div class="ig-metric-box info clickable" id="todayCard" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
-                            <div class="stat-value" id="todayCount">--</div>
-                            <div class="stat-label">Today</div>
-                            <div class="stat-sublabel">Scheduled</div>
-                        </div>
-                        <div class="ig-metric-box warning clickable" id="lowCard" onclick="setModernSubjectFilter('low', document.querySelector('#modernSubjectsCard .filter-pill-btn:nth-child(3)')); document.getElementById('modernSubjectsCard').scrollIntoView({behavior:'smooth'});">
-                            <div class="stat-value" id="lowCount">--</div>
-                            <div class="stat-label">Below 75%</div>
-                            <div class="stat-sublabel">Alert</div>
-                        </div>
-                        <div class="ig-metric-box info clickable" id="permStatCard" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
-                            <div class="stat-value" id="permCountStat">0</div>
-                            <div class="stat-label">Permissions</div>
-                            <div class="stat-sublabel">Tracked</div>
-                        </div>
-                    </div>
 
-                    <div class="stat-progress">
-                        <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
-                    </div>
-
-                    <div class="ai-banner" id="aiBanner">
-                        <span style="font-size: 20px; line-height: 1;">🤖</span>
-                        <div>
-                            <strong>AI Advisor</strong>
-                            <span class="ai-message" id="aiMessage">Analyzing your attendance...</span>
+                        <div class="ig-quick-jump-card">
+                            <div style="font-size: 13px; font-weight: 700; color: var(--text-secondary);">Quick Sub-Tabs</div>
+                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('subjects')">
+                                <span>📚 View Subject Feed</span>
+                                <span style="color: var(--ig-blue);">Open →</span>
+                            </button>
+                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('today')">
+                                <span>⏰ Today's Classes</span>
+                                <span style="color: var(--ig-blue);">Open →</span>
+                            </button>
+                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('permissions')">
+                                <span>🛡️ Permission Dates</span>
+                                <span style="color: var(--ig-blue);">Open →</span>
+                            </button>
+                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('dates')">
+                                <span>📅 Absent &amp; Subject Dates</span>
+                                <span style="color: var(--ig-blue);">Open →</span>
+                            </button>
                         </div>
-                    </div>
-                </article>
+                    </aside>
+                </div>
+            </div>
 
-                <!-- Subjects Feed Post -->
+            <!-- SUB-TAB 2: SUBJECTS -->
+            <div class="ig-tab-panel" id="tabPanel-subjects">
+                <div class="ig-subtab-topbar">
+                    <div class="ig-subtab-title">📚 My Subjects <span class="section-badge" id="subjectCount">0 subjects</span></div>
+                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
+                </div>
                 <section class="ig-post-card" id="modernSubjectsCard">
-                    <div class="section-header">
-                        <div class="section-title">
-                            📚 My Subjects
-                            <span class="section-badge" id="subjectCount">0 subjects</span>
-                        </div>
-                        <span style="font-size: 11px; color: var(--text-secondary);">Tap for dates</span>
-                    </div>
                     <div class="subject-search-bar">
                         <input type="search" id="modernSubjectSearch" class="subject-search-input" placeholder="🔍 Search subject or code..." oninput="filterModernSubjects()" aria-label="Search subjects by name or code">
-                        <button type="button" class="filter-pill-btn active" onclick="setModernSubjectFilter('all', this)">All</button>
-                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('low', this)">🚨 &lt;75%</button>
-                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('safe', this)">✅ Safe</button>
+                        <button type="button" class="filter-pill-btn active" data-filter="all" onclick="setModernSubjectFilter('all', this)">All</button>
+                        <button type="button" class="filter-pill-btn" data-filter="low" onclick="setModernSubjectFilter('low', this)">🚨 &lt;75%</button>
+                        <button type="button" class="filter-pill-btn" data-filter="safe" onclick="setModernSubjectFilter('safe', this)">✅ Safe</button>
                     </div>
                     <div class="subject-list" id="subjectList">
                         <!-- Subjects populated by JS -->
                     </div>
                 </section>
-
-                <!-- Trends Chart Post -->
-                <section class="ig-post-card">
-                    <div class="section-header">
-                        <div class="section-title">📊 Attendance Trends</div>
-                    </div>
-                    <div class="chart-container">
-                        <canvas id="attendanceChart"></canvas>
-                    </div>
-                </section>
             </div>
 
-            <!-- Right Rail: Account, Today's Schedule, Permissions & Full Sem Dates -->
-            <aside class="ig-right-col">
-                <div class="ig-account-card">
-                    <div class="ig-user-row">
-                        <div class="ig-avatar"><div class="ig-avatar-inner" id="igRightAvatar">ST</div></div>
-                        <div style="min-width: 0;">
-                            <div class="ig-username" id="igRightName">Student</div>
-                            <div class="ig-submeta" id="igRightUsn">MITS Portal</div>
-                        </div>
-                    </div>
-                    <button type="button" class="ig-text-link" onclick="logout()">Switch</button>
+            <!-- SUB-TAB 3: TODAY'S SCHEDULE -->
+            <div class="ig-tab-panel" id="tabPanel-today">
+                <div class="ig-subtab-topbar">
+                    <div class="ig-subtab-title">⏰ Today's Schedule</div>
+                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
                 </div>
-
-                <!-- Today's Classes -->
                 <section class="section-card" id="modernScheduleCard">
-                    <div class="section-header">
-                        <div class="section-title">⏰ Today's Schedule</div>
-                    </div>
                     <div class="classes-list" id="todayClasses">
                         <p style="color: var(--text-secondary); text-align: center; font-size: 13px;">Loading today's classes...</p>
                     </div>
                 </section>
+            </div>
 
-                <!-- Module 1: GEMS Permission Dates -->
+            <!-- SUB-TAB 4: GEMS PERMISSION DATES -->
+            <div class="ig-tab-panel" id="tabPanel-permissions">
+                <div class="ig-subtab-topbar">
+                    <div class="ig-subtab-title">🛡️ Permission Dates <span class="section-badge" id="modernPermBadge">0</span></div>
+                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
+                </div>
                 <section class="section-card" id="permissionsModuleCard">
-                    <div class="section-header">
-                        <div class="section-title">🛡️ GEMS Permission Dates</div>
-                        <span class="section-badge" id="modernPermBadge">0</span>
-                    </div>
-                    <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;">
                         <select id="modPermFilterSubject" class="dates-input" style="flex: 1;" onchange="loadModernPermissions()">
                             <option value="ALL">All Subjects</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)" style="padding: 7px 10px; font-size: 12px;">🔄</button>
-                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)" style="padding: 7px 10px; font-size: 12px;">🏫 Sync</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)">🔄 Refresh</button>
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)">🏫 Sync GEMS</button>
                     </div>
-                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
-                        On-Duty (OD) &amp; Leave permission dates from GEMS / Faculty.
+                    <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+                        On-Duty (OD) &amp; Leave permission dates recorded from GEMS / Faculty.
                     </p>
                     <div class="dates-list" id="modernPermissionsList">
-                        <p style="color: var(--text-muted); font-size: 12px; text-align: center;">No GEMS permission dates found yet.</p>
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No GEMS permission dates found yet.</p>
                     </div>
                 </section>
+            </div>
 
-                <!-- Module 2: Full Semester Subject Dates -->
+            <!-- SUB-TAB 5: FULL SEMESTER SUBJECT DATES -->
+            <div class="ig-tab-panel" id="tabPanel-dates">
+                <div class="ig-subtab-topbar">
+                    <div class="ig-subtab-title">📅 Full Semester Subject Dates</div>
+                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
+                </div>
                 <section class="section-card" id="absentsModuleCard">
-                    <div class="section-header">
-                        <div class="section-title">📅 Subject Dates</div>
-                    </div>
-                    <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                    <div style="margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
                         <select id="modAbsentSubjectFilter" class="dates-input" style="flex: 1;" onchange="loadModernSubjectDates()">
                             <option value="ALL">All Subjects</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()" style="padding: 7px 10px; font-size: 12px;">🔍 Show</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()">🔍 Show Dates</button>
                     </div>
-                    <div class="dates-row" style="margin-bottom: 8px;">
+                    <div class="dates-row" style="margin-bottom: 10px;">
                         <div>
-                            <label for="modScanStart" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">FROM</label>
+                            <label for="modScanStart" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">FROM (SEM START)</label>
                             <input type="date" id="modScanStart" class="dates-input">
                         </div>
                         <div>
-                            <label for="modScanEnd" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">TO</label>
+                            <label for="modScanEnd" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">TO (TODAY)</label>
                             <input type="date" id="modScanEnd" class="dates-input">
                         </div>
                     </div>
-                    <div style="margin-bottom: 10px; display: flex;">
-                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" id="modSyncBtn" style="flex: 1; padding: 8px 12px; font-size: 12px;">🔄 Sync Full Semester (180 Days)</button>
+                    <div style="margin-bottom: 12px; display: flex;">
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" id="modSyncBtn" style="flex: 1;">🔄 Sync Full Semester (180 Days)</button>
                     </div>
-                    <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;"></div>
+                    <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
                     <div class="dates-list" id="modernSubjectDatesList">
-                        <p style="color: var(--text-muted); font-size: 12px; text-align: center;">Tap any Subject Card or Story to view Permission &amp; Absent dates.</p>
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Tap any Subject Card or Story to view Permission &amp; Absent dates.</p>
                     </div>
                 </section>
-            </aside>
+            </div>
         </div>
     </main>
 
     <script>
         let attendanceData = null;
         let attendanceChart = null;
+        const VALID_PORTAL_TABS = ['home', 'subjects', 'today', 'permissions', 'dates'];
 
-        function setActiveNav(sectionId) {
-            document.querySelectorAll('.ig-nav-item[data-nav]').forEach(el => {
-                el.classList.toggle('active', el.getAttribute('data-nav') === sectionId);
+        function switchPortalTab(tabName, pushHash = true) {
+            const targetTab = VALID_PORTAL_TABS.includes(tabName) ? tabName : 'home';
+
+            document.querySelectorAll('.ig-tab-panel').forEach(panel => {
+                panel.classList.toggle('active', panel.id === `tabPanel-${targetTab}`);
             });
-            document.querySelectorAll('.mobile-nav-item[data-nav]').forEach(el => {
-                el.classList.toggle('active', el.getAttribute('data-nav') === sectionId);
+            document.querySelectorAll('.ig-nav-item[data-tab]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-tab') === targetTab);
             });
+            document.querySelectorAll('.mobile-nav-item[data-tab]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-tab') === targetTab);
+            });
+
+            if (pushHash) {
+                const desiredHash = targetTab === 'home' ? '#overallCard' : `#tab=${targetTab}`;
+                if (window.location.hash !== desiredHash) {
+                    try { history.replaceState(null, '', desiredHash); } catch (e) {}
+                }
+            }
+
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            if (targetTab === 'home' && attendanceChart) {
+                requestAnimationFrame(() => {
+                    try { attendanceChart.resize(); } catch (e) {}
+                });
+            }
         }
+
+        function openLowSubjectsTab() {
+            switchPortalTab('subjects');
+            const lowBtn = document.querySelector('#modernSubjectsCard .filter-pill-btn[data-filter="low"]');
+            setModernSubjectFilter('low', lowBtn);
+        }
+
+        function initTabFromHash() {
+            const h = (window.location.hash || '').replace(/^#/, '');
+            if (h.startsWith('tab=')) {
+                const t = h.slice(4);
+                if (VALID_PORTAL_TABS.includes(t)) {
+                    switchPortalTab(t, false);
+                    return;
+                }
+            }
+            if (VALID_PORTAL_TABS.includes(h)) {
+                switchPortalTab(h, false);
+            }
+        }
+
+        window.addEventListener('hashchange', initTabFromHash);
 
         function getModernUserId() {
             if (attendanceData?.student?.usn) return attendanceData.student.usn;
@@ -1361,6 +1512,7 @@
 
         window.addEventListener('load', async () => {
             applyModernAccessibilityPrefs();
+            initTabFromHash();
             try {
                 await loadDashboardData(false);
             } finally {
@@ -1449,7 +1601,7 @@
             if (elOverallBadge) {
                 elOverallBadge.textContent = pct >= 75 ? 'Safe 75%+' : 'Alert <75%';
                 elOverallBadge.style.color = pct >= 75 ? 'var(--color-success)' : 'var(--color-danger)';
-                elOverallBadge.style.background = pct >= 75 ? 'rgba(0,186,124,0.16)' : 'rgba(237,73,86,0.16)';
+                elOverallBadge.style.background = pct >= 75 ? 'rgba(77,133,106,0.14)' : 'rgba(179,92,97,0.14)';
             }
 
             const tray = document.getElementById('igStoriesTray');
@@ -1469,15 +1621,15 @@
             }).join('');
 
             tray.innerHTML = `
-                <button type="button" class="ig-story-btn" onclick="document.getElementById('overallCard').scrollIntoView({behavior:'smooth'})">
+                <button type="button" class="ig-story-btn" onclick="switchPortalTab('home')">
                     <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">${pct}%</div></div>
                     <span class="ig-story-label">Overall</span>
                 </button>
-                <button type="button" class="ig-story-btn" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
+                <button type="button" class="ig-story-btn" onclick="switchPortalTab('today')">
                     <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">${(attendanceData.todaysClasses || []).length}</div></div>
                     <span class="ig-story-label">Today</span>
                 </button>
-                <button type="button" class="ig-story-btn" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
+                <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
                     <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">${document.getElementById('permCountStat')?.textContent || '0'}</div></div>
                     <span class="ig-story-label">Perms</span>
                 </button>
@@ -1741,13 +1893,13 @@
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
                 if (isModernGemsSyncing) {
-                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 12px; text-align: center;">⏳ Checking GEMS for On-Duty / Permission dates...</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Checking GEMS for On-Duty / Permission dates...</p>';
                 } else {
                     const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
                     const note = syncMeta?.start_date
                         ? `Scanned ${syncMeta.start_date} → ${syncMeta.end_date}: no OD/Leave/Permission tags marked in GEMS.`
                         : 'No permission dates found in GEMS yet.';
-                    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center;">${note}</p>`;
+                    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">${note}</p>`;
                 }
                 return;
             }
@@ -1792,13 +1944,13 @@
             const timeline = data.timeline || [];
             if (timeline.length === 0) {
                 if (isModernGemsSyncing) {
-                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 12px; text-align: center;">⏳ Checking recent GEMS dates...</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Checking recent GEMS dates...</p>';
                 } else if (gemsMissed > 0) {
-                    listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 12px; text-align: center; padding: 12px; border: 1px dashed rgba(237,73,86,0.38); border-radius: 10px;">
+                    listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px; text-align: center; padding: 14px; border: 1px dashed rgba(179,92,97,0.4); border-radius: 10px;">
                         <strong>${gemsMissed} missed class(es)</strong> in GEMS totals${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, without historical day tags in GEMS (<code>NC</code>). Future logins capture dates as totals change.
                     </div>`;
                 } else {
-                    listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">No absent or permission dates recorded for this selection.</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection.</p>';
                 }
                 return;
             }
@@ -1960,8 +2112,8 @@
             const pcBtn = document.getElementById('modModalTabPastBtn');
             if (tlPane) tlPane.style.display = tabName === 'timeline' ? 'flex' : 'none';
             if (pcPane) pcPane.style.display = tabName === 'past_classes' ? 'block' : 'none';
-            if (tlBtn) tlBtn.style.background = tabName === 'timeline' ? 'rgba(0,149,246,0.22)' : 'transparent';
-            if (pcBtn) pcBtn.style.background = tabName === 'past_classes' ? 'rgba(0,149,246,0.22)' : 'transparent';
+            if (tlBtn) tlBtn.style.background = tabName === 'timeline' ? 'rgba(92,115,136,0.22)' : 'transparent';
+            if (pcBtn) pcBtn.style.background = tabName === 'past_classes' ? 'rgba(92,115,136,0.22)' : 'transparent';
             if (tabName === 'past_classes') {
                 const modal = document.getElementById('modernSubjectDatesModal');
                 const code = modal?.getAttribute('data-active-code') || 'ALL';
@@ -2022,9 +2174,9 @@
                                 <div style="font-size:11px;color:var(--text-muted);">${sl.faculty ? '👨‍🏫 ' + sl.faculty + ' • ' : ''}${sl.reason || (sl.schedule_source === 'gems_day' ? 'GEMS Daily Class' : 'Weekly Timetable')}</div>
                             </div>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                                <button type="button" onclick="markModernPastClassSlot('absent', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(237,73,86,0.45);background:rgba(237,73,86,0.16);color:#ff6b78;font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
-                                <button type="button" onclick="markModernPastClassSlot('permission', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(0,149,246,0.45);background:rgba(0,149,246,0.16);color:#60a5fa;font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
-                                <button type="button" onclick="markModernPastClassSlot('present', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(0,186,124,0.45);background:rgba(0,186,124,0.16);color:var(--color-success);font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
+                                <button type="button" onclick="markModernPastClassSlot('absent', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(179,92,97,0.45);background:rgba(179,92,97,0.14);color:var(--color-danger);font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
+                                <button type="button" onclick="markModernPastClassSlot('permission', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(92,115,136,0.45);background:rgba(92,115,136,0.14);color:var(--ig-blue);font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
+                                <button type="button" onclick="markModernPastClassSlot('present', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(77,133,106,0.45);background:rgba(77,133,106,0.14);color:var(--color-success);font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
                                 ${sl.status !== 'unmarked' ? `<button type="button" onclick="markModernPastClassSlot('clear', ${idx})" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border-color);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;">✕</button>` : ''}
                             </div>
                         </div>
@@ -2147,7 +2299,7 @@
                 statsEl.innerHTML = `
                     <span class="date-pill absent">📕 Dated Absent: ${datedAbsents}</span>
                     ${missedTotal > 0 ? `<span class="date-pill absent">📊 Total Missed in GEMS: ${missedTotal}</span>` : ''}
-                    ${unlistedMissed > 0 ? `<span class="date-pill" style="background:rgba(245,158,11,0.16);color:var(--color-warning);border:1px solid rgba(245,158,11,0.35);">🔍 Unlisted Date Tags: ${unlistedMissed}</span>` : ''}
+                    ${unlistedMissed > 0 ? `<span class="date-pill" style="background:rgba(176,134,76,0.14);color:var(--color-warning);border:1px solid rgba(176,134,76,0.35);">🔍 Unlisted Date Tags: ${unlistedMissed}</span>` : ''}
                     <span class="date-pill perm">🛡️ Permission: ${data.permission_count || 0}</span>
                     <span class="date-pill covered">🛡️ Covered: ${data.covered_absent_count || 0}</span>
                     <span class="date-pill present">✅ Present: ${data.present_count || 0}</span>
@@ -2195,7 +2347,7 @@
                 const studentLabel = attendanceData.student?.name ? `${attendanceData.student.name} (${attendanceData.student.usn || ''})` : 'your account';
                 const note = diag.note || 'MITS GEMS portal returned 0 active subjects for the current semester (this normally happens between semesters before new courses are uploaded on mitsims.in).';
                 subjectList.innerHTML = `
-                    <div style="padding: 20px; border-radius: 12px; border: 1px dashed rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); text-align: center;">
+                    <div style="grid-column: 1 / -1; padding: 20px; border-radius: 12px; border: 1px dashed rgba(176, 134, 76, 0.45); background: rgba(176, 134, 76, 0.08); text-align: center;">
                         <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">ℹ️ Connected to GEMS as ${studentLabel} — 0 Active Subjects Found</div>
                         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">${note}</p>
                         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Checked Mobile GEMS API (${diag.mobile_subject_count ?? 0} subjects) &amp; Web Portal (${diag.web_fallback_count ?? 0} subjects).</div>
@@ -2252,18 +2404,18 @@
             if (!canvas || !attendanceData) return;
             const ctx = canvas.getContext('2d');
 
-            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            const tickColor = isLight ? '#525252' : '#a8a8a8';
-            const gridColor = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const tickColor = isDark ? '#9ca0a8' : '#64686f';
+            const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(47,51,55,0.08)';
 
             const subjects = (attendanceData.attendance || []).slice(0, 8);
             const labels = subjects.map(s => s.code);
             const percentages = subjects.map(s => s.percentage);
             const colors = percentages.map(p => {
-                if (p >= 85) return 'rgba(0, 186, 124, 0.85)';
-                if (p >= 75) return 'rgba(0, 149, 246, 0.85)';
-                if (p >= 65) return 'rgba(245, 158, 11, 0.85)';
-                return 'rgba(237, 73, 86, 0.85)';
+                if (p >= 85) return 'rgba(77, 133, 106, 0.78)';
+                if (p >= 75) return 'rgba(92, 115, 136, 0.78)';
+                if (p >= 65) return 'rgba(176, 134, 76, 0.78)';
+                return 'rgba(179, 92, 97, 0.78)';
             });
 
             if (attendanceChart) {
@@ -2280,7 +2432,7 @@
                         backgroundColor: colors,
                         borderColor: colors,
                         borderWidth: 1,
-                        borderRadius: 8
+                        borderRadius: 6
                     }]
                 },
                 options: {
@@ -2422,21 +2574,21 @@
         let modernSubjectFilterMode = 'all';
 
         function applyModernAccessibilityPrefs() {
-            const savedTheme = localStorage.getItem('portalTheme') || 'dark';
+            const savedTheme = localStorage.getItem('portalThemeV2') || 'light';
             const savedText = localStorage.getItem('portalTextSize') || 'normal';
             document.documentElement.setAttribute('data-theme', savedTheme);
             document.documentElement.setAttribute('data-text-size', savedText);
 
             const themeBtn = document.getElementById('modernThemeToggleBtn');
             if (themeBtn) {
-                themeBtn.innerHTML = savedTheme === 'light'
-                    ? '<span class="ig-nav-icon">🌙</span><span class="ig-nav-label">Dark Mode</span>'
-                    : '<span class="ig-nav-icon">☀️</span><span class="ig-nav-label">Light Mode</span>';
-                themeBtn.classList.toggle('active', savedTheme === 'light');
+                themeBtn.innerHTML = savedTheme === 'dark'
+                    ? '<span class="ig-nav-icon">☀️</span><span class="ig-nav-label">Light Mode</span>'
+                    : '<span class="ig-nav-icon">🌙</span><span class="ig-nav-label">Dark Mode</span>';
+                themeBtn.classList.toggle('active', savedTheme === 'dark');
             }
             const mobileThemeBtn = document.getElementById('igMobileThemeBtn');
             if (mobileThemeBtn) {
-                mobileThemeBtn.textContent = savedTheme === 'light' ? '🌙' : '☀️';
+                mobileThemeBtn.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
             }
             const textBtn = document.getElementById('modernTextSizeBtn');
             if (textBtn) {
@@ -2448,8 +2600,8 @@
         }
 
         function toggleModernTheme() {
-            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-            localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            localStorage.setItem('portalThemeV2', cur === 'dark' ? 'light' : 'dark');
             applyModernAccessibilityPrefs();
             if (attendanceData) renderChart();
         }
@@ -2495,19 +2647,19 @@
     </script>
 
     <!-- Full Semester Subject Dates Modal -->
-    <div id="modernSubjectDatesModal" class="hidden" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target===this) closeModernSubjectDatesModal()">
-        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 16px; width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; padding: 22px; box-shadow: var(--shadow-lg);">
+    <div id="modernSubjectDatesModal" class="hidden" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(47, 51, 55, 0.55); backdrop-filter: blur(6px); align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target===this) closeModernSubjectDatesModal()">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; padding: 22px; box-shadow: var(--shadow-lg);">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px;">
                 <div>
                     <h3 id="modModalSubjTitle" style="font-size: 18px; font-weight: 800; color: var(--text-primary);">Subject Dates</h3>
                     <p id="modModalSubjMeta" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;"></p>
                 </div>
-                <button type="button" onclick="closeModernSubjectDatesModal()" aria-label="Close modal" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary); font-size: 15px; cursor: pointer;">✕</button>
+                <button type="button" onclick="closeModernSubjectDatesModal()" aria-label="Close modal" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary); font-size: 15px; cursor: pointer;">✕</button>
             </div>
             <div id="modModalSubjStats" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;"></div>
             <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <div style="display: flex; gap: 6px; background: var(--bg-tertiary); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
-                    <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(0,149,246,0.22); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
+                <div style="display: flex; gap: 6px; background: var(--bg-secondary); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
+                    <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(92,115,136,0.22); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
                     <button type="button" id="modModalTabPastBtn" onclick="switchModernModalTab('past_classes')" style="padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 700; cursor: pointer;">🗓️ Past Class Schedule</button>
                 </div>
                 <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)">🔄 Re-Scan Full Semester (180 Days)</button>
@@ -2535,13 +2687,13 @@
         </div>
     </div>
 
-    <!-- Instagram Mobile Bottom Tab Bar -->
+    <!-- Mobile Bottom Sub-Tab Bar -->
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
-        <a href="#overallCard" class="mobile-nav-item active" data-nav="overallCard" onclick="setActiveNav('overallCard')"><span>🏠</span><span>Home</span></a>
-        <a href="#modernSubjectsCard" class="mobile-nav-item" data-nav="modernSubjectsCard" onclick="setActiveNav('modernSubjectsCard')"><span>📚</span><span>Subjects</span></a>
-        <a href="#modernScheduleCard" class="mobile-nav-item" data-nav="modernScheduleCard" onclick="setActiveNav('modernScheduleCard')"><span>⏰</span><span>Today</span></a>
-        <a href="#permissionsModuleCard" class="mobile-nav-item" data-nav="permissionsModuleCard" onclick="setActiveNav('permissionsModuleCard')"><span>🛡️</span><span>Perm</span></a>
-        <a href="#absentsModuleCard" class="mobile-nav-item" data-nav="absentsModuleCard" onclick="setActiveNav('absentsModuleCard')"><span>📅</span><span>Dates</span></a>
+        <button type="button" class="mobile-nav-item active" data-tab="home" onclick="switchPortalTab('home')"><span>🏠</span><span>Home</span></button>
+        <button type="button" class="mobile-nav-item" data-tab="subjects" onclick="switchPortalTab('subjects')"><span>📚</span><span>Subjects</span></button>
+        <button type="button" class="mobile-nav-item" data-tab="today" onclick="switchPortalTab('today')"><span>⏰</span><span>Today</span></button>
+        <button type="button" class="mobile-nav-item" data-tab="permissions" onclick="switchPortalTab('permissions')"><span>🛡️</span><span>Perm</span></button>
+        <button type="button" class="mobile-nav-item" data-tab="dates" onclick="switchPortalTab('dates')"><span>📅</span><span>Dates</span></button>
     </nav>
 </body>
 </html>

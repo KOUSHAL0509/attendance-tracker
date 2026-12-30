@@ -20,30 +20,30 @@
         }
 
         :root {
-            --ig-bg: #000000;
-            --ig-surface: #121212;
-            --ig-elevated: #1c1e21;
-            --ig-input-bg: #121212;
-            --ig-border: #262626;
-            --ig-border-strong: #363636;
-            --ig-text: #f5f5f5;
-            --ig-text-muted: #a8a8a8;
-            --ig-blue: #0095f6;
-            --ig-blue-hover: #1877f2;
-            --ig-green: #00ba7c;
-            --ig-danger: #ed4956;
-            --ig-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+            --ig-bg: #f3f2ee;
+            --ig-surface: #faf9f6;
+            --ig-elevated: #eceae3;
+            --ig-input-bg: #f3f2ee;
+            --ig-border: #dcd9d0;
+            --ig-border-strong: #c7c3b8;
+            --ig-text: #2f3337;
+            --ig-text-muted: #6e7279;
+            --ig-blue: #5c7388;
+            --ig-blue-hover: #495d6f;
+            --ig-green: #4d856a;
+            --ig-danger: #b35c61;
+            --ig-gradient: linear-gradient(135deg, #b8a99a 0%, #8ea3b0 50%, #92a68a 100%);
         }
 
-        html[data-theme="light"] {
-            --ig-bg: #fafafa;
-            --ig-surface: #ffffff;
-            --ig-elevated: #f5f5f5;
-            --ig-input-bg: #fafafa;
-            --ig-border: #dbdbdb;
-            --ig-border-strong: #c7c7c7;
-            --ig-text: #262626;
-            --ig-text-muted: #737373;
+        html[data-theme="dark"] {
+            --ig-bg: #1c1e22;
+            --ig-surface: #23252a;
+            --ig-elevated: #2b2e35;
+            --ig-input-bg: #1c1e22;
+            --ig-border: #34373f;
+            --ig-border-strong: #454954;
+            --ig-text: #e3e4e6;
+            --ig-text-muted: #9ca0a8;
         }
 
         body {
@@ -100,7 +100,7 @@
             border: 2px solid var(--ig-border-strong);
             border-radius: 40px;
             padding: 18px 16px 22px;
-            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 18px 44px rgba(47, 51, 55, 0.12);
         }
 
         .ig-phone-notch {
@@ -249,7 +249,7 @@
             align-items: center;
             justify-content: center;
             font-size: 32px;
-            box-shadow: 0 10px 26px rgba(220, 39, 67, 0.28);
+            box-shadow: 0 8px 20px rgba(92, 115, 136, 0.18);
         }
 
         .logo-title {
@@ -456,13 +456,13 @@
 
         /* Error Message */
         .error-message {
-            background: rgba(237, 73, 86, 0.12);
-            border: 1px solid rgba(237, 73, 86, 0.38);
+            background: rgba(179, 92, 97, 0.12);
+            border: 1px solid rgba(179, 92, 97, 0.35);
             border-radius: 8px;
             padding: 10px 12px;
             margin-bottom: 14px;
             font-size: 13px;
-            color: #ff6b78;
+            color: var(--ig-danger);
             font-weight: 500;
             display: none;
             white-space: pre-line;
@@ -544,7 +544,7 @@
 </head>
 <body>
     <div class="top-theme-bar">
-        <button type="button" id="loginThemeBtn" class="theme-pill-btn" onclick="toggleLoginTheme()" aria-label="Toggle Light or Dark theme">☀️ Light</button>
+        <button type="button" id="loginThemeBtn" class="theme-pill-btn" onclick="toggleLoginTheme()" aria-label="Toggle Light or Dark theme">🌙 Dark</button>
     </div>
 
     <div class="ig-login-stage">
@@ -680,15 +680,15 @@
 
     <script>
         function applyLoginTheme() {
-            const theme = localStorage.getItem('portalTheme') || 'dark';
+            const theme = localStorage.getItem('portalThemeV2') || 'light';
             document.documentElement.setAttribute('data-theme', theme);
             const btn = document.getElementById('loginThemeBtn');
-            if (btn) btn.textContent = theme === 'light' ? '🌙 Dark' : '☀️ Light';
+            if (btn) btn.textContent = theme === 'dark' ? '☀️ Light' : '🌙 Dark';
         }
 
         function toggleLoginTheme() {
-            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-            localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
+            const cur = document.documentElement.getAttribute('data-theme') || 'light';
+            localStorage.setItem('portalThemeV2', cur === 'dark' ? 'light' : 'dark');
             applyLoginTheme();
         }
 
