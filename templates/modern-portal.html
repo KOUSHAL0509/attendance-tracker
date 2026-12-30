@@ -1464,7 +1464,6 @@
                             </div>
                             <div class="ig-profile-actions">
                                 <button type="button" class="btn btn-primary" onclick="refreshData()">🔄 Refresh</button>
-                                <button type="button" class="btn btn-secondary" id="profilePhotoBtn" onclick="triggerProfilePhotoPicker()">📷 Set Photo</button>
                                 <button type="button" class="btn btn-secondary" id="profilePhotoRemoveBtn" onclick="removeProfilePhoto()" style="display: none;">🗑️ Remove Photo</button>
                                 <button type="button" class="btn btn-secondary" onclick="switchPortalTab('dates')">📅 Subject Dates</button>
                                 <button type="button" class="btn btn-secondary" id="profileThemeBtn" onclick="toggleModernTheme()">🌙 Dark Mode</button>
@@ -1705,8 +1704,6 @@
             setAvatarContainer(document.getElementById('profileAvatar'), photoUrl, initials);
             setAvatarContainer(document.getElementById('igFeedAvatar'), photoUrl, initials);
 
-            const photoBtn = document.getElementById('profilePhotoBtn');
-            if (photoBtn) photoBtn.textContent = photoUrl ? '📷 Change Photo' : '📷 Set Photo';
             const removeBtn = document.getElementById('profilePhotoRemoveBtn');
             if (removeBtn) removeBtn.style.display = photoUrl ? '' : 'none';
         }
