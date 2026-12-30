@@ -39,6 +39,7 @@ from attendance_dates_module import (
     sync_todays_classes_from_gems,
     record_gems_attendance_snapshot,
     sync_scrape_dates_and_snapshot,
+    save_timetable_for_user,
     analyze_today_classes_bunk,
 )
 from self_ping import start_self_ping, get_self_ping_status
@@ -353,12 +354,11 @@ def api_gems_scrape():
                 'error': 'Invalid input length'
             }), 400
         
-        print(f"\n{'='*70}")
-        print(f"🔐 Login attempt for: {username}")
-        print(f"{'='*70}")
-        
-        # Use the working GEMS API client
-        result = gems_client.scrape_full_data(username, password)
+        # Fast login scrape: skip blocking sequential weekly timetable fetch when not yet cached
+        try:
+            result = gems_client.scrape_full_data(username, password, include_timetable=False)
+        except TypeError:
+            result = gems_client.scrape_full_data(username, password)
         
         if result:
             # Store user_id in session for authenticated access
@@ -366,18 +366,33 @@ def api_gems_scrape():
             session['authenticated'] = True
             session['login_time'] = datetime.now().isoformat()
 
-            # Sync today's faculty P/A/OD statuses and attendance snapshot in ONE DB round-trip
+            # Sync today's faculty P/A/OD statuses, snapshot, AND initial dates payload in ONE DB step
             student_uid = result.get('student', {}).get('usn') or username
-            result['dateSummary'], result['snapshotSummary'] = sync_scrape_dates_and_snapshot(
+            result['dateSummary'], result['snapshotSummary'], result['datesPayload'] = sync_scrape_dates_and_snapshot(
                 student_uid,
                 result.get('attendance', []),
                 timetable=result.get('timetable'),
-                todays_classes=result.get('todaysClasses', [])
+                todays_classes=result.get('todaysClasses', []),
+                return_payload=True
             )
+            result['todaysClassesAnalyzed'] = analyze_today_classes_bunk(
+                result.get('todaysClasses', []),
+                result.get('attendance', [])
+            )
+
+            # Warm weekly timetable in background without delaying login response
+            if not result.get('timetable') and hasattr(gems_client, 'fetch_and_cache_timetable'):
+                def _bg_sync_timetable(uname_arg=username, pw_arg=password, uid_arg=student_uid):
+                    try:
+                        raw_tt = gems_client.fetch_and_cache_timetable(uname_arg, pw_arg)
+                        if raw_tt:
+                            save_timetable_for_user(uid_arg, raw_tt)
+                    except Exception:
+                        pass
+                threading.Thread(target=_bg_sync_timetable, daemon=True, name='bg-timetable-sync').start()
 
             # Enhance with AI features
             result = enhance_with_ai_features(result, username)
-            print(f"✅ Login successful for {username}")
             return jsonify(result), 200
         else:
             err_info = gems_client.get_last_error() if hasattr(gems_client, 'get_last_error') else {}
@@ -432,8 +447,10 @@ def enhance_with_ai_features(result, username):
     
     return result
 
+_WEATHER_CACHE = {'ts': 0.0, 'data': None}
+
 def get_weather(city="Guntur"):
-    """Fetch current weather using OpenWeatherMap API"""
+    """Fetch current weather using OpenWeatherMap API with 15-min cache so login never stalls."""
     try:
         # If no API key, return mock data
         if OPENWEATHER_API_KEY == "your_api_key_here":
@@ -443,6 +460,10 @@ def get_weather(city="Guntur"):
                 "rain": random.randint(0, 100),
                 "icon": "01d"
             }
+
+        now_ts = time.time()
+        if _WEATHER_CACHE['data'] is not None and (now_ts - _WEATHER_CACHE['ts']) < 900:
+            return _WEATHER_CACHE['data']
         
         params = {
             "q": city,
@@ -450,15 +471,18 @@ def get_weather(city="Guntur"):
             "units": "metric"
         }
         
-        response = requests.get(OPENWEATHER_BASE_URL, params=params, timeout=5)
+        response = requests.get(OPENWEATHER_BASE_URL, params=params, timeout=(2, 3))
         if response.status_code == 200:
             data = response.json()
-            return {
+            parsed = {
                 "condition": data['weather'][0]['main'],
                 "temp": int(data['main']['temp']),
                 "rain": int(data.get('rain', {}).get('1h', 0) * 100),  # Convert to percentage
                 "icon": data['weather'][0]['icon']
             }
+            _WEATHER_CACHE['data'] = parsed
+            _WEATHER_CACHE['ts'] = now_ts
+            return parsed
     except Exception as e:
         print(f"Weather API error: {e}")
     

@@ -1685,7 +1685,7 @@
                 if (!forceNetwork && parsedCreds.username) {
                     try {
                         const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
-                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.attendance?.length > 0) {
+                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.student) {
                             attendanceData = cached.data;
                             await renderDashboard();
                             return;
@@ -1702,7 +1702,7 @@
                 if (response.ok) {
                     attendanceData = await response.json();
                     try {
-                        if (parsedCreds.username && attendanceData?.attendance?.length > 0) {
+                        if (parsedCreds.username && attendanceData?.student) {
                             sessionStorage.setItem('cachedGemsData', JSON.stringify({
                                 username: parsedCreds.username.toUpperCase(),
                                 ts: Date.now(),
@@ -2161,17 +2161,39 @@
             renderIgProfileAndStories();
             renderSubjects();
 
-            autoSyncModernGemsDates(false);
+            if (attendanceData.todaysClassesAnalyzed?.success) {
+                renderTodayClasses(attendanceData.todaysClassesAnalyzed);
+            }
+            if (attendanceData.datesPayload) {
+                cachedModernAllDates = attendanceData.datesPayload;
+                await loadModernPermissions(false);
+                await loadModernSubjectDates(false);
+                await refreshModernAllSubjectBadges(false);
+            }
 
-            await Promise.all([
-                (async () => {
-                    await loadModernAllDatesOnce(true);
-                    await loadModernPermissions(false);
-                    await loadModernSubjectDates(false);
-                    await refreshModernAllSubjectBadges(false);
-                })(),
-                fetchTodayClasses()
-            ]);
+            // Finish background sync/enrichment without holding loadingScreen open
+            (async () => {
+                try {
+                    autoSyncModernGemsDates(false);
+                    if (attendanceData.datesPayload) {
+                        const restored = await restoreModernMirrorIfNeeded(getModernUserId(), cachedModernAllDates);
+                        if (restored !== cachedModernAllDates) {
+                            cachedModernAllDates = restored;
+                            await loadModernPermissions(false);
+                            await loadModernSubjectDates(false);
+                            await refreshModernAllSubjectBadges(false);
+                        }
+                    } else {
+                        await loadModernAllDatesOnce(true);
+                        await loadModernPermissions(false);
+                        await loadModernSubjectDates(false);
+                        await refreshModernAllSubjectBadges(false);
+                    }
+                    if (!attendanceData.todaysClassesAnalyzed?.success) {
+                        await fetchTodayClasses();
+                    }
+                } catch (e) {}
+            })();
         }
 
         function populateModernSubjectDropdowns() {

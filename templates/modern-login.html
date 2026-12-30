@@ -505,7 +505,7 @@
 
                     localStorage.setItem('gemsCredentials', JSON.stringify({ username, password }));
                     try {
-                        if (data?.attendance?.length > 0) {
+                        if (data?.student) {
                             sessionStorage.setItem('cachedGemsData', JSON.stringify({
                                 username: username.toUpperCase(),
                                 ts: Date.now(),
@@ -516,9 +516,7 @@
                         }
                     } catch (e) {}
 
-                    setTimeout(() => {
-                        window.location.href = '/portal';
-                    }, 150);
+                    window.location.href = '/portal';
                 } else {
                     const data = await response.json().catch(() => ({}));
                     errorMessage.innerHTML = `⚠️ ${data.error || 'Invalid credentials. Please check your Student ID and Password.'}`;

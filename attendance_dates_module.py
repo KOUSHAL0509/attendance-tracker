@@ -162,9 +162,19 @@ def get_storage_info():
 
 
 def init_dates_module(gems_client):
-    """Attach the shared GemsAPIClient instance for date-wise GEMS syncing."""
+    """Attach the shared GemsAPIClient instance for date-wise GEMS syncing and pre-warm DB pool."""
     global _gems_client_ref
     _gems_client_ref = gems_client
+    if _get_database_url():
+        def _warm_pool():
+            try:
+                conn, _, from_pool = _get_pg_conn()
+                if conn is not None:
+                    _ensure_pg_table(conn)
+                    _release_pg_conn(conn, from_pool=from_pool, broken=False)
+            except Exception:
+                pass
+        threading.Thread(target=_warm_pool, daemon=True, name='pg-pool-warmup').start()
 
 
 def _normalize_user_id(user_id):
@@ -1358,13 +1368,28 @@ def _merge_date_records_into_bucket(bucket, absent_records, permission_records, 
     return added_absents, added_permissions, added_presents
 
 
-def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, todays_classes=None):
+def save_timetable_for_user(user_id, raw_timetable):
+    """Normalize and store weekly timetable for a user if non-empty."""
+    if not user_id or raw_timetable is None:
+        return
+    from gems_api_working import GemsAPIClient
+    normalized = GemsAPIClient.normalize_timetable(raw_timetable) if not isinstance(raw_timetable, dict) else raw_timetable
+    if not isinstance(normalized, dict) or not normalized:
+        return
+    with _get_user_lock(user_id):
+        store = _load_user_store(user_id)
+        bucket = _get_user_bucket(store, user_id)
+        if bucket.get('timetable') != normalized:
+            bucket['timetable'] = normalized
+            _save_store(store)
+
+
+def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, todays_classes=None, return_payload=False):
     """Perform today's P/A/OD merge AND GEMS snapshot tracking in a SINGLE DB read/write round-trip per login."""
     if not user_id:
-        return (
-            {'absent_count': 0, 'permission_count': 0, 'present_count': 0, 'covered_absent_count': 0},
-            {'detected_absents': 0, 'total_gems_missed': 0}
-        )
+        empty_summary = {'absent_count': 0, 'permission_count': 0, 'present_count': 0, 'covered_absent_count': 0}
+        empty_snap = {'detected_absents': 0, 'total_gems_missed': 0}
+        return (empty_summary, empty_snap, None) if return_payload else (empty_summary, empty_snap)
     from gems_api_working import GemsAPIClient
     iso_today = datetime.now().strftime('%Y-%m-%d')
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -1376,11 +1401,14 @@ def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, tod
     with _get_user_lock(user_id):
         store = _load_user_store(user_id)
         bucket = _get_user_bucket(store, user_id)
+        had_existing_bucket = json.dumps(bucket, sort_keys=True)
 
-        _merge_date_records_into_bucket(bucket, abs_r, perm_r, pres_r)
+        added_abs, added_perm, added_pres = _merge_date_records_into_bucket(bucket, abs_r, perm_r, pres_r)
+        mutated = bool(added_abs or added_perm or added_pres)
 
-        if isinstance(timetable, dict) and timetable:
+        if isinstance(timetable, dict) and timetable and bucket.get('timetable') != timetable:
             bucket['timetable'] = timetable
+            mutated = True
         if todays_classes:
             today_slots = []
             for cls in todays_classes:
@@ -1393,8 +1421,9 @@ def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, tod
                         'faculty': str(cls.get('facultyName') or cls.get('faculty') or '').strip(),
                         'status': str(cls.get('status') or cls.get('attStatus') or 'NC').strip().upper()
                     })
-            if today_slots:
+            if today_slots and bucket['past_schedule'].get(iso_today) != today_slots:
                 bucket['past_schedule'][iso_today] = today_slots
+                mutated = True
 
         summary_map = bucket['gems_subject_summary']
         last_snap = bucket['last_snapshot']
@@ -1416,15 +1445,26 @@ def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, tod
 
             missed = max(0, cond - att)
             total_gems_missed += missed
-            summary_map[code_upper] = {
-                'subject_code': code,
-                'subject_name': name,
-                'attended': att,
-                'conducted': cond,
-                'percentage': round(pct, 2),
-                'missed_classes': missed,
-                'updated_at': now_str
-            }
+            prev_sum = summary_map.get(code_upper)
+            new_pct = round(pct, 2)
+            if (
+                not prev_sum
+                or prev_sum.get('subject_code') != code
+                or prev_sum.get('subject_name') != name
+                or prev_sum.get('attended') != att
+                or prev_sum.get('conducted') != cond
+                or prev_sum.get('percentage') != new_pct
+            ):
+                summary_map[code_upper] = {
+                    'subject_code': code,
+                    'subject_name': name,
+                    'attended': att,
+                    'conducted': cond,
+                    'percentage': new_pct,
+                    'missed_classes': missed,
+                    'updated_at': now_str
+                }
+                mutated = True
 
             prev = last_snap.get(code_upper)
             if prev and cond > int(prev.get('conducted', 0)):
@@ -1529,12 +1569,15 @@ def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, tod
                                 'created_at': now_str
                             })
 
-            last_snap[code_upper] = {'attended': att, 'conducted': cond, 'date': iso_today}
+            if not prev or prev.get('attended') != att or prev.get('conducted') != cond or prev.get('date') != iso_today:
+                last_snap[code_upper] = {'attended': att, 'conducted': cond, 'date': iso_today}
+                mutated = True
 
-        bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
-        _save_store(store)
+        if mutated or json.dumps(bucket, sort_keys=True) != had_existing_bucket:
+            bucket['absents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            bucket['permissions'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            bucket['presents'].sort(key=lambda x: x.get('date', ''), reverse=True)
+            _save_store(store)
 
         covered_count = sum(
             1 for a in bucket['absents']
@@ -1547,7 +1590,10 @@ def sync_scrape_dates_and_snapshot(user_id, attendance_list, timetable=None, tod
             'covered_absent_count': covered_count
         }
         snapshot_summary = {'detected_absents': detected_absents, 'total_gems_missed': total_gems_missed}
+        dates_payload = _build_subject_dates_payload(bucket, '') if return_payload else None
 
+    if return_payload:
+        return date_summary, snapshot_summary, dates_payload
     return date_summary, snapshot_summary
 
 

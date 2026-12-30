@@ -8,6 +8,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
+import http.cookiejar
 import hashlib
 import json
 import re
@@ -94,12 +95,22 @@ class _AttendanceTableParser(HTMLParser):
             self._cur_cell.append(data)
 
 
+class _BlockAllCookiePolicy(http.cookiejar.DefaultCookiePolicy):
+    def set_ok(self, cookie, request):
+        return False
+
+    def return_ok(self, cookie, request):
+        return False
+
+
 class GemsAPIClient:
     def __init__(self):
         # Use HTTP (not HTTPS) as discovered in HAR file
         self.base_url = "http://mitsims.in"
         self.session = self._make_pooled_session()
+        self._shared_http = self._make_cookieless_pool_session()
         self._auth_cache = {}
+        self._timetable_cache = {}
         self._auth_lock = threading.Lock()
         self._scan_semaphore = threading.BoundedSemaphore(6)
         self._thread_error = threading.local()
@@ -139,6 +150,22 @@ class GemsAPIClient:
             except Exception:
                 pass
         return None
+
+    @staticmethod
+    def _make_cookieless_pool_session():
+        """Persistent Keep-Alive HTTP session that never stores cookies across users."""
+        s = requests.Session()
+        s.cookies.set_policy(_BlockAllCookiePolicy())
+        adapter = HTTPAdapter(pool_connections=64, pool_maxsize=64)
+        s.mount('http://', adapter)
+        s.mount('https://', adapter)
+        s.headers.update({
+            'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 15; SM-G990B2 Build/AP3A.240905.015.A2)',
+            'Connection': 'Keep-Alive',
+            'Accept-Encoding': 'gzip',
+            'Accept-Charset': 'UTF-8'
+        })
+        return s
 
     @staticmethod
     def _make_pooled_session():
@@ -181,16 +208,21 @@ class GemsAPIClient:
 
         temp_session = None
         sess_to_use = task_session
-        if sess_to_use is None:
+        cookies_out = {}
+        uses_custom_login = getattr(self.login, '__func__', None) is not GemsAPIClient.login
+        if sess_to_use is None and uses_custom_login:
             temp_session = self._make_pooled_session()
             sess_to_use = temp_session
         try:
-            uses_custom_login = getattr(self.login, '__func__', None) is not GemsAPIClient.login
             if uses_custom_login:
                 details = self.login(uname, pw)
+                cookies_dict = sess_to_use.cookies.get_dict() if sess_to_use else {}
+            elif sess_to_use is None:
+                details = self.login(uname, pw, session_obj=self._shared_http, cookies_out=cookies_out)
+                cookies_dict = cookies_out
             else:
                 details = self.login(uname, pw, session_obj=sess_to_use)
-            cookies_dict = sess_to_use.cookies.get_dict() if sess_to_use else {}
+                cookies_dict = sess_to_use.cookies.get_dict() if sess_to_use else {}
         finally:
             if temp_session is not None:
                 temp_session.close()
@@ -213,7 +245,7 @@ class GemsAPIClient:
             return details, cookies_dict
         return None, {}
 
-    def _attempt_login_request(self, username, password, session_obj=None):
+    def _attempt_login_request(self, username, password, session_obj=None, cookies_out=None):
         """Perform single GEMS studentAppLogin GET call cleanly and classify response."""
         url = f"{self.base_url}//studentAppLogin/studentLogin.action"
         params = {
@@ -226,19 +258,16 @@ class GemsAPIClient:
         last_exc = None
         for attempt in range(2):
             try:
-                response = client.get(url, params=params, timeout=15)
+                response = client.get(url, params=params, timeout=(4, 10))
                 response.encoding = 'utf-8'
-                print(f"Status: {response.status_code}")
                 if response.status_code != 200:
-                    print(f"❌ HTTP Error: {response.status_code}")
                     self._set_last_error('network', f'GEMS portal returned HTTP {response.status_code}')
                     if attempt == 0 and response.status_code >= 500:
-                        time.sleep(0.25)
+                        time.sleep(0.15)
                         continue
                     return None, ''
 
                 text = response.text
-                print(f"📄 Raw response: {text[:500]}")
                 data = self._parse_js_object(text)
                 if data is None:
                     self._set_last_error('network', 'Unexpected response from GEMS login endpoint')
@@ -246,28 +275,28 @@ class GemsAPIClient:
 
                 if data.get('status') == 'success' and data.get('studentLoginDetails'):
                     details = data['studentLoginDetails'][0]
+                    if cookies_out is not None:
+                        cookies_out.clear()
+                        cookies_out.update(response.cookies.get_dict())
                     self._set_last_error('', '')
                     return details, ''
 
                 error_msg = str(data.get('message') or 'Login failed').strip()
-                print(f"❌ Login failed: {data}")
-                print(f"💡 Error message: {error_msg}")
                 self._set_last_error('auth', error_msg)
                 return None, error_msg
             except Exception as e:
                 last_exc = e
                 if attempt == 0:
-                    time.sleep(0.25)
+                    time.sleep(0.15)
                     continue
         self._set_last_error('network', f'GEMS portal unreachable: {last_exc}')
         return None, ''
 
-    def login(self, username, password, session_obj=None):
+    def login(self, username, password, session_obj=None, cookies_out=None):
         """
         Login using the REAL GEMS API endpoint
         Discovered from HAR file: Uses GET method, not POST!
         """
-        print(f"🔐 Logging in as {username}...")
         uname_clean = str(username).strip()
         pw_raw = str(password)
 
@@ -282,12 +311,8 @@ class GemsAPIClient:
                 candidates.append((uname_clean.upper(), pw_stripped))
 
         for idx, (cand_user, cand_pw) in enumerate(candidates):
-            details, err_msg = self._attempt_login_request(cand_user, cand_pw, session_obj=session_obj)
+            details, err_msg = self._attempt_login_request(cand_user, cand_pw, session_obj=session_obj, cookies_out=cookies_out)
             if details:
-                print("✅ Login successful!")
-                print(f"   Name: {details.get('name', '')}")
-                print(f"   Student ID: {details.get('id', '')}")
-                print(f"   Auth Token: {str(details.get('authToken', ''))[:20]}...")
                 return details
             err_kind = self.get_last_error().get('kind')
             if err_kind == 'network':
@@ -295,13 +320,11 @@ class GemsAPIClient:
             # Only retry uppercase / trimmed variants on auth fail
         return None
 
-    def get_attendance(self, student_details, session_obj=None):
+    def get_attendance(self, student_details, session_obj=None, cookies=None):
         """
         Get attendance using the REAL GEMS API endpoint
         Discovered from HAR file
         """
-        print(f"\n📊 Fetching attendance...")
-
         student_id = student_details['id']
         auth_token = student_details['authToken']
 
@@ -318,19 +341,19 @@ class GemsAPIClient:
         }
 
         try:
-            client = session_obj or self.session
-            response = client.get(url, params=params, timeout=12)
+            if session_obj is not None:
+                response = session_obj.get(url, params=params, timeout=(4, 8))
+            elif cookies is not None:
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+            else:
+                response = self.session.get(url, params=params, timeout=(4, 8))
             response.encoding = 'utf-8'
-            print(f"Status: {response.status_code}")
 
             if response.status_code == 200:
                 text = response.text
-                print(f"Raw response (first 500 chars): {text[:500]}")
-
                 data = self._parse_js_object(text)
                 if data is None:
                     self._set_last_error('attendance', 'Could not parse attendance payload from GEMS')
-                    print("❌ Failed to parse attendance response")
                     return None
 
                 if data.get('status') == 'success':
@@ -342,7 +365,6 @@ class GemsAPIClient:
                     )
                     if attendance_list is None:
                         attendance_list = []
-                    print(f"✅ Found {len(attendance_list)} subjects!")
                     return attendance_list
                 else:
                     msg = str(data.get('message') or 'Failed to get attendance')
@@ -760,13 +782,11 @@ class GemsAPIClient:
             'schedule_by_date': schedule_by_date
         }
 
-    def get_todays_classes(self, student_details, session_obj=None):
+    def get_todays_classes(self, student_details, session_obj=None, cookies=None):
         """
         Get today's classes using the REAL GEMS API endpoint
         This returns classes scheduled for today with time and status
         """
-        print(f"\n📅 Fetching today's classes...")
-        
         student_id = student_details['id']
         auth_token = student_details['authToken']
         
@@ -786,35 +806,23 @@ class GemsAPIClient:
         }
         
         try:
-            client = session_obj or self.session
-            response = client.get(url, params=params, timeout=10)
+            if session_obj is not None:
+                response = session_obj.get(url, params=params, timeout=(4, 8))
+            elif cookies is not None:
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+            else:
+                response = self.session.get(url, params=params, timeout=(4, 8))
             response.encoding = 'utf-8'
             
             if response.status_code == 200:
-                text = response.text
-                print(f"📄 Today's classes raw: {text[:500]}")
                 try:
-                    classes = self._parse_dashboard_response(text)
-                except Exception as e:
-                    print(f"⚠️ JSON parse error: {e}")
-                    print(f"📄 Processed text: {text[:1000]}")
+                    classes = self._parse_dashboard_response(response.text)
+                except Exception:
                     return []
+                return classes or []
+            return []
                 
-                if classes:
-                    print(f"✅ Found {len(classes)} classes today!")
-                    print(f"📋 Classes: {json.dumps(classes, indent=2)}")
-                    return classes
-                else:
-                    print(f"❌ Failed to get today's classes or none scheduled")
-                    return []
-            else:
-                print(f"❌ HTTP Error: {response.status_code}")
-                return []
-                
-        except Exception as e:
-            print(f"❌ Error: {e}")
-            import traceback
-            traceback.print_exc()
+        except Exception:
             return []
     
     @staticmethod
@@ -848,12 +856,10 @@ class GemsAPIClient:
                     normalized[d_key] = cleaned_periods
         return normalized
 
-    def get_timetable(self, student_details, session_obj=None):
+    def get_timetable(self, student_details, session_obj=None, cookies=None):
         """
         Get weekly timetable using the REAL GEMS API endpoint (handles key='val' and unquoted keys).
         """
-        print(f"\n🗓️  Fetching timetable...")
-
         student_id = student_details['id']
         auth_token = student_details['authToken']
 
@@ -867,8 +873,12 @@ class GemsAPIClient:
         }
 
         try:
-            client = session_obj or self.session
-            response = client.get(url, params=params, timeout=12)
+            if session_obj is not None:
+                response = session_obj.get(url, params=params, timeout=(4, 8))
+            elif cookies is not None:
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+            else:
+                response = self.session.get(url, params=params, timeout=(4, 8))
             response.encoding = 'utf-8'
 
             if response.status_code == 200:
@@ -892,22 +902,15 @@ class GemsAPIClient:
                             json_txt = norm.replace("'", '"')
                             json_txt = re.sub(r',\s*([}\]])', r'\1', json_txt)
                             data = json.loads(json_txt, strict=False)
-                        except Exception as e2:
-                            print(f"⚠️ Timetable parse failed: {e2}")
+                        except Exception:
                             return None
 
                 if isinstance(data, dict) and data.get('status') == 'success':
-                    timetable = data.get('TimeTableDetails')
-                    print(f"✅ Timetable retrieved!")
-                    return timetable
-                print(f"❌ Failed to get timetable")
+                    return data.get('TimeTableDetails')
                 return None
-            else:
-                print(f"❌ HTTP Error: {response.status_code}")
-                return None
+            return None
 
-        except Exception as e:
-            print(f"❌ Error: {e}")
+        except Exception:
             return None
 
     @classmethod
@@ -998,14 +1001,14 @@ class GemsAPIClient:
             'X-Requested-With': 'XMLHttpRequest'
         })
         try:
-            web_sess.get(f"{self.base_url}/", timeout=10)
+            web_sess.get(f"{self.base_url}/", timeout=(4, 7))
             logged_in = False
             for cand_user in ([uname] if uname == uname.upper() else [uname, uname.upper()]):
                 r_login = web_sess.post(
                     f"{self.base_url}/studentLogin/studentLogin.action",
                     params={'personType': 'student'},
                     data={'userId': cand_user, 'password': pw},
-                    timeout=12
+                    timeout=(4, 8)
                 )
                 r_login.encoding = 'utf-8'
                 parsed = self._parse_js_object(r_login.text)
@@ -1017,83 +1020,117 @@ class GemsAPIClient:
             r_page = web_sess.get(
                 f"{self.base_url}/studentLogin/studentReDirect.action",
                 params={'personType': 'student'},
-                timeout=12
+                timeout=(4, 8)
             )
             r_page.encoding = 'utf-8'
             if r_page.status_code == 200:
                 return self._parse_web_portal_attendance_html(r_page.text)
             return []
-        except Exception as e:
-            print(f"⚠️ Web portal fallback error: {e}")
+        except Exception:
             return []
         finally:
             web_sess.close()
 
-    def scrape_full_data(self, username, password):
-        """
-        Complete scraping: Cached Login + Parallel Attendance, Today's Classes & Weekly Timetable
-        """
-        print("=" * 70)
-        print("🚀 STARTING GEMS API SCRAPE (FAST PARALLEL METHOD)")
-        print("=" * 70)
+    def get_cached_timetable(self, username):
+        key = str(username or '').strip().upper()
+        if not key:
+            return None
+        with self._auth_lock:
+            entry = self._timetable_cache.get(key)
+            if entry and entry['expires_at'] > time.time():
+                return entry['data']
+        return None
 
-        # Step 1: Login (uses short-TTL token cache, retries fresh login if cached token fails attendance fetch)
-        req_session = self._make_pooled_session()
-        student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session)
+    def _set_cached_timetable(self, username, raw_timetable, ttl_seconds=21600):
+        key = str(username or '').strip().upper()
+        if not key or raw_timetable is None:
+            return
+        now_ts = time.time()
+        with self._auth_lock:
+            if len(self._timetable_cache) > 500:
+                expired = [k for k, v in self._timetable_cache.items() if v['expires_at'] <= now_ts]
+                for ek in expired:
+                    self._timetable_cache.pop(ek, None)
+                while len(self._timetable_cache) > 500:
+                    self._timetable_cache.pop(next(iter(self._timetable_cache)), None)
+            self._timetable_cache[key] = {'data': raw_timetable, 'expires_at': now_ts + ttl_seconds}
+
+    def fetch_and_cache_timetable(self, username, password):
+        cached = self.get_cached_timetable(username)
+        if cached is not None:
+            return cached
+        details, cookies_dict = self._login_for_task(username, password)
+        if not details:
+            return None
+        try:
+            uses_native = getattr(self.get_timetable, '__func__', None) is GemsAPIClient.get_timetable
+            raw_tt = self.get_timetable(details, cookies=cookies_dict) if uses_native else self.get_timetable(details)
+        except Exception:
+            raw_tt = None
+        if raw_tt is not None:
+            self._set_cached_timetable(username, raw_tt)
+        return raw_tt
+
+    def scrape_full_data(self, username, password, include_timetable=True):
+        """
+        Complete scraping: Pooled Keep-Alive TCP + Cached Login + Parallel Attendance & Today's Classes.
+        Set include_timetable=False during interactive login so weekly timetable never blocks response.
+        """
+        # Step 1: Login (uses short-TTL auth cache and shared Keep-Alive HTTP pool)
+        student_details, cookies_dict = self._login_for_task(username, password)
         if not student_details:
-            req_session.close()
             return None
 
-        today_session = self._make_pooled_session()
-        tt_session = self._make_pooled_session()
-        raw_timetable = None
+        raw_timetable = self.get_cached_timetable(username)
         todays_classes = []
+        uses_native_att = getattr(self.get_attendance, '__func__', None) is GemsAPIClient.get_attendance
+        uses_native_today = getattr(self.get_todays_classes, '__func__', None) is GemsAPIClient.get_todays_classes
+        uses_native_tt = getattr(self.get_timetable, '__func__', None) is GemsAPIClient.get_timetable
 
-        def _fetch_tt(details_arg, sess_arg):
+        def _call_att():
+            return self.get_attendance(student_details, cookies=cookies_dict) if uses_native_att else self.get_attendance(student_details)
+
+        def _call_today():
+            return self.get_todays_classes(student_details, cookies=cookies_dict) if uses_native_today else self.get_todays_classes(student_details)
+
+        def _call_tt():
+            return self.get_timetable(student_details, cookies=cookies_dict) if uses_native_tt else self.get_timetable(student_details)
+
+        # Step 2: Run attendance + today's classes concurrently
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_att = pool.submit(_call_att)
+            fut_today = pool.submit(_call_today)
+            attendance = fut_att.result()
             try:
-                return self.get_timetable(details_arg, sess_arg)
-            except TypeError:
-                return self.get_timetable(details_arg)
+                todays_classes = fut_today.result() or []
+            except Exception:
+                todays_classes = []
 
-        try:
-            # Run attendance + today's classes concurrently first (never competing on getAttendanceDetails.action with timetable)
-            today_session.cookies.update(cookies_dict)
+        # If attendance failed on a cached session, invalidate cache and re-authenticate cleanly once
+        if attendance is None:
+            self._invalidate_auth_cache(username, password)
+            student_details, cookies_dict = self._login_for_task(username, password, force_refresh=True)
+            if not student_details:
+                return None
             with ThreadPoolExecutor(max_workers=2) as pool:
-                fut_att = pool.submit(self.get_attendance, student_details, req_session)
-                fut_today = pool.submit(self.get_todays_classes, student_details, today_session)
+                fut_att = pool.submit(_call_att)
+                fut_today = pool.submit(_call_today)
                 attendance = fut_att.result()
                 try:
                     todays_classes = fut_today.result() or []
                 except Exception:
                     todays_classes = []
-
-            # If attendance failed on a cached session, invalidate cache and re-authenticate cleanly once
             if attendance is None:
-                self._invalidate_auth_cache(username, password)
-                req_session.close()
-                req_session = self._make_pooled_session()
-                student_details, cookies_dict = self._login_for_task(username, password, task_session=req_session, force_refresh=True)
-                if not student_details:
-                    return None
-                today_session.cookies.update(cookies_dict)
-                attendance = self.get_attendance(student_details, req_session)
-                if attendance is None:
-                    return None
-                try:
-                    todays_classes = self.get_todays_classes(student_details, today_session) or []
-                except Exception:
-                    todays_classes = []
+                return None
 
-            # Fetch weekly timetable separately so Struts2 never drops attendanceDetails
-            tt_session.cookies.update(cookies_dict)
+        # Step 3: Fetch weekly timetable only when requested and not already cached
+        if include_timetable and raw_timetable is None:
             try:
-                raw_timetable = _fetch_tt(student_details, tt_session)
+                raw_timetable = _call_tt()
+                if raw_timetable is not None:
+                    self._set_cached_timetable(username, raw_timetable)
             except Exception:
                 raw_timetable = None
-        finally:
-            req_session.close()
-            today_session.close()
-            tt_session.close()
 
         if attendance is None:
             return None
