@@ -872,6 +872,57 @@
             text-align: right;
         }
 
+        .ig-profile-subject-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ig-profile-subject-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 14px;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        .ig-profile-subject-card:hover {
+            border-color: var(--border-strong);
+            background: var(--bg-secondary);
+        }
+
+        .ig-profile-subject-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .ig-profile-date-group {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+
+        .ig-profile-date-label {
+            color: var(--text-secondary);
+            font-weight: 600;
+            min-width: 96px;
+            padding-top: 2px;
+        }
+
+        .ig-profile-pills-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            flex: 1;
+        }
+
         /* Today Schedule & Date Lists */
         .classes-list {
             display: flex;
@@ -1166,10 +1217,6 @@
                 <span class="ig-nav-icon">🔄</span>
                 <span class="ig-nav-label">Refresh</span>
             </button>
-            <button type="button" class="ig-nav-item" onclick="exportData()" aria-label="Export CSV attendance report" title="Export CSV">
-                <span class="ig-nav-icon">📥</span>
-                <span class="ig-nav-label">Export CSV</span>
-            </button>
             <button type="button" id="modernThemeToggleBtn" class="ig-nav-item" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme" title="Light / Dark Mode">
                 <span class="ig-nav-icon">🌙</span>
                 <span class="ig-nav-label">Dark Mode</span>
@@ -1190,7 +1237,7 @@
         <div class="ig-mobile-top-actions">
             <button type="button" class="ig-icon-btn" onclick="refreshData()" aria-label="Refresh attendance" title="Refresh">🔄</button>
             <button type="button" id="igMobileThemeBtn" class="ig-icon-btn" onclick="toggleModernTheme()" aria-label="Toggle theme" title="Light / Dark Mode">🌙</button>
-            <button type="button" class="ig-icon-btn" onclick="exportData()" aria-label="Export CSV" title="Export">📥</button>
+            <button type="button" class="ig-icon-btn" onclick="switchPortalTab('dates')" aria-label="Subject Dates" title="Subject Dates">📅</button>
             <button type="button" class="ig-icon-btn" onclick="logout()" aria-label="Logout" title="Logout">🚪</button>
         </div>
     </header>
@@ -1378,7 +1425,7 @@
                             </div>
                             <div class="ig-profile-actions">
                                 <button type="button" class="btn btn-primary" onclick="refreshData()">🔄 Refresh</button>
-                                <button type="button" class="btn btn-secondary" onclick="exportData()">📥 Export CSV</button>
+                                <button type="button" class="btn btn-secondary" onclick="switchPortalTab('dates')">📅 Subject Dates</button>
                                 <button type="button" class="btn btn-secondary" id="profileThemeBtn" onclick="toggleModernTheme()">🌙 Dark Mode</button>
                                 <button type="button" class="btn btn-secondary" onclick="logout()">🚪 Log Out</button>
                             </div>
@@ -1409,9 +1456,24 @@
                     </div>
                 </section>
 
+                <section class="section-card" id="profileDatesBreakdownCard" style="margin-bottom: 14px;">
+                    <div class="section-header" style="flex-wrap: wrap;">
+                        <div class="section-title">📅 Permissions &amp; Absents by Subject</div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                            <select id="profileSubjectDatesFilter" class="dates-input" style="min-width: 170px; width: auto;" onchange="renderProfileSubjectDates()">
+                                <option value="ALL">All Subjects</option>
+                            </select>
+                            <button type="button" class="btn btn-secondary" onclick="refreshProfileSubjectDates()">🔄 Refresh Dates</button>
+                        </div>
+                    </div>
+                    <div class="ig-profile-subject-list" id="profileSubjectDatesList">
+                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Loading subject permission &amp; absent dates...</p>
+                    </div>
+                </section>
+
                 <section class="section-card">
                     <div class="section-header">
-                        <div class="section-title">🪪 Account &amp; Saved Dates</div>
+                        <div class="section-title">🪪 Account Details</div>
                     </div>
                     <div class="ig-profile-detail-list" style="margin-bottom: 14px;">
                         <div class="ig-profile-detail-row">
@@ -1432,8 +1494,6 @@
                         </div>
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" onclick="exportModernDatesBackup()" class="btn btn-secondary">💾 Export Dates JSON</button>
-                        <label class="btn btn-secondary" style="margin: 0;">📂 Restore Dates JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="importModernDatesBackup(this)"></label>
                         <button type="button" onclick="switchModernToGemsLogin()" class="btn btn-secondary">🔐 Switch Account</button>
                     </div>
                 </section>
@@ -1600,6 +1660,110 @@
             setTxt('profileStudentId', String(sId));
             setTxt('profileStudentEmailDetail', sEmail);
             setTxt('profileModeDetail', isDemo ? 'Demo Student (Sample Data)' : 'Live MITS GEMS');
+            renderProfileSubjectDates();
+        }
+
+        function escapeModHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function refreshProfileSubjectDates() {
+            await loadModernAllDatesOnce(true);
+            renderProfileSubjectDates();
+        }
+
+        function renderProfileSubjectDates() {
+            const listEl = document.getElementById('profileSubjectDatesList');
+            if (!listEl) return;
+
+            const allData = cachedModernAllDates || {};
+            const allAbsents = allData.absent_dates || [];
+            const allPerms = allData.permission_dates || [];
+            const filterVal = (document.getElementById('profileSubjectDatesFilter')?.value || 'ALL').trim().toUpperCase();
+            let subjects = (attendanceData?.attendance || []).slice();
+
+            if (subjects.length === 0 && (allAbsents.length > 0 || allPerms.length > 0)) {
+                const seen = new Map();
+                [...allAbsents, ...allPerms].forEach(item => {
+                    const c = (item.subject_code || 'ALL').trim().toUpperCase();
+                    if (!seen.has(c)) {
+                        seen.set(c, {
+                            code: c,
+                            subjectName: item.subject_name || c,
+                            attended: 0,
+                            conducted: 0,
+                            percentage: 0
+                        });
+                    }
+                });
+                subjects = Array.from(seen.values());
+            }
+
+            if (filterVal !== 'ALL') {
+                subjects = subjects.filter(s => (s.code || '').trim().toUpperCase() === filterVal);
+            }
+
+            if (subjects.length === 0) {
+                listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No subject records available yet.</p>';
+                return;
+            }
+
+            listEl.innerHTML = subjects.map(sub => {
+                const code = (sub.code || '').trim().toUpperCase();
+                const safeCode = String(sub.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const subPerms = allPerms.filter(p => p.all_subjects || (p.subject_code || '').trim().toUpperCase() === code);
+                const subAbsents = allAbsents.filter(a => (a.subject_code || '').trim().toUpperCase() === code);
+                const missedTotal = Math.max(0, (Number(sub.conducted) || 0) - (Number(sub.attended) || 0));
+
+                const permHtml = subPerms.length > 0
+                    ? subPerms.map(p => {
+                        const dateTxt = p.end_date && p.end_date !== p.date ? `${p.date} → ${p.end_date}` : p.date;
+                        const label = p.permission_type ? `${dateTxt} (${p.permission_type})` : dateTxt;
+                        return `<span class="date-pill perm" title="${escapeModHtml(p.reason || '')}">${escapeModHtml(label)}</span>`;
+                    }).join('')
+                    : '<span style="font-size: 12px; color: var(--text-muted);">None</span>';
+
+                let absentHtml = '';
+                if (subAbsents.length > 0) {
+                    absentHtml = subAbsents.map(a => {
+                        const cov = a.has_permission ? ' • Covered' : '';
+                        return `<span class="date-pill absent" title="${escapeModHtml(a.detail || a.reason || '')}">${escapeModHtml(a.date + cov)}</span>`;
+                    }).join('');
+                    if (missedTotal > subAbsents.length) {
+                        absentHtml += `<span style="font-size: 11px; color: var(--text-muted); padding-top: 2px;">+${missedTotal - subAbsents.length} undated in GEMS</span>`;
+                    }
+                } else if (missedTotal > 0) {
+                    absentHtml = `<span style="font-size: 12px; color: var(--color-danger);">${missedTotal} missed class(es) in GEMS (no day tag recorded)</span>`;
+                } else {
+                    absentHtml = '<span style="font-size: 12px; color: var(--color-success);">0 absent dates</span>';
+                }
+
+                const pctLabel = sub.conducted > 0 ? `${sub.percentage}% (${sub.attended}/${sub.conducted})` : 'Stored Dates';
+
+                return `
+                    <div class="ig-profile-subject-card" onclick="inspectModernSubjectDates('${safeCode}')" title="Tap to view full details for ${escapeModHtml(sub.subjectName || sub.code)}">
+                        <div class="ig-profile-subject-head">
+                            <div style="min-width: 0;">
+                                <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeModHtml(sub.subjectName || sub.code)}</div>
+                                <div style="font-size: 11px; color: var(--text-secondary);">${escapeModHtml(sub.code)}</div>
+                            </div>
+                            <span class="section-badge">${escapeModHtml(pctLabel)}</span>
+                        </div>
+                        <div class="ig-profile-date-group">
+                            <span class="ig-profile-date-label">🛡️ Permissions (${subPerms.length})</span>
+                            <div class="ig-profile-pills-row">${permHtml}</div>
+                        </div>
+                        <div class="ig-profile-date-group">
+                            <span class="ig-profile-date-label">📕 Absents (${subAbsents.length})</span>
+                            <div class="ig-profile-pills-row">${absentHtml}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         function renderIgProfileAndStories() {
@@ -1717,11 +1881,14 @@
             if (!attendanceData?.attendance) return;
             const permFilterSel = document.getElementById('modPermFilterSubject');
             const absSel = document.getElementById('modAbsentSubjectFilter');
+            const profSel = document.getElementById('profileSubjectDatesFilter');
             const prevPerm = permFilterSel ? (permFilterSel.value || 'ALL') : 'ALL';
             const prevAbs = absSel ? (absSel.value || 'ALL') : 'ALL';
+            const prevProf = profSel ? (profSel.value || 'ALL') : 'ALL';
 
             if (permFilterSel) permFilterSel.innerHTML = '<option value="ALL">All Subjects</option>';
             if (absSel) absSel.innerHTML = '<option value="ALL">All Subjects</option>';
+            if (profSel) profSel.innerHTML = '<option value="ALL">All Subjects</option>';
 
             attendanceData.attendance.forEach(s => {
                 const label = `${s.code} - ${s.subjectName}`;
@@ -1740,9 +1907,17 @@
                     opt2.dataset.name = s.subjectName;
                     absSel.appendChild(opt2);
                 }
+
+                if (profSel) {
+                    const opt3 = document.createElement('option');
+                    opt3.value = s.code;
+                    opt3.textContent = label;
+                    profSel.appendChild(opt3);
+                }
             });
             if (permFilterSel) permFilterSel.value = prevPerm;
             if (absSel) absSel.value = prevAbs;
+            if (profSel) profSel.value = prevProf;
         }
 
         let cachedModernAllDates = null;
@@ -1912,6 +2087,7 @@
             if (profilePermEl) profilePermEl.textContent = allPermsCount;
             const profileAbsEl = document.getElementById('profileAbsentCount');
             if (profileAbsEl) profileAbsEl.textContent = allAbsCount;
+            renderProfileSubjectDates();
 
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
@@ -2480,47 +2656,6 @@
                 await loadDashboardData(true);
             } finally {
                 document.getElementById('loadingScreen').classList.add('hidden');
-            }
-        }
-
-        function exportData() {
-            if (!attendanceData) {
-                alert('No data to export. Please refresh first!');
-                return;
-            }
-
-            let csvContent = "Attendance Report\n\n";
-            csvContent += `Student: ${attendanceData.student.name}\n`;
-            csvContent += `Student ID: ${attendanceData.student.usn}\n`;
-            csvContent += `Generated: ${new Date().toLocaleString()}\n\n`;
-            csvContent += `Overall Attendance: ${attendanceData.overallAttendance.percentage}%\n`;
-            csvContent += `Total Classes: ${attendanceData.overallAttendance.attended}/${attendanceData.overallAttendance.conducted}\n\n`;
-            csvContent += "Subject-wise Attendance\n";
-            csvContent += "Subject,Code,Attended,Conducted,Percentage,Safe Bunks\n";
-
-            attendanceData.attendance.forEach(subject => {
-                const safeBunks = subject.safe_bunks || 0;
-                csvContent += `"${subject.subjectName}",${subject.code},${subject.attended},${subject.conducted},${subject.percentage}%,${safeBunks}\n`;
-            });
-
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            const url = URL.createObjectURL(blob);
-
-            link.setAttribute('href', url);
-            link.setAttribute('download', `attendance_${new Date().toISOString().split('T')[0]}.csv`);
-            link.style.visibility = 'hidden';
-
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-
-            if (navigator.share) {
-                navigator.share({
-                    title: 'My Attendance Report',
-                    text: `Overall Attendance: ${attendanceData.overallAttendance.percentage}%`,
-                    url: window.location.href
-                }).catch(() => {});
             }
         }
 
