@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="chuskooGrad" x1="10" y1="8" x2="110" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5c7388"/>
+      <stop offset="52%" stop-color="#6c8d82"/>
+      <stop offset="100%" stop-color="#b8a99a"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#chuskooGrad)"/>
+  <rect x="6" y="6" width="108" height="108" rx="26" stroke="#faf9f6" stroke-opacity="0.32" stroke-width="2"/>
+  <path d="M81 37.5C74.8 31.3 66.2 27.8 56.8 27.8C38.1 27.8 24 41.9 24 60C24 78.1 38.1 92.2 56.8 92.2C66.5 92.2 75 88.6 81.2 82.2" stroke="#faf9f6" stroke-width="13.5" stroke-linecap="round"/>
+  <path d="M55 61L64.5 70.5L88.5 46.5" stroke="#faf9f6" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="88.5" cy="46.5" r="4.5" fill="#faf9f6"/>
+</svg>

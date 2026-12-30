@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance • Smart Feed</title>
+    <title>Chuskoo • Attendance Tracker</title>
+    <link rel="icon" type="image/svg+xml" href="/static/chuskoo-icon.svg">
+    <link rel="manifest" href="/static/manifest.json">
     {%- if show_ads %}
     <meta name="google-adsense-account" content="ca-pub-9236610331494664">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664" crossorigin="anonymous"></script>
@@ -121,8 +123,38 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 34px;
+            overflow: hidden;
             animation: pulse 1.6s ease-in-out infinite;
+        }
+
+        .loading-logo-ring img {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Chuskoo Fixed Background Watermark */
+        .chuskoo-bg-layer {
+            position: fixed;
+            inset: 0;
+            padding-left: var(--sidebar-width);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .chuskoo-bg-layer img {
+            width: min(68vw, 380px);
+            height: auto;
+            opacity: 0.06;
+            user-select: none;
+        }
+
+        html[data-theme="dark"] .chuskoo-bg-layer img {
+            opacity: 0.075;
         }
 
         @keyframes pulse {
@@ -196,8 +228,14 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 18px;
+            overflow: hidden;
             flex-shrink: 0;
+        }
+
+        .ig-brand-emblem img {
+            width: 100%;
+            height: 100%;
+            display: block;
         }
 
         .ig-brand-text {
@@ -265,6 +303,8 @@
 
         /* Main Workspace Stage */
         .ig-shell {
+            position: relative;
+            z-index: 1;
             margin-left: var(--sidebar-width);
             padding: 24px 24px 48px;
             display: flex;
@@ -1130,6 +1170,9 @@
                 margin-left: 0;
                 padding: 10px 0 82px;
             }
+            .chuskoo-bg-layer {
+                padding-left: 0;
+            }
             .ig-workspace {
                 gap: 10px;
             }
@@ -1208,12 +1251,16 @@
     </style>
 </head>
 <body>
-    <a href="#mainModernContent" class="skip-link">Skip to Attendance Feed</a>
+    <div class="chuskoo-bg-layer" aria-hidden="true">
+        <img src="/static/chuskoo-bg.svg" alt="">
+    </div>
+
+    <a href="#mainModernContent" class="skip-link">Skip to Chuskoo Feed</a>
 
     <!-- Loading Screen -->
     <div class="loading-screen" id="loadingScreen">
-        <div class="loading-logo-ring" aria-hidden="true">📊</div>
-        <div class="loading-text">Loading Your Attendance Feed</div>
+        <div class="loading-logo-ring" aria-hidden="true"><img src="/static/chuskoo-icon.svg" alt="Chuskoo icon"></div>
+        <div class="loading-text">Loading Chuskoo Feed</div>
         <div class="loading-bar">
             <div class="loading-bar-fill"></div>
         </div>
@@ -1223,8 +1270,8 @@
     <aside class="ig-sidebar" aria-label="Primary Navigation">
         <div>
             <button type="button" class="ig-brand" onclick="switchPortalTab('home')">
-                <div class="ig-brand-emblem" aria-hidden="true">📊</div>
-                <span class="ig-brand-text">Attendance</span>
+                <div class="ig-brand-emblem" aria-hidden="true"><img src="/static/chuskoo-icon.svg" alt="Chuskoo icon"></div>
+                <span class="ig-brand-text">Chuskoo</span>
             </button>
 
             <nav class="ig-nav-list">
@@ -1270,7 +1317,8 @@
     <!-- Mobile Sticky Top Bar -->
     <header class="ig-mobile-topbar">
         <div class="ig-mobile-top-left">
-            <span>📊 Attendance</span>
+            <img src="/static/chuskoo-icon.svg" alt="Chuskoo" style="width: 24px; height: 24px; border-radius: 7px; display: block;">
+            <span>Chuskoo</span>
             <span id="igMobileStudentBadge" style="font-size: 11px; font-weight: 600; color: var(--text-secondary);"></span>
         </div>
         <div class="ig-mobile-top-actions">
