@@ -3,20 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance Optimizer • Smart Dashboard</title>
+    <title>Attendance • Smart Feed</title>
     {%- if show_ads %}
     <meta name="google-adsense-account" content="ca-pub-9236610331494664">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664" crossorigin="anonymous"></script>
     {%- endif %}
-    
-    <!-- Fonts -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Chart.js for beautiful charts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
-    
+
     <style>
         * {
             margin: 0;
@@ -26,780 +23,41 @@
         }
 
         :root {
-            /* Vibrant Modern Theme */
-            --bg-primary: #0a0b0d;
-            --bg-secondary: #12141a;
-            --bg-tertiary: #1a1d26;
-            --bg-card: #1e2230;
-            
-            /* Gradient Colors */
-            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-            --gradient-4: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
-            --gradient-5: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
-            
-            /* Status Colors */
-            --color-success: #10b981;
+            --bg-primary: #000000;
+            --bg-secondary: #121212;
+            --bg-tertiary: #1c1e21;
+            --bg-card: #121212;
+            --border-color: #262626;
+            --border-strong: #363636;
+            --text-primary: #f5f5f5;
+            --text-secondary: #a8a8a8;
+            --text-muted: #737373;
+            --ig-blue: #0095f6;
+            --ig-blue-hover: #1877f2;
+            --ig-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+            --color-success: #00ba7c;
             --color-warning: #f59e0b;
-            --color-danger: #ef4444;
-            --color-info: #3b82f6;
-            
-            /* Text */
-            --text-primary: #ffffff;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
-            
-            /* Borders */
-            --border-color: rgba(255, 255, 255, 0.1);
-            
-            /* Shadows */
-            --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
-            --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
-            --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
-            --shadow-glow: 0 0 20px rgba(102, 126, 234, 0.4);
+            --color-danger: #ed4956;
+            --color-info: #0095f6;
+            --sidebar-width: 244px;
+            --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.55);
+            --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.75);
         }
 
-        body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        /* Animated Background */
-        .background {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            overflow: hidden;
-        }
-
-        .background-gradient {
-            position: absolute;
-            width: 200%;
-            height: 200%;
-            background: radial-gradient(circle at 20% 50%, rgba(102, 126, 234, 0.1) 0%, transparent 50%),
-                        radial-gradient(circle at 80% 80%, rgba(240, 147, 251, 0.1) 0%, transparent 50%),
-                        radial-gradient(circle at 40% 20%, rgba(67, 233, 123, 0.1) 0%, transparent 50%);
-            animation: gradient-shift 20s ease infinite;
-        }
-
-        @keyframes gradient-shift {
-            0%, 100% { transform: translate(0, 0); }
-            50% { transform: translate(-50px, -50px); }
-        }
-
-        .grid-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-            background-size: 50px 50px;
-        }
-
-        /* Loading Screen */
-        .loading-screen {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: var(--bg-primary);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 10000;
-            transition: opacity 0.5s, visibility 0.5s;
-        }
-
-        .loading-screen.hidden {
-            opacity: 0;
-            visibility: hidden;
-        }
-
-        .loading-logo {
-            font-size: 80px;
-            filter: drop-shadow(0 0 20px rgba(102, 126, 234, 0.6));
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.1); }
-        }
-
-        .loading-text {
-            margin-top: 24px;
-            font-size: 24px;
-            font-weight: 600;
-            background: var(--gradient-1);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .loading-bar {
-            margin-top: 30px;
-            width: 200px;
-            height: 4px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 2px;
-            overflow: hidden;
-        }
-
-        .loading-bar-fill {
-            height: 100%;
-            background: var(--gradient-1);
-            width: 60%;
-            animation: loading 1.5s ease-in-out infinite;
-        }
-
-        @keyframes loading {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(350%); }
-        }
-
-        /* Container */
-        .container {
-            position: relative;
-            z-index: 1;
-            max-width: 1600px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        /* Header */
-        .header {
-            background: rgba(30, 34, 48, 0.8);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            padding: 24px 32px;
-            margin-bottom: 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: var(--shadow-md);
-            position: sticky;
-            top: 20px;
-            z-index: 100;
-        }
-
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .header-icon {
-            font-size: 48px;
-            filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
-        }
-
-        .header-info h1 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 28px;
-            font-weight: 700;
-            background: var(--gradient-1);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 4px;
-        }
-
-        .header-info p {
-            font-size: 14px;
-            color: var(--text-secondary);
-        }
-
-        .header-actions {
-            display: flex;
-            gap: 12px;
-        }
-
-        .btn {
-            padding: 12px 24px;
-            border-radius: 12px;
-            border: none;
-            font-family: 'Inter', sans-serif;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-primary {
-            background: var(--gradient-1);
-            color: white;
-            box-shadow: var(--shadow-sm);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-glow);
-        }
-
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.05);
-            color: var(--text-primary);
-            border: 1px solid var(--border-color);
-        }
-
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        /* Stats Grid */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 20px;
-            margin-bottom: 24px;
-        }
-
-        .stat-card {
-            background: rgba(30, 34, 48, 0.8);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            padding: 24px;
-            box-shadow: var(--shadow-md);
-            transition: all 0.3s;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .stat-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-        }
-
-        .stat-card.success::before { background: var(--color-success); }
-        .stat-card.warning::before { background: var(--color-warning); }
-        .stat-card.danger::before { background: var(--color-danger); }
-        .stat-card.info::before { background: var(--color-info); }
-
-        .stat-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-lg);
-        }
-
-        .stat-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-        }
-
-        .stat-label {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .stat-icon {
-            font-size: 32px;
-            opacity: 0.6;
-        }
-
-        .stat-value {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 48px;
-            font-weight: 700;
-            line-height: 1;
-            margin-bottom: 8px;
-        }
-
-        .stat-sublabel {
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        .stat-progress {
-            margin-top: 16px;
-            height: 8px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .stat-progress-fill {
-            height: 100%;
-            border-radius: 4px;
-            transition: width 1s ease;
-        }
-
-        .stat-progress-fill.success { background: var(--color-success); }
-        .stat-progress-fill.warning { background: var(--color-warning); }
-        .stat-progress-fill.danger { background: var(--color-danger); }
-
-        /* AI Message Banner */
-        .ai-banner {
-            background: rgba(30, 34, 48, 0.8);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            padding: 24px 32px;
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-md);
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        .ai-icon {
-            font-size: 48px;
-            filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
-        }
-
-        .ai-content h3 {
-            font-size: 18px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .ai-message {
-            font-size: 16px;
-            color: var(--text-secondary);
-            line-height: 1.6;
-        }
-
-        /* Main Content Grid */
-        .main-grid {
-            display: grid;
-            grid-template-columns: 2fr 1fr;
-            gap: 24px;
-            margin-bottom: 24px;
-        }
-
-        @media (max-width: 1024px) {
-            .main-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* Section Card */
-        .section-card {
-            background: rgba(30, 34, 48, 0.8);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--border-color);
-            border-radius: 20px;
-            padding: 28px;
-            box-shadow: var(--shadow-md);
-        }
-
-        .section-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 24px;
-        }
-
-        .section-title {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 22px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .section-badge {
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 8px;
-            background: rgba(102, 126, 234, 0.2);
-            color: #667eea;
-        }
-
-        /* Subject List */
-        .subject-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .subject-item {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 20px;
-            transition: all 0.3s;
-            cursor: pointer;
-        }
-
-        .subject-item:hover {
-            background: rgba(255, 255, 255, 0.05);
-            transform: translateX(4px);
-        }
-
-        .subject-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 12px;
-        }
-
-        .subject-name {
-            font-weight: 600;
-            font-size: 15px;
-        }
-
-        .subject-code {
-            font-size: 12px;
-            color: var(--text-muted);
-            margin-top: 4px;
-        }
-
-        .subject-percentage {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 28px;
-            font-weight: 700;
-        }
-
-        .subject-stats {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            margin-top: 12px;
-            font-size: 13px;
-            color: var(--text-secondary);
-        }
-
-        .subject-progress {
-            margin-top: 12px;
-            height: 6px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .subject-progress-fill {
-            height: 100%;
-            border-radius: 3px;
-            transition: width 1s ease;
-        }
-
-        /* Chart Container */
-        .chart-container {
-            position: relative;
-            height: 300px;
-            margin-top: 20px;
-        }
-
-        /* Today's Classes */
-        .classes-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .class-item {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
-            border-left: 4px solid;
-            border-radius: 12px;
-            padding: 16px;
-            transition: all 0.3s;
-        }
-
-        .class-item.must-attend {
-            border-left-color: var(--color-danger);
-        }
-
-        .class-item.can-bunk {
-            border-left-color: var(--color-success);
-        }
-
-        .class-item.risky {
-            border-left-color: var(--color-warning);
-        }
-
-        .class-time {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 18px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .class-subject {
-            font-size: 14px;
-            color: var(--text-secondary);
-            margin-bottom: 8px;
-        }
-
-        .class-recommendation {
-            display: inline-block;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 6px;
-        }
-
-        .class-recommendation.must-attend {
-            background: rgba(239, 68, 68, 0.2);
-            color: #ef4444;
-        }
-
-        .class-recommendation.can-bunk {
-            background: rgba(16, 185, 129, 0.2);
-            color: #10b981;
-        }
-
-        .class-recommendation.risky {
-            background: rgba(245, 158, 11, 0.2);
-            color: #f59e0b;
-        }
-
-        /* Permissions & Absent Dates Panels */
-        .dates-form {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            margin-bottom: 16px;
-            padding: 14px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-        }
-
-        .dates-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .dates-input {
-            width: 100%;
-            background: rgba(10, 11, 13, 0.8);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 8px 10px;
-            color: var(--text-primary);
-            font-size: 12px;
-            font-family: inherit;
-        }
-
-        .dates-input:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-
-        .dates-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 280px;
-            overflow-y: auto;
-        }
-
-        .date-record-card {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 10px 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 10px;
-        }
-
-        .date-pill {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 700;
-        }
-
-        .date-pill.perm {
-            background: rgba(59, 130, 246, 0.18);
-            color: #60a5fa;
-            border: 1px solid rgba(59, 130, 246, 0.35);
-        }
-
-        .date-pill.absent {
-            background: rgba(239, 68, 68, 0.18);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.35);
-        }
-
-        .date-pill.covered {
-            background: rgba(16, 185, 129, 0.18);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-        }
-
-        .date-pill.present {
-            background: rgba(16, 185, 129, 0.16);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.35);
-        }
-
-        .del-mini-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 13px;
-            padding: 2px 6px;
-        }
-
-        .del-mini-btn:hover {
-            color: var(--color-danger);
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .container {
-                padding: 12px;
-            }
-
-            .header {
-                padding: 16px 20px;
-                flex-direction: column;
-                gap: 16px;
-            }
-
-            .header-left {
-                flex-direction: column;
-                text-align: center;
-            }
-
-            .header-actions {
-                width: 100%;
-            }
-
-            .header-actions .btn {
-                flex: 1;
-            }
-
-            .stats-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .stat-value {
-                font-size: 36px;
-            }
-
-            .ai-banner {
-                flex-direction: column;
-                text-align: center;
-            }
-
-            .section-card {
-                padding: 20px;
-            }
-        }
-
-        /* Animations */
-        .fade-in {
-            animation: fadeIn 0.5s ease-out;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .slide-in-left {
-            animation: slideInLeft 0.5s ease-out;
-        }
-
-        @keyframes slideInLeft {
-            from {
-                opacity: 0;
-                transform: translateX(-30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-
-        /* Scroll Animations */
-        [data-animate] {
-            opacity: 0;
-            transform: translateY(30px);
-            transition: all 0.6s ease-out;
-        }
-
-        [data-animate].visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        /* High-Contrast Daylight / Light Theme */
         html[data-theme="light"] {
-            --bg-primary: #f1f5f9;
+            --bg-primary: #fafafa;
             --bg-secondary: #ffffff;
-            --bg-tertiary: #e2e8f0;
+            --bg-tertiary: #f3f4f6;
             --bg-card: #ffffff;
-            --text-primary: #0f172a;
-            --text-secondary: #334155;
-            --text-muted: #475569;
-            --border-color: rgba(15, 23, 42, 0.14);
-            --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
-            --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.1);
-            --shadow-lg: 0 8px 32px rgba(15, 23, 42, 0.14);
+            --border-color: #dbdbdb;
+            --border-strong: #c7c7c7;
+            --text-primary: #262626;
+            --text-secondary: #525252;
+            --text-muted: #737373;
+            --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+            --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14);
         }
 
-        html[data-theme="light"] .header,
-        html[data-theme="light"] .stat-card,
-        html[data-theme="light"] .section-card,
-        html[data-theme="light"] .ai-banner,
-        html[data-theme="light"] .easy-nav-strip {
-            background: #ffffff;
-            border-color: rgba(15, 23, 42, 0.14);
-        }
-
-        html[data-theme="light"] .subject-item,
-        html[data-theme="light"] .class-item,
-        html[data-theme="light"] .date-record-card {
-            background: #f8fafc;
-            border-color: rgba(15, 23, 42, 0.14);
-        }
-
-        html[data-theme="light"] .dates-input,
-        html[data-theme="light"] .subject-search-input {
-            background: #ffffff;
-            color: #0f172a;
-            border-color: rgba(15, 23, 42, 0.25);
-        }
-
-        html[data-theme="light"] .btn-secondary {
-            background: #f8fafc;
-            color: #0f172a;
-            border-color: rgba(15, 23, 42, 0.22);
-        }
-
-        /* Larger Text Mode */
         html[data-text-size="large"] {
             font-size: 18px;
         }
@@ -809,12 +67,23 @@
             line-height: 1.55;
         }
 
-        /* Keyboard & Screen Reader Accessibility */
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
         .skip-link {
             position: absolute;
-            top: -50px;
+            top: -60px;
             left: 16px;
-            background: #2563eb;
+            background: var(--ig-blue);
             color: #ffffff;
             padding: 10px 16px;
             border-radius: 10px;
@@ -828,73 +97,538 @@
         }
 
         button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible {
-            outline: 3px solid #60a5fa !important;
+            outline: 2px solid var(--ig-blue) !important;
             outline-offset: 2px;
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.01ms !important;
-                transition-duration: 0.01ms !important;
-            }
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            transition: opacity 0.35s, visibility 0.35s;
         }
 
-        .easy-nav-strip {
+        .loading-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loading-logo-ring {
+            width: 72px;
+            height: 72px;
+            border-radius: 22px;
+            background: var(--ig-gradient);
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-            background: rgba(30, 34, 48, 0.72);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 10px 16px;
-            margin-bottom: 20px;
+            justify-content: center;
+            font-size: 36px;
+            animation: pulse 1.6s ease-in-out infinite;
         }
 
-        .easy-nav-links, .a11y-controls {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
         }
 
-        .easy-nav-pill, .a11y-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 9px 14px;
-            min-height: 40px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid var(--border-color);
+        .loading-text {
+            margin-top: 16px;
+            font-size: 16px;
+            font-weight: 700;
             color: var(--text-primary);
-            font-size: 13px;
-            font-weight: 600;
+        }
+
+        .loading-bar {
+            margin-top: 18px;
+            width: 180px;
+            height: 4px;
+            background: var(--border-color);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .loading-bar-fill {
+            height: 100%;
+            background: var(--ig-gradient);
+            width: 55%;
+            animation: loadingSlide 1.2s ease-in-out infinite;
+        }
+
+        @keyframes loadingSlide {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(300%); }
+        }
+
+        /* Instagram Left Navigation Sidebar (Desktop >= 768px) */
+        .ig-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: var(--sidebar-width);
+            background: var(--bg-primary);
+            border-right: 1px solid var(--border-color);
+            padding: 24px 12px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 200;
+        }
+
+        .ig-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px 22px;
+            text-decoration: none;
+            color: var(--text-primary);
+        }
+
+        .ig-brand-emblem {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--ig-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .ig-brand-text {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .ig-nav-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .ig-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 500;
             text-decoration: none;
             cursor: pointer;
+            transition: background 0.15s;
+            text-align: left;
         }
 
-        .a11y-btn.active {
-            background: rgba(59, 130, 246, 0.24);
-            border-color: #60a5fa;
+        .ig-nav-item:hover {
+            background: var(--bg-tertiary);
         }
 
+        .ig-nav-item.active {
+            font-weight: 700;
+            background: var(--bg-secondary);
+        }
+
+        .ig-nav-icon {
+            font-size: 21px;
+            width: 26px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .ig-sidebar-bottom {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 12px;
+        }
+
+        /* Mobile Top Header Bar (< 768px) */
+        .ig-mobile-topbar {
+            display: none;
+        }
+
+        .ig-mobile-substrip {
+            display: none;
+        }
+
+        /* Main Workspace Stage */
+        .ig-shell {
+            margin-left: var(--sidebar-width);
+            padding: 24px 20px 48px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .ig-workspace {
+            width: 100%;
+            max-width: 1000px;
+            display: grid;
+            grid-template-columns: minmax(0, 630px) 330px;
+            gap: 32px;
+            align-items: start;
+        }
+
+        .ig-feed-col {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            min-width: 0;
+        }
+
+        .ig-right-col {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: sticky;
+            top: 20px;
+        }
+
+        /* Demo Banner */
         .demo-mode-banner {
             display: none;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 12px;
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(59, 130, 246, 0.16));
-            border: 1px solid rgba(16, 185, 129, 0.45);
-            border-radius: 16px;
-            padding: 12px 18px;
-            margin-bottom: 18px;
-            color: var(--text-primary);
+            gap: 10px;
+            background: rgba(0, 149, 246, 0.12);
+            border: 1px solid rgba(0, 149, 246, 0.35);
+            border-radius: 12px;
+            padding: 12px 14px;
             font-size: 13px;
+            color: var(--text-primary);
         }
 
+        /* Buttons & Chips */
+        .btn {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, opacity 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: var(--ig-blue);
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: var(--ig-blue-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--border-strong);
+        }
+
+        .a11y-btn {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .a11y-btn.active {
+            border-color: var(--ig-blue);
+            color: var(--ig-blue);
+        }
+
+        /* Instagram Stories Tray */
+        .ig-stories-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 12px;
+            overflow: hidden;
+        }
+
+        .ig-stories-tray {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .ig-stories-tray::-webkit-scrollbar {
+            display: none;
+        }
+
+        .ig-story-btn {
+            flex: 0 0 auto;
+            width: 72px;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .ig-story-ring {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            padding: 2.5px;
+            background: var(--ig-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s;
+        }
+
+        .ig-story-btn:hover .ig-story-ring {
+            transform: scale(1.04);
+        }
+
+        .ig-story-ring.safe {
+            background: linear-gradient(45deg, #00ba7c, #0095f6);
+        }
+
+        .ig-story-ring.danger {
+            background: linear-gradient(45deg, #ed4956, #f59e0b);
+        }
+
+        .ig-story-ring.muted {
+            background: var(--border-strong);
+        }
+
+        .ig-story-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 2.5px solid var(--bg-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .ig-story-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+
+        /* Instagram Post Cards */
+        .ig-post-card,
+        .section-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 18px;
+        }
+
+        .ig-post-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 16px;
+        }
+
+        .ig-user-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .ig-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            padding: 2px;
+            background: var(--ig-gradient);
+            flex-shrink: 0;
+        }
+
+        .ig-avatar-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            border: 2px solid var(--bg-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+
+        .ig-username {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ig-submeta {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Instagram Profile Metrics Row */
+        .ig-metrics-strip {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .ig-metric-box {
+            padding: 10px 6px;
+            border-radius: 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+        }
+
+        .ig-metric-box.clickable {
+            cursor: pointer;
+        }
+
+        .ig-metric-box.clickable:hover {
+            border-color: var(--border-strong);
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 3px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .stat-sublabel {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .stat-progress {
+            height: 7px;
+            background: var(--bg-tertiary);
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 10px 0 12px;
+        }
+
+        .stat-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.8s ease;
+        }
+
+        .stat-progress-fill.success { background: var(--color-success); }
+        .stat-progress-fill.warning { background: var(--color-warning); }
+        .stat-progress-fill.danger { background: var(--color-danger); }
+
+        .stat-card.success .stat-value { color: var(--color-success); }
+        .stat-card.info .stat-value { color: var(--ig-blue); }
+        .stat-card.warning .stat-value { color: var(--color-warning); }
+        .stat-card.danger .stat-value { color: var(--color-danger); }
+
+        /* AI Caption Strip */
+        .ai-banner {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 12px;
+            border-radius: 10px;
+            background: var(--bg-tertiary);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .ai-banner strong {
+            color: var(--text-primary);
+            margin-right: 4px;
+        }
+
+        .ai-message {
+            color: var(--text-secondary);
+        }
+
+        /* Section Headings */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .section-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(0, 149, 246, 0.16);
+            color: var(--ig-blue);
+        }
+
+        /* Search & Story Filter Pills */
         .subject-search-bar {
             display: flex;
             flex-wrap: wrap;
@@ -905,22 +639,28 @@
 
         .subject-search-input {
             flex: 1;
-            min-width: 200px;
-            min-height: 42px;
+            min-width: 180px;
+            min-height: 38px;
             padding: 8px 12px;
-            border-radius: 10px;
+            border-radius: 8px;
             border: 1px solid var(--border-color);
-            background: rgba(10, 11, 13, 0.75);
+            background: var(--bg-tertiary);
             color: var(--text-primary);
             font-size: 13px;
+            font-family: inherit;
+        }
+
+        .subject-search-input:focus {
+            outline: none;
+            border-color: var(--border-strong);
         }
 
         .filter-pill-btn {
-            min-height: 40px;
-            padding: 7px 12px;
-            border-radius: 10px;
+            min-height: 36px;
+            padding: 6px 12px;
+            border-radius: 8px;
             border: 1px solid var(--border-color);
-            background: rgba(255, 255, 255, 0.05);
+            background: var(--bg-tertiary);
             color: var(--text-secondary);
             font-size: 12px;
             font-weight: 600;
@@ -928,18 +668,337 @@
         }
 
         .filter-pill-btn.active {
-            background: #3b82f6;
-            border-color: #3b82f6;
-            color: #ffffff;
+            background: var(--text-primary);
+            border-color: var(--text-primary);
+            color: var(--bg-primary);
         }
 
+        /* Subject Feed Cards */
+        .subject-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .subject-item {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        html[data-theme="light"] .subject-item {
+            background: #ffffff;
+        }
+
+        .subject-item:hover {
+            border-color: var(--border-strong);
+        }
+
+        .subject-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .subject-name {
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+
+        .subject-code {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .subject-percentage {
+            font-size: 20px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .subject-stats {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .subject-progress {
+            margin-top: 10px;
+            height: 5px;
+            background: var(--bg-tertiary);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .subject-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.8s ease;
+        }
+
+        /* Chart */
+        .chart-container {
+            position: relative;
+            height: 260px;
+        }
+
+        /* Right Column: Schedule & Date Cards */
+        .ig-account-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 6px 2px 10px;
+        }
+
+        .ig-text-link {
+            background: transparent;
+            border: none;
+            color: var(--ig-blue);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 4px 6px;
+        }
+
+        .ig-text-link:hover {
+            color: var(--text-primary);
+        }
+
+        .classes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .class-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-left: 3px solid var(--ig-blue);
+            border-radius: 10px;
+            padding: 11px 12px;
+        }
+
+        .class-item.must-attend { border-left-color: var(--color-danger); }
+        .class-item.can-bunk { border-left-color: var(--color-success); }
+        .class-item.risky { border-left-color: var(--color-warning); }
+
+        .class-time {
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .class-subject {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .class-recommendation {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        .class-recommendation.must-attend { background: rgba(237, 73, 86, 0.16); color: #ff6b78; }
+        .class-recommendation.can-bunk { background: rgba(0, 186, 124, 0.16); color: var(--color-success); }
+        .class-recommendation.risky { background: rgba(245, 158, 11, 0.16); color: var(--color-warning); }
+
+        .dates-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .dates-input {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 10px;
+            color: var(--text-primary);
+            font-size: 12px;
+            font-family: inherit;
+        }
+
+        .dates-input:focus {
+            outline: none;
+            border-color: var(--border-strong);
+        }
+
+        .dates-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .date-record-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .date-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .date-pill.perm { background: rgba(0, 149, 246, 0.16); color: #60a5fa; border: 1px solid rgba(0, 149, 246, 0.35); }
+        .date-pill.absent { background: rgba(237, 73, 86, 0.16); color: #ff6b78; border: 1px solid rgba(237, 73, 86, 0.35); }
+        .date-pill.covered { background: rgba(0, 186, 124, 0.16); color: var(--color-success); border: 1px solid rgba(0, 186, 124, 0.35); }
+        .date-pill.present { background: rgba(0, 186, 124, 0.16); color: var(--color-success); border: 1px solid rgba(0, 186, 124, 0.35); }
+
+        /* Mobile Bottom Tab Bar (Hidden on >= 768px) */
         .mobile-bottom-nav {
             display: none;
         }
 
-        @media (max-width: 768px) {
-            body {
-                padding-bottom: 76px;
+        /* Slim Icon Rail on Medium Desktop / Tablet (768px - 1263px) */
+        @media (max-width: 1263px) and (min-width: 768px) {
+            :root {
+                --sidebar-width: 76px;
+            }
+            .ig-brand-text,
+            .ig-nav-label {
+                display: none;
+            }
+            .ig-brand {
+                justify-content: center;
+                padding: 8px 0 22px;
+            }
+            .ig-nav-item {
+                justify-content: center;
+                padding: 12px 0;
+            }
+        }
+
+        /* Single-Column Balanced Feed below 1024px */
+        @media (max-width: 1024px) {
+            .ig-workspace {
+                grid-template-columns: minmax(0, 630px);
+                justify-content: center;
+                gap: 18px;
+            }
+            .ig-right-col {
+                position: static;
+            }
+            .ig-account-card {
+                display: none;
+            }
+        }
+
+        /* Authentic Instagram Phone Layout (< 768px) */
+        @media (max-width: 767px) {
+            .ig-sidebar {
+                display: none;
+            }
+            .ig-mobile-topbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                position: sticky;
+                top: 0;
+                z-index: 400;
+                height: 56px;
+                padding: 0 14px;
+                background: var(--bg-primary);
+                border-bottom: 1px solid var(--border-color);
+            }
+            .ig-mobile-top-left {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                font-size: 18px;
+                font-weight: 800;
+            }
+            .ig-mobile-top-actions {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .ig-icon-btn {
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                border: 1px solid var(--border-color);
+                background: var(--bg-secondary);
+                color: var(--text-primary);
+                font-size: 15px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                text-decoration: none;
+            }
+            .ig-mobile-substrip {
+                display: flex;
+                gap: 8px;
+                overflow-x: auto;
+                padding: 8px 12px;
+                background: var(--bg-primary);
+                border-bottom: 1px solid var(--border-color);
+                scrollbar-width: none;
+            }
+            .ig-mobile-substrip::-webkit-scrollbar {
+                display: none;
+            }
+            .ig-chip-link {
+                flex: 0 0 auto;
+                padding: 6px 12px;
+                border-radius: 999px;
+                background: var(--bg-secondary);
+                border: 1px solid var(--border-color);
+                color: var(--text-primary);
+                font-size: 12px;
+                font-weight: 600;
+                text-decoration: none;
+                cursor: pointer;
+            }
+            .ig-shell {
+                margin-left: 0;
+                padding: 10px 0 82px;
+            }
+            .ig-workspace {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .ig-stories-card,
+            .ig-post-card,
+            .section-card {
+                border-left: none;
+                border-right: none;
+                border-radius: 0;
+                padding: 14px;
+            }
+            .demo-mode-banner {
+                margin: 0 10px;
+            }
+            .ig-metrics-strip {
+                grid-template-columns: repeat(2, 1fr);
             }
             .mobile-bottom-nav {
                 display: flex;
@@ -947,13 +1006,13 @@
                 bottom: 0;
                 left: 0;
                 right: 0;
-                height: 64px;
-                background: var(--bg-secondary);
+                height: 60px;
+                background: var(--bg-primary);
                 border-top: 1px solid var(--border-color);
                 z-index: 950;
                 justify-content: space-around;
                 align-items: center;
-                padding: 4px;
+                padding: 4px 2px;
             }
             .mobile-nav-item {
                 flex: 1;
@@ -963,247 +1022,333 @@
                 justify-content: center;
                 gap: 2px;
                 min-height: 48px;
-                background: transparent;
-                border: none;
                 color: var(--text-secondary);
-                font-size: 11px;
+                font-size: 10px;
                 font-weight: 600;
                 text-decoration: none;
-                cursor: pointer;
+            }
+            .mobile-nav-item.active {
+                color: var(--text-primary);
+                font-weight: 800;
             }
             .mobile-nav-item span:first-child {
-                font-size: 18px;
+                font-size: 19px;
                 line-height: 1;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+            html {
+                scroll-behavior: auto;
             }
         }
     </style>
 </head>
 <body>
-    <!-- Animated Background -->
-    <div class="background">
-        <div class="background-gradient"></div>
-        <div class="grid-overlay"></div>
-    </div>
+    <a href="#mainModernContent" class="skip-link">Skip to Attendance Feed</a>
 
     <!-- Loading Screen -->
     <div class="loading-screen" id="loadingScreen">
-        <div class="loading-logo">📊</div>
-        <div class="loading-text">Loading Your Dashboard</div>
+        <div class="loading-logo-ring" aria-hidden="true">📊</div>
+        <div class="loading-text">Loading Your Attendance Feed</div>
         <div class="loading-bar">
             <div class="loading-bar-fill"></div>
         </div>
     </div>
 
-    <!-- Main Container -->
-    <a href="#mainModernContent" class="skip-link">Skip to Attendance Dashboard</a>
-    <main id="mainModernContent" class="container">
-        <!-- Demo Mode Banner -->
-        <div class="demo-mode-banner" id="modernDemoBanner" role="status">
-            <div>
-                <strong>🧪 Demo Mode Active:</strong> Exploring with sample MITS student data, permission dates & faculty-marked present/absent records.
-            </div>
-            <button type="button" class="a11y-btn" onclick="switchModernToGemsLogin()" style="background: #2563eb; color: #fff; border-color: #2563eb;">🔐 Sign in with Real GEMS ID</button>
+    <!-- Desktop Instagram Left Sidebar -->
+    <aside class="ig-sidebar" aria-label="Primary Navigation">
+        <div>
+            <a href="#overallCard" class="ig-brand">
+                <div class="ig-brand-emblem" aria-hidden="true">📊</div>
+                <span class="ig-brand-text">Attendance</span>
+            </a>
+
+            <nav class="ig-nav-list">
+                <a href="#overallCard" class="ig-nav-item active" data-nav="overallCard" onclick="setActiveNav('overallCard')">
+                    <span class="ig-nav-icon">🏠</span>
+                    <span class="ig-nav-label">Home</span>
+                </a>
+                <a href="#modernSubjectsCard" class="ig-nav-item" data-nav="modernSubjectsCard" onclick="setActiveNav('modernSubjectsCard')">
+                    <span class="ig-nav-icon">📚</span>
+                    <span class="ig-nav-label">Subjects</span>
+                </a>
+                <a href="#modernScheduleCard" class="ig-nav-item" data-nav="modernScheduleCard" onclick="setActiveNav('modernScheduleCard')">
+                    <span class="ig-nav-icon">⏰</span>
+                    <span class="ig-nav-label">Today</span>
+                </a>
+                <a href="#permissionsModuleCard" class="ig-nav-item" data-nav="permissionsModuleCard" onclick="setActiveNav('permissionsModuleCard')">
+                    <span class="ig-nav-icon">🛡️</span>
+                    <span class="ig-nav-label">Permissions</span>
+                </a>
+                <a href="#absentsModuleCard" class="ig-nav-item" data-nav="absentsModuleCard" onclick="setActiveNav('absentsModuleCard')">
+                    <span class="ig-nav-icon">📅</span>
+                    <span class="ig-nav-label">Subject Dates</span>
+                </a>
+                <a href="/tracker" class="ig-nav-item">
+                    <span class="ig-nav-icon">🧮</span>
+                    <span class="ig-nav-label">Calculator</span>
+                </a>
+                <a href="/dashboard/teacher" class="ig-nav-item">
+                    <span class="ig-nav-icon">👨‍🏫</span>
+                    <span class="ig-nav-label">Faculty Entry</span>
+                </a>
+                <a href="/hub" class="ig-nav-item">
+                    <span class="ig-nav-icon">🧭</span>
+                    <span class="ig-nav-label">Tools Hub</span>
+                </a>
+            </nav>
         </div>
 
-        <!-- Header -->
-        <div class="header" data-animate>
-            <div class="header-left">
-                <div class="header-icon">📊</div>
-                <div class="header-info">
-                    <h1>Attendance Optimizer</h1>
-                    <p id="studentName">Loading...</p>
-                </div>
-            </div>
-            <div class="header-actions">
-                <button class="btn btn-secondary" onclick="window.location.href='/tracker'" aria-label="Open Quick Attendance Tracker">
-                    🧮 Tracker
-                </button>
-                <button class="btn btn-secondary" onclick="window.location.href='/hub'" aria-label="Open All Tools Hub">
-                    🧭 Hub
-                </button>
-                <button class="btn btn-secondary" onclick="refreshData()" aria-label="Refresh attendance data">
-                    🔄 Refresh
-                </button>
-                <button class="btn btn-primary" onclick="exportData()" aria-label="Export CSV attendance report">
-                    📥 Export
-                </button>
-                <button class="btn btn-secondary" onclick="logout()" aria-label="Logout or switch account">
-                    🚪 Logout
-                </button>
-            </div>
+        <div class="ig-sidebar-bottom">
+            <button type="button" class="ig-nav-item" onclick="refreshData()" aria-label="Refresh attendance data" title="Refresh live GEMS data">
+                <span class="ig-nav-icon">🔄</span>
+                <span class="ig-nav-label">Refresh</span>
+            </button>
+            <button type="button" class="ig-nav-item" onclick="exportData()" aria-label="Export CSV attendance report" title="Export CSV">
+                <span class="ig-nav-icon">📥</span>
+                <span class="ig-nav-label">Export CSV</span>
+            </button>
+            <button type="button" id="modernThemeToggleBtn" class="ig-nav-item" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme" title="Light / Dark Mode">
+                <span class="ig-nav-icon">☀️</span>
+                <span class="ig-nav-label">Light Mode</span>
+            </button>
+            <button type="button" id="modernTextSizeBtn" class="ig-nav-item" onclick="toggleModernTextSize()" aria-label="Toggle larger text size" title="Larger Text">
+                <span class="ig-nav-icon">🔤</span>
+                <span class="ig-nav-label">Larger Text</span>
+            </button>
+            <button type="button" class="ig-nav-item" onclick="logout()" aria-label="Logout or switch account" title="Log out">
+                <span class="ig-nav-icon">🚪</span>
+                <span class="ig-nav-label">Log out</span>
+            </button>
         </div>
+    </aside>
 
-        <!-- Easy Navigation & Accessibility Toolbar -->
-        <nav class="easy-nav-strip" aria-label="Quick navigation and accessibility controls">
-            <div class="easy-nav-links">
-                <a href="#overallCard" class="easy-nav-pill">🏠 Overview</a>
-                <a href="#modernSubjectsCard" class="easy-nav-pill">📚 Subjects</a>
-                <a href="#modernScheduleCard" class="easy-nav-pill">⏰ Today</a>
-                <a href="#permissionsModuleCard" class="easy-nav-pill">🛡️ Permissions</a>
-                <a href="#absentsModuleCard" class="easy-nav-pill">📅 Subject Dates</a>
-                <a href="/dashboard/teacher" class="easy-nav-pill">👨‍🏫 Faculty Entry</a>
-            </div>
-            <div class="a11y-controls">
-                <button type="button" id="modernThemeToggleBtn" class="a11y-btn" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme">☀️ Light Mode</button>
-                <button type="button" id="modernTextSizeBtn" class="a11y-btn" onclick="toggleModernTextSize()" aria-label="Toggle larger text size">A+ Larger Text</button>
-            </div>
-        </nav>
-
-        <!-- Stats Grid -->
-        <div class="stats-grid" data-animate>
-            <div class="stat-card success" id="overallCard">
-                <div class="stat-header">
-                    <span class="stat-label">Overall Attendance</span>
-                    <span class="stat-icon">📈</span>
-                </div>
-                <div class="stat-value" id="overallPercentage">--</div>
-                <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
-                <div class="stat-progress">
-                    <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
-                </div>
-            </div>
-
-            <div class="stat-card info" id="todayCard">
-                <div class="stat-header">
-                    <span class="stat-label">Today's Classes</span>
-                    <span class="stat-icon">📅</span>
-                </div>
-                <div class="stat-value" id="todayCount">--</div>
-                <div class="stat-sublabel">Classes scheduled</div>
-            </div>
-
-            <div class="stat-card warning" id="lowCard">
-                <div class="stat-header">
-                    <span class="stat-label">Need Attention</span>
-                    <span class="stat-icon">⚠️</span>
-                </div>
-                <div class="stat-value" id="lowCount">--</div>
-                <div class="stat-sublabel">Subjects below 75%</div>
-            </div>
-
-            <div class="stat-card info" id="permStatCard" style="cursor: pointer;" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
-                <div class="stat-header">
-                    <span class="stat-label">Permissions Logged</span>
-                    <span class="stat-icon">🛡️</span>
-                </div>
-                <div class="stat-value" id="permCountStat">0</div>
-                <div class="stat-sublabel">Permission dates tracked</div>
-            </div>
+    <!-- Mobile Sticky Top Bar -->
+    <header class="ig-mobile-topbar">
+        <div class="ig-mobile-top-left">
+            <span>📊 Attendance</span>
+            <span id="igMobileStudentBadge" style="font-size: 11px; font-weight: 600; color: var(--text-secondary);"></span>
         </div>
-
-        <!-- AI Message Banner -->
-        <div class="ai-banner" data-animate id="aiBanner">
-            <div class="ai-icon">🤖</div>
-            <div class="ai-content">
-                <h3>AI Bunk Advisor</h3>
-                <div class="ai-message" id="aiMessage">Analyzing your attendance...</div>
-            </div>
+        <div class="ig-mobile-top-actions">
+            <button type="button" class="ig-icon-btn" onclick="refreshData()" aria-label="Refresh attendance" title="Refresh">🔄</button>
+            <button type="button" id="igMobileThemeBtn" class="ig-icon-btn" onclick="toggleModernTheme()" aria-label="Toggle theme" title="Light / Dark Mode">☀️</button>
+            <button type="button" class="ig-icon-btn" onclick="exportData()" aria-label="Export CSV" title="Export">📥</button>
+            <button type="button" class="ig-icon-btn" onclick="logout()" aria-label="Logout" title="Logout">🚪</button>
         </div>
+    </header>
 
-        <!-- Main Content Grid -->
-        <div class="main-grid">
-            <!-- Left Column: Subjects & Chart -->
-            <div>
-                <!-- Subjects Section -->
-                <div class="section-card fade-in" data-animate id="modernSubjectsCard">
-                    <div class="section-header">
-                        <div class="section-title">
-                            📚 My Subjects <span style="font-size: 12px; font-weight: 500; color: var(--text-muted);">(Click any card for Dates)</span>
-                            <span class="section-badge" id="subjectCount">0 subjects</span>
+    <!-- Mobile Quick Tools Strip -->
+    <div class="ig-mobile-substrip" aria-label="Quick tools">
+        <a href="/tracker" class="ig-chip-link">🧮 Calculator</a>
+        <a href="/dashboard/teacher" class="ig-chip-link">👨‍🏫 Faculty Entry</a>
+        <a href="/hub" class="ig-chip-link">🧭 Tools Hub</a>
+        <button type="button" class="ig-chip-link" onclick="toggleModernTextSize()">🔤 Text Size</button>
+    </div>
+
+    <!-- Main Instagram Shell -->
+    <main id="mainModernContent" class="ig-shell">
+        <div class="ig-workspace">
+            <!-- Center Instagram Feed -->
+            <div class="ig-feed-col">
+                <div class="demo-mode-banner" id="modernDemoBanner" role="status">
+                    <div>
+                        <strong>🧪 Demo Mode Active:</strong> Sample MITS student data, permissions &amp; dates.
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="switchModernToGemsLogin()">🔐 GEMS Login</button>
+                </div>
+
+                <!-- Instagram Stories Ring Strip (Subjects + Overview Shortcuts) -->
+                <section class="ig-stories-card" aria-label="Quick Subject Stories">
+                    <div class="ig-stories-tray" id="igStoriesTray">
+                        <button type="button" class="ig-story-btn" onclick="document.getElementById('overallCard').scrollIntoView({behavior:'smooth'})">
+                            <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">--%</div></div>
+                            <span class="ig-story-label">Overall</span>
+                        </button>
+                        <button type="button" class="ig-story-btn" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
+                            <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">0</div></div>
+                            <span class="ig-story-label">Today</span>
+                        </button>
+                        <button type="button" class="ig-story-btn" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
+                            <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryPermVal">0</div></div>
+                            <span class="ig-story-label">Perms</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Overall Attendance Post Card -->
+                <article class="ig-post-card stat-card success" id="overallCard">
+                    <div class="ig-post-header">
+                        <div class="ig-user-row">
+                            <div class="ig-avatar"><div class="ig-avatar-inner" id="igFeedAvatar">ST</div></div>
+                            <div style="min-width: 0;">
+                                <div class="ig-username" id="studentName">Loading...</div>
+                                <div class="ig-submeta" id="igFeedUsn">MITS GEMS Overview</div>
+                            </div>
+                        </div>
+                        <span class="section-badge" id="igOverallBadge">Live</span>
+                    </div>
+
+                    <div class="ig-metrics-strip">
+                        <div class="ig-metric-box">
+                            <div class="stat-value" id="overallPercentage">--</div>
+                            <div class="stat-label">Overall</div>
+                            <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
+                        </div>
+                        <div class="ig-metric-box info clickable" id="todayCard" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
+                            <div class="stat-value" id="todayCount">--</div>
+                            <div class="stat-label">Today</div>
+                            <div class="stat-sublabel">Scheduled</div>
+                        </div>
+                        <div class="ig-metric-box warning clickable" id="lowCard" onclick="setModernSubjectFilter('low', document.querySelector('#modernSubjectsCard .filter-pill-btn:nth-child(3)')); document.getElementById('modernSubjectsCard').scrollIntoView({behavior:'smooth'});">
+                            <div class="stat-value" id="lowCount">--</div>
+                            <div class="stat-label">Below 75%</div>
+                            <div class="stat-sublabel">Alert</div>
+                        </div>
+                        <div class="ig-metric-box info clickable" id="permStatCard" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
+                            <div class="stat-value" id="permCountStat">0</div>
+                            <div class="stat-label">Permissions</div>
+                            <div class="stat-sublabel">Tracked</div>
                         </div>
                     </div>
+
+                    <div class="stat-progress">
+                        <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
+                    </div>
+
+                    <div class="ai-banner" id="aiBanner">
+                        <span style="font-size: 20px; line-height: 1;">🤖</span>
+                        <div>
+                            <strong>AI Advisor</strong>
+                            <span class="ai-message" id="aiMessage">Analyzing your attendance...</span>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Subjects Feed Post -->
+                <section class="ig-post-card" id="modernSubjectsCard">
+                    <div class="section-header">
+                        <div class="section-title">
+                            📚 My Subjects
+                            <span class="section-badge" id="subjectCount">0 subjects</span>
+                        </div>
+                        <span style="font-size: 11px; color: var(--text-secondary);">Tap for dates</span>
+                    </div>
                     <div class="subject-search-bar">
-                        <input type="search" id="modernSubjectSearch" class="subject-search-input" placeholder="🔍 Search subject name or code..." oninput="filterModernSubjects()" aria-label="Search subjects by name or code">
+                        <input type="search" id="modernSubjectSearch" class="subject-search-input" placeholder="🔍 Search subject or code..." oninput="filterModernSubjects()" aria-label="Search subjects by name or code">
                         <button type="button" class="filter-pill-btn active" onclick="setModernSubjectFilter('all', this)">All</button>
-                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('low', this)">🚨 Below 75%</button>
+                        <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('low', this)">🚨 &lt;75%</button>
                         <button type="button" class="filter-pill-btn" onclick="setModernSubjectFilter('safe', this)">✅ Safe</button>
                     </div>
                     <div class="subject-list" id="subjectList">
-                        <!-- Subjects will be loaded here -->
+                        <!-- Subjects populated by JS -->
                     </div>
-                </div>
+                </section>
 
-                <!-- Chart Section -->
-                <div class="section-card fade-in" data-animate style="margin-top: 24px;">
+                <!-- Trends Chart Post -->
+                <section class="ig-post-card">
                     <div class="section-header">
                         <div class="section-title">📊 Attendance Trends</div>
                     </div>
                     <div class="chart-container">
                         <canvas id="attendanceChart"></canvas>
                     </div>
-                </div>
+                </section>
             </div>
 
-            <!-- Right Column: Today's Classes, Permissions & Subject Absent Dates -->
-            <div>
+            <!-- Right Rail: Account, Today's Schedule, Permissions & Full Sem Dates -->
+            <aside class="ig-right-col">
+                <div class="ig-account-card">
+                    <div class="ig-user-row">
+                        <div class="ig-avatar"><div class="ig-avatar-inner" id="igRightAvatar">ST</div></div>
+                        <div style="min-width: 0;">
+                            <div class="ig-username" id="igRightName">Student</div>
+                            <div class="ig-submeta" id="igRightUsn">MITS Portal</div>
+                        </div>
+                    </div>
+                    <button type="button" class="ig-text-link" onclick="logout()">Switch</button>
+                </div>
+
                 <!-- Today's Classes -->
-                <div class="section-card fade-in" data-animate id="modernScheduleCard">
+                <section class="section-card" id="modernScheduleCard">
                     <div class="section-header">
                         <div class="section-title">⏰ Today's Schedule</div>
                     </div>
                     <div class="classes-list" id="todayClasses">
-                        <p style="color: var(--text-secondary); text-align: center;">Loading today's classes...</p>
+                        <p style="color: var(--text-secondary); text-align: center; font-size: 13px;">Loading today's classes...</p>
                     </div>
-                </div>
+                </section>
 
-                <!-- Module 1: Permissions with Dates (Synced from GEMS Portal Faculty Entries) -->
-                <div class="section-card fade-in" data-animate id="permissionsModuleCard" style="margin-top: 24px;">
+                <!-- Module 1: GEMS Permission Dates -->
+                <section class="section-card" id="permissionsModuleCard">
                     <div class="section-header">
                         <div class="section-title">🛡️ GEMS Permission Dates</div>
                         <span class="section-badge" id="modernPermBadge">0</span>
                     </div>
-                    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;">
                         <select id="modPermFilterSubject" class="dates-input" style="flex: 1;" onchange="loadModernPermissions()">
                             <option value="ALL">All Subjects</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)" style="padding: 8px 12px; font-size: 12px;">🔄 Refresh</button>
-                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)" style="padding: 8px 12px; font-size: 12px;">🏫 Sync GEMS</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)" style="padding: 7px 10px; font-size: 12px;">🔄</button>
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)" style="padding: 7px 10px; font-size: 12px;">🏫 Sync</button>
                     </div>
-                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                        Automatically shows On-Duty (OD) &amp; Leave permission dates entered by Faculty in GEMS Portal.
+                    <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
+                        On-Duty (OD) &amp; Leave permission dates from GEMS / Faculty.
                     </p>
                     <div class="dates-list" id="modernPermissionsList">
-                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">No GEMS permission dates found yet.</p>
+                        <p style="color: var(--text-muted); font-size: 12px; text-align: center;">No GEMS permission dates found yet.</p>
                     </div>
-                </div>
+                </section>
 
-                <!-- Module 2: Full Semester Subject Absent, Permission & Present Dates -->
-                <div class="section-card fade-in" data-animate id="absentsModuleCard" style="margin-top: 24px;">
+                <!-- Module 2: Full Semester Subject Dates -->
+                <section class="section-card" id="absentsModuleCard">
                     <div class="section-header">
-                        <div class="section-title">📅 Full Semester Subject Dates</div>
+                        <div class="section-title">📅 Subject Dates</div>
                     </div>
-                    <div style="margin-bottom: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+                    <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
                         <select id="modAbsentSubjectFilter" class="dates-input" style="flex: 1;" onchange="loadModernSubjectDates()">
                             <option value="ALL">All Subjects</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()" style="padding: 8px 12px; font-size: 12px;">🔍 Show Dates</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadModernSubjectDates()" style="padding: 7px 10px; font-size: 12px;">🔍 Show</button>
                     </div>
-                    <div class="dates-row" style="margin-bottom: 10px;">
+                    <div class="dates-row" style="margin-bottom: 8px;">
                         <div>
-                            <label for="modScanStart" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:4px;">FROM (SEM START)</label>
+                            <label for="modScanStart" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">FROM</label>
                             <input type="date" id="modScanStart" class="dates-input">
                         </div>
                         <div>
-                            <label for="modScanEnd" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:4px;">TO (TODAY)</label>
+                            <label for="modScanEnd" style="display:block;font-size:10px;color:var(--text-muted);margin-bottom:3px;">TO</label>
                             <input type="date" id="modScanEnd" class="dates-input">
                         </div>
                     </div>
-                    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" id="modSyncBtn" style="flex: 1; justify-content: center; padding: 9px 12px; font-size: 12px;">🔄 Sync Full Semester (180 Days)</button>
+                    <div style="margin-bottom: 10px; display: flex;">
+                        <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" id="modSyncBtn" style="flex: 1; padding: 8px 12px; font-size: 12px;">🔄 Sync Full Semester (180 Days)</button>
                     </div>
-                    <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;"></div>
+                    <div id="modernSubjectDatesSummary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;"></div>
                     <div class="dates-list" id="modernSubjectDatesList">
-                        <p style="color: var(--text-muted); font-size: 13px; text-align: center;">Click any Subject Card or choose a subject above to show Faculty Permission, Absent &amp; Present dates.</p>
+                        <p style="color: var(--text-muted); font-size: 12px; text-align: center;">Tap any Subject Card or Story to view Permission &amp; Absent dates.</p>
                     </div>
-                </div>
-            </div>
+                </section>
+            </aside>
         </div>
-    </div>
+    </main>
 
     <script>
-        // Global variables
         let attendanceData = null;
         let attendanceChart = null;
+
+        function setActiveNav(sectionId) {
+            document.querySelectorAll('.ig-nav-item[data-nav]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-nav') === sectionId);
+            });
+            document.querySelectorAll('.mobile-nav-item[data-nav]').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-nav') === sectionId);
+            });
+        }
 
         function getModernUserId() {
             if (attendanceData?.student?.usn) return attendanceData.student.usn;
@@ -1214,23 +1359,15 @@
             return 'default_student';
         }
 
-        // Initialize on page load
         window.addEventListener('load', async () => {
-            // Apply saved theme & text size
             applyModernAccessibilityPrefs();
-
-            // Load data (Real GEMS or instant Demo Mode / cached login payload)
             try {
                 await loadDashboardData(false);
             } finally {
                 document.getElementById('loadingScreen').classList.add('hidden');
             }
-
-            // Initialize scroll animations
-            initScrollAnimations();
         });
 
-        // Load dashboard data
         async function loadDashboardData(forceNetwork = false) {
             const rawCredentials = localStorage.getItem('gemsCredentials');
             const parsedCreds = rawCredentials ? JSON.parse(rawCredentials) : null;
@@ -1249,7 +1386,6 @@
                     return;
                 }
 
-                // Use cached scrape data from recent login (<5 min) for instant render
                 if (!forceNetwork && parsedCreds.username) {
                     try {
                         const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
@@ -1280,7 +1416,7 @@
                     } catch (e) {}
                     await renderDashboard();
                 } else {
-                    alert('Failed to load attendance data. Switching to Demo Mode or please login again.');
+                    alert('Failed to load attendance data. Please login again.');
                     logout();
                 }
             } catch (error) {
@@ -1289,36 +1425,100 @@
             }
         }
 
-        // Render dashboard
+        function renderIgProfileAndStories() {
+            if (!attendanceData) return;
+            const sName = attendanceData.student?.name || 'Student';
+            const sUsn = attendanceData.student?.usn || getModernUserId();
+            const initials = sName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'ST';
+            const pct = Number(attendanceData.overallAttendance?.percentage || 0);
+
+            const elFeedAv = document.getElementById('igFeedAvatar');
+            const elRightAv = document.getElementById('igRightAvatar');
+            const elRightName = document.getElementById('igRightName');
+            const elRightUsn = document.getElementById('igRightUsn');
+            const elFeedUsn = document.getElementById('igFeedUsn');
+            const elMobileBadge = document.getElementById('igMobileStudentBadge');
+            const elOverallBadge = document.getElementById('igOverallBadge');
+
+            if (elFeedAv) elFeedAv.textContent = initials;
+            if (elRightAv) elRightAv.textContent = initials;
+            if (elRightName) elRightName.textContent = sName;
+            if (elRightUsn) elRightUsn.textContent = sUsn;
+            if (elFeedUsn) elFeedUsn.textContent = sUsn;
+            if (elMobileBadge) elMobileBadge.textContent = sUsn;
+            if (elOverallBadge) {
+                elOverallBadge.textContent = pct >= 75 ? 'Safe 75%+' : 'Alert <75%';
+                elOverallBadge.style.color = pct >= 75 ? 'var(--color-success)' : 'var(--color-danger)';
+                elOverallBadge.style.background = pct >= 75 ? 'rgba(0,186,124,0.16)' : 'rgba(237,73,86,0.16)';
+            }
+
+            const tray = document.getElementById('igStoriesTray');
+            if (!tray) return;
+            const subjects = attendanceData.attendance || [];
+            const subjectStoriesHtml = subjects.map(sub => {
+                const subPct = Math.round(Number(sub.percentage || 0));
+                const ringCls = subPct >= 75 ? 'safe' : 'danger';
+                const safeCode = String(sub.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                const shortLabel = sub.code || sub.subjectName || 'SUB';
+                return `
+                    <button type="button" class="ig-story-btn" onclick="inspectModernSubjectDates('${safeCode}')" title="${sub.subjectName} — tap for dates">
+                        <div class="ig-story-ring ${ringCls}"><div class="ig-story-inner">${subPct}%</div></div>
+                        <span class="ig-story-label">${shortLabel}</span>
+                    </button>
+                `;
+            }).join('');
+
+            tray.innerHTML = `
+                <button type="button" class="ig-story-btn" onclick="document.getElementById('overallCard').scrollIntoView({behavior:'smooth'})">
+                    <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">${pct}%</div></div>
+                    <span class="ig-story-label">Overall</span>
+                </button>
+                <button type="button" class="ig-story-btn" onclick="document.getElementById('modernScheduleCard').scrollIntoView({behavior:'smooth'})">
+                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">${(attendanceData.todaysClasses || []).length}</div></div>
+                    <span class="ig-story-label">Today</span>
+                </button>
+                <button type="button" class="ig-story-btn" onclick="document.getElementById('permissionsModuleCard').scrollIntoView({behavior:'smooth'})">
+                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">${document.getElementById('permCountStat')?.textContent || '0'}</div></div>
+                    <span class="ig-story-label">Perms</span>
+                </button>
+                ${subjectStoriesHtml}
+            `;
+        }
+
         async function renderDashboard() {
             if (!attendanceData) return;
 
-            // Update student name
             document.getElementById('studentName').textContent = attendanceData.student.name;
 
-            // Update stats
             const overall = attendanceData.overallAttendance;
             document.getElementById('overallPercentage').textContent = overall.percentage + '%';
             document.getElementById('overallStats').textContent = `${overall.attended} / ${overall.conducted} classes`;
-            document.getElementById('overallProgress').style.width = overall.percentage + '%';
+            const progEl = document.getElementById('overallProgress');
+            progEl.style.width = overall.percentage + '%';
 
-            // Update overall card status
             const overallCard = document.getElementById('overallCard');
-            overallCard.className = 'stat-card';
-            if (overall.percentage >= 85) overallCard.classList.add('success');
-            else if (overall.percentage >= 75) overallCard.classList.add('info');
-            else if (overall.percentage >= 65) overallCard.classList.add('warning');
-            else overallCard.classList.add('danger');
+            overallCard.className = 'ig-post-card stat-card';
+            progEl.className = 'stat-progress-fill';
+            if (overall.percentage >= 85) {
+                overallCard.classList.add('success');
+                progEl.classList.add('success');
+            } else if (overall.percentage >= 75) {
+                overallCard.classList.add('info');
+                progEl.classList.add('success');
+            } else if (overall.percentage >= 65) {
+                overallCard.classList.add('warning');
+                progEl.classList.add('warning');
+            } else {
+                overallCard.classList.add('danger');
+                progEl.classList.add('danger');
+            }
 
-            // Count subjects needing attention
             const lowSubjects = attendanceData.attendance.filter(s => s.percentage < 75).length;
             document.getElementById('lowCount').textContent = lowSubjects;
 
-            // Update AI message
             const aiMsg = attendanceData.ai_message || 'Looking good! Keep up the attendance! 📚';
             document.getElementById('aiMessage').textContent = aiMsg;
 
-            // Populate subject dropdowns for Permissions & Absent Dates
             const todayIso = new Date().toISOString().split('T')[0];
             const semStartIso = new Date(Date.now() - 180 * 86400000).toISOString().split('T')[0];
             const ms = document.getElementById('modScanStart');
@@ -1327,15 +1527,12 @@
             if (me && !me.value) me.value = todayIso;
 
             populateModernSubjectDropdowns();
-
-            // Paint core dashboard immediately before waiting on secondary network calls
+            renderIgProfileAndStories();
             renderSubjects();
             renderChart();
 
-            // Two-stage GEMS date sync in background (fast recent sync -> full sem backfill if needed)
             autoSyncModernGemsDates(false);
 
-            // Fetch stored permission/subject dates (1 call shared across cards & widgets) and today's schedule in parallel
             await Promise.all([
                 (async () => {
                     await loadModernAllDatesOnce(true);
@@ -1538,17 +1735,19 @@
             const perms = filterModernDatesPayload(allData, subjectFilter).permission_dates || [];
             document.getElementById('permCountStat').textContent = perms.length;
             document.getElementById('modernPermBadge').textContent = perms.length;
+            const storyPermVal = document.getElementById('igStoryPermVal');
+            if (storyPermVal) storyPermVal.textContent = perms.length;
 
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
                 if (isModernGemsSyncing) {
-                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Scanning GEMS portal for On-Duty (OD) / Permission dates...</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 12px; text-align: center;">⏳ Checking GEMS for On-Duty / Permission dates...</p>';
                 } else {
                     const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
                     const note = syncMeta?.start_date
-                        ? `Scanned ${syncMeta.start_date} → ${syncMeta.end_date}: no OD/Leave/Permission tags were marked in GEMS for this selection.`
-                        : 'No permission dates found in GEMS for this selection yet.';
-                    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 13px; text-align: center;">${note}</p>`;
+                        ? `Scanned ${syncMeta.start_date} → ${syncMeta.end_date}: no OD/Leave/Permission tags marked in GEMS.`
+                        : 'No permission dates found in GEMS yet.';
+                    listEl.innerHTML = `<p style="color: var(--text-muted); font-size: 12px; text-align: center;">${note}</p>`;
                 }
                 return;
             }
@@ -1560,7 +1759,7 @@
                         <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${p.all_subjects ? 'All Subjects (Full Day)' : `${p.subject_name} (${p.subject_code})`}</div>
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${p.hours} • ${p.reason}${p.faculty ? ' • 👨‍🏫 ' + p.faculty : ''}</div>
                     </div>
-                    <span style="font-size: 10px; color: #60a5fa; font-weight: 700;">${(p.source || 'faculty').toUpperCase()}</span>
+                    <span style="font-size: 10px; color: var(--ig-blue); font-weight: 700;">${(p.source || 'faculty').toUpperCase()}</span>
                 </div>
             `).join('');
         }
@@ -1574,33 +1773,32 @@
             const listEl = document.getElementById('modernSubjectDatesList');
             const syncMeta = lastGemsSyncStats || allData?.sync_meta || null;
             const rangeMeta = syncMeta && syncMeta.start_date
-                ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Semester Scanned: ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} class days checked${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''})</div>`
+                ? `<div style="margin-top:4px;font-size:11px;color:var(--text-muted);">📅 Scanned: ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} class days${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''})</div>`
                 : '';
 
             const gemsMissed = getModernSubjectMissedCount(subjectCode);
             const datedAbsents = data.absent_count || 0;
             const unlistedMissed = Math.max(0, gemsMissed - datedAbsents);
             const missedInfo = gemsMissed > 0
-                ? ` • 📊 Total Missed in GEMS: <strong>${gemsMissed}</strong>${unlistedMissed > 0 ? ` (${unlistedMissed} without GEMS date tags)` : ''}`
+                ? ` • 📊 Total Missed: <strong>${gemsMissed}</strong>${unlistedMissed > 0 ? ` (${unlistedMissed} undated)` : ''}`
                 : '';
 
             if (isModernGemsSyncing && datedAbsents === 0 && (data.permission_count || 0) === 0) {
-                summaryEl.innerHTML = `⏳ <strong>Scanning full semester dates from GEMS Portal...</strong>${gemsMissed > 0 ? ` (GEMS reports ${gemsMissed} total missed class(es))` : ''}`;
+                summaryEl.innerHTML = `⏳ <strong>Checking dates from GEMS Portal...</strong>${gemsMissed > 0 ? ` (GEMS reports ${gemsMissed} missed class(es))` : ''}`;
             } else {
-                summaryEl.innerHTML = `Showing <strong>${datedAbsents}</strong> dated absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> faculty-present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}`;
+                summaryEl.innerHTML = `<strong>${datedAbsents}</strong> absent, <strong>${data.permission_count || 0}</strong> permission & <strong>${data.present_count || 0}</strong> present date(s)${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}${data.faculty_name ? ` • 👨‍🏫 ${data.faculty_name}` : ''}${missedInfo}.${rangeMeta}`;
             }
 
             const timeline = data.timeline || [];
             if (timeline.length === 0) {
                 if (isModernGemsSyncing) {
-                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 13px; text-align: center;">⏳ Scanning GEMS portal across semester dates... Please wait a few seconds.</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-secondary); font-size: 12px; text-align: center;">⏳ Checking recent GEMS dates...</p>';
                 } else if (gemsMissed > 0) {
-                    listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 13px; text-align: center; padding: 14px; border: 1px dashed rgba(239,68,68,0.35); border-radius: 12px; background: rgba(239,68,68,0.06);">
-                        <strong>${gemsMissed} class(es) missed in GEMS totals</strong>${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, yet MITS GEMS returned <code>status="NC"</code> without historical day tags.<br>
-                        <span style="font-size: 11px; color: var(--text-muted);">Future logins automatically record exact dates whenever GEMS counts update or Faculty logs them in GEMS / Faculty Entry.</span>
+                    listEl.innerHTML = `<div style="color: var(--text-secondary); font-size: 12px; text-align: center; padding: 12px; border: 1px dashed rgba(237,73,86,0.38); border-radius: 10px;">
+                        <strong>${gemsMissed} missed class(es)</strong> in GEMS totals${subjectCode !== 'ALL' ? ` for <code>${subjectCode}</code>` : ''}, without historical day tags in GEMS (<code>NC</code>). Future logins capture dates as totals change.
                     </div>`;
                 } else {
-                    listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center;">No absent or permission dates recorded for this selection (0 missed classes).</p>';
+                    listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 12px; text-align: center;">No absent or permission dates recorded for this selection.</p>';
                 }
                 return;
             }
@@ -1614,7 +1812,7 @@
                     <div>
                         <span class="date-pill ${pillClass}">${pillLabel}</span>
                         <strong style="font-size: 12px; margin-left: 6px;">${item.date_range || item.date}</strong>
-                        ${item.has_permission ? '<span class="date-pill covered" style="margin-left:6px;">Covered by Permission</span>' : ''}
+                        ${item.has_permission ? '<span class="date-pill covered" style="margin-left:6px;">Covered</span>' : ''}
                         <div style="font-size: 13px; font-weight: 600; margin-top: 4px;">${item.subject_name || item.subject_code}</div>
                         <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${item.detail || ''}${item.time ? ' • ' + item.time : ''}${facultyMeta}</div>
                     </div>
@@ -1636,7 +1834,6 @@
             await refreshModernAllSubjectBadges(false);
 
             try {
-                // Lightweight recent 3-day check on load (avoids flooding MITS/Render with 180-day scans on mass logins; manual button scans full 180 days)
                 await syncModernGemsDates(true, 3, 'auto', false);
             } finally {
                 isModernGemsSyncing = false;
@@ -1697,12 +1894,12 @@
                     }
                     return data;
                 } else {
-                    if (summaryEl && !silent) summaryEl.innerHTML = `⚠️ <span style="color:#f87171;">${data.error || 'GEMS sync failed'}</span>`;
+                    if (summaryEl && !silent) summaryEl.innerHTML = `⚠️ <span style="color:var(--color-danger);">${data.error || 'GEMS sync failed'}</span>`;
                     if (!silent) alert(data.error || 'Sync failed');
                     return null;
                 }
             } catch (e) {
-                if (summaryEl && !silent) summaryEl.innerHTML = '⚠️ <span style="color:#f87171;">Network error during GEMS date scan. Click Sync Full Semester to retry.</span>';
+                if (summaryEl && !silent) summaryEl.innerHTML = '⚠️ <span style="color:var(--color-danger);">Network error during GEMS date scan. Click Sync Full Semester to retry.</span>';
                 if (!silent) console.error('GEMS sync failed:', e);
                 return null;
             } finally {
@@ -1728,13 +1925,13 @@
                     const prC = presents.filter(x => (x.subject_code || '').trim().toUpperCase() === code).length;
                     const missed = getModernSubjectMissedCount(code);
                     if (isModernGemsSyncing && aC === 0 && pC === 0) {
-                        badge.textContent = missed > 0 ? `⏳ Syncing dates (${missed} missed)...` : '⏳ Syncing GEMS dates...';
+                        badge.textContent = missed > 0 ? `⏳ Checking (${missed} missed)...` : '⏳ Checking recent dates...';
                     } else if (aC > 0) {
-                        badge.textContent = `📅 ${aC} Absent${missed > aC ? ` (${missed} total missed)` : ''} • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                        badge.textContent = `📅 ${aC} Absent${missed > aC ? ` (${missed} missed)` : ''} • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
                     } else if (missed > 0) {
-                        badge.textContent = `📕 ${missed} Missed in GEMS (0 dated) • ${pC} Perm`;
+                        badge.textContent = `📕 ${missed} Missed in GEMS • ${pC} Perm`;
                     } else {
-                        badge.textContent = `✅ 0 Absent (100%) • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
+                        badge.textContent = `✅ 0 Absent • ${pC} Perm${prC ? ` • ${prC} Present` : ''}`;
                     }
                 });
             } catch (e) {}
@@ -1763,8 +1960,8 @@
             const pcBtn = document.getElementById('modModalTabPastBtn');
             if (tlPane) tlPane.style.display = tabName === 'timeline' ? 'flex' : 'none';
             if (pcPane) pcPane.style.display = tabName === 'past_classes' ? 'block' : 'none';
-            if (tlBtn) tlBtn.style.background = tabName === 'timeline' ? 'rgba(59,130,246,0.28)' : 'transparent';
-            if (pcBtn) pcBtn.style.background = tabName === 'past_classes' ? 'rgba(59,130,246,0.28)' : 'transparent';
+            if (tlBtn) tlBtn.style.background = tabName === 'timeline' ? 'rgba(0,149,246,0.22)' : 'transparent';
+            if (pcBtn) pcBtn.style.background = tabName === 'past_classes' ? 'rgba(0,149,246,0.22)' : 'transparent';
             if (tabName === 'past_classes') {
                 const modal = document.getElementById('modernSubjectDatesModal');
                 const code = modal?.getAttribute('data-active-code') || 'ALL';
@@ -1791,7 +1988,7 @@
 
                 if (metaEl) {
                     metaEl.innerHTML = (data.has_timetable || data.has_past_schedule)
-                        ? `GEMS Total Missed: <strong>${missedTotal}</strong> • Stored Absent Dates: <strong>${datedAbs}</strong> • Remaining to Tag: <strong>${remaining}</strong> (${data.total_slots} scheduled classes)`
+                        ? `GEMS Total Missed: <strong>${missedTotal}</strong> • Stored Absent Dates: <strong>${datedAbs}</strong> • Remaining: <strong>${remaining}</strong> (${data.total_slots} scheduled classes)`
                         : 'No stored GEMS weekly timetable yet. Refresh or Sync Full Semester first to load your class schedule.';
                 }
 
@@ -1814,7 +2011,7 @@
                             ? '<span class="date-pill perm">PERMISSION</span>'
                             : sl.status === 'present'
                                 ? '<span class="date-pill present">PRESENT</span>'
-                                : '<span style="font-size:10px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.06);color:var(--text-muted);">UNMARKED</span>';
+                                : '<span style="font-size:10px;padding:2px 8px;border-radius:6px;background:var(--bg-secondary);border:1px solid var(--border-color);color:var(--text-muted);">UNMARKED</span>';
                     return `
                         <div class="date-record-card" style="flex-wrap:wrap;gap:8px;">
                             <div style="flex:1;min-width:200px;">
@@ -1825,16 +2022,16 @@
                                 <div style="font-size:11px;color:var(--text-muted);">${sl.faculty ? '👨‍🏫 ' + sl.faculty + ' • ' : ''}${sl.reason || (sl.schedule_source === 'gems_day' ? 'GEMS Daily Class' : 'Weekly Timetable')}</div>
                             </div>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                                <button type="button" onclick="markModernPastClassSlot('absent', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.16);color:#fca5a5;font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
-                                <button type="button" onclick="markModernPastClassSlot('permission', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.16);color:#93c5fd;font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
-                                <button type="button" onclick="markModernPastClassSlot('present', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#6ee7b7;font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
+                                <button type="button" onclick="markModernPastClassSlot('absent', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(237,73,86,0.45);background:rgba(237,73,86,0.16);color:#ff6b78;font-size:11px;font-weight:700;cursor:pointer;">📕 Absent</button>
+                                <button type="button" onclick="markModernPastClassSlot('permission', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(0,149,246,0.45);background:rgba(0,149,246,0.16);color:#60a5fa;font-size:11px;font-weight:700;cursor:pointer;">🛡️ Permission</button>
+                                <button type="button" onclick="markModernPastClassSlot('present', ${idx})" style="padding:5px 9px;border-radius:8px;border:1px solid rgba(0,186,124,0.45);background:rgba(0,186,124,0.16);color:var(--color-success);font-size:11px;font-weight:700;cursor:pointer;">✅ Present</button>
                                 ${sl.status !== 'unmarked' ? `<button type="button" onclick="markModernPastClassSlot('clear', ${idx})" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border-color);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;">✕</button>` : ''}
                             </div>
                         </div>
                     `;
                 }).join('');
             } catch (e) {
-                listEl.innerHTML = '<p style="text-align:center;color:#f87171;padding:16px;">Could not load past scheduled classes.</p>';
+                listEl.innerHTML = '<p style="text-align:center;color:var(--color-danger);padding:16px;">Could not load past scheduled classes.</p>';
             }
         }
 
@@ -1949,8 +2146,8 @@
             if (statsEl) {
                 statsEl.innerHTML = `
                     <span class="date-pill absent">📕 Dated Absent: ${datedAbsents}</span>
-                    ${missedTotal > 0 ? `<span class="date-pill absent" style="background:rgba(248,113,113,0.12);border-color:rgba(248,113,113,0.4);">📊 Total Missed in GEMS: ${missedTotal}</span>` : ''}
-                    ${unlistedMissed > 0 ? `<span class="date-pill" style="background:rgba(245,158,11,0.14);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);">🔍 Unlisted Date Tags: ${unlistedMissed}</span>` : ''}
+                    ${missedTotal > 0 ? `<span class="date-pill absent">📊 Total Missed in GEMS: ${missedTotal}</span>` : ''}
+                    ${unlistedMissed > 0 ? `<span class="date-pill" style="background:rgba(245,158,11,0.16);color:var(--color-warning);border:1px solid rgba(245,158,11,0.35);">🔍 Unlisted Date Tags: ${unlistedMissed}</span>` : ''}
                     <span class="date-pill perm">🛡️ Permission: ${data.permission_count || 0}</span>
                     <span class="date-pill covered">🛡️ Covered: ${data.covered_absent_count || 0}</span>
                     <span class="date-pill present">✅ Present: ${data.present_count || 0}</span>
@@ -1964,7 +2161,7 @@
                     ? `<br><small>Synced ${syncMeta.start_date} → ${syncMeta.end_date} (${syncMeta.scanned_days || 0} days; ${syncMeta.days_with_faculty_marks || 0} with faculty P/A/OD marks${syncMeta.api_note ? ' • ' + syncMeta.api_note : ''}).</small>`
                     : '<br><small>Click "Re-Scan Full Semester (180 Days)" to fetch semester dates from GEMS.</small>';
                 const missedMsg = missedTotal > 0
-                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), without historical date tags in GEMS.${diag}<br><button type="button" onclick="switchModernModalTab('past_classes')" style="margin-top:10px;padding:8px 14px;border-radius:10px;border:1px solid rgba(59,130,246,0.45);background:rgba(59,130,246,0.18);color:#93c5fd;font-size:12px;font-weight:700;cursor:pointer;">🗓️ View Past Class Schedule</button>`
+                    ? `<strong>${missedTotal} missed class(es)</strong> recorded in GEMS totals (${subj ? `${subj.attended}/${subj.conducted}` : 'less than 100%'}), without historical date tags in GEMS.${diag}<br><button type="button" onclick="switchModernModalTab('past_classes')" class="btn btn-primary" style="margin-top:10px;">🗓️ View Past Class Schedule</button>`
                     : `No absent, permission, or faculty-present dates found for ${code} yet.${diag}`;
                 bodyEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;border:1px dashed var(--border-color);border-radius:12px;">${missedMsg}</div>`;
                 return;
@@ -1987,11 +2184,10 @@
             }).join('');
         }
 
-        // Render subjects list
         function renderSubjects() {
             const subjectList = document.getElementById('subjectList');
             const subjects = attendanceData.attendance || [];
-            
+
             document.getElementById('subjectCount').textContent = `${subjects.length} subjects`;
 
             if (subjects.length === 0) {
@@ -1999,19 +2195,19 @@
                 const studentLabel = attendanceData.student?.name ? `${attendanceData.student.name} (${attendanceData.student.usn || ''})` : 'your account';
                 const note = diag.note || 'MITS GEMS portal returned 0 active subjects for the current semester (this normally happens between semesters before new courses are uploaded on mitsims.in).';
                 subjectList.innerHTML = `
-                    <div style="padding: 20px; border-radius: 14px; border: 1px dashed rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); text-align: center;">
+                    <div style="padding: 20px; border-radius: 12px; border: 1px dashed rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); text-align: center;">
                         <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">ℹ️ Connected to GEMS as ${studentLabel} — 0 Active Subjects Found</div>
                         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">${note}</p>
                         <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 14px;">Checked Mobile GEMS API (${diag.mobile_subject_count ?? 0} subjects) &amp; Web Portal (${diag.web_fallback_count ?? 0} subjects).</div>
                         <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-primary" onclick="refreshData()" style="padding: 8px 14px; font-size: 12px;">🔄 Retry Live GEMS Fetch</button>
-                            <button type="button" class="btn btn-secondary" onclick="inspectModernSubjectDates('ALL')" style="padding: 8px 14px; font-size: 12px;">🗓️ View Saved Dates &amp; History</button>
+                            <button type="button" class="btn btn-primary" onclick="refreshData()">🔄 Retry Live GEMS Fetch</button>
+                            <button type="button" class="btn btn-secondary" onclick="inspectModernSubjectDates('ALL')">🗓️ View Saved Dates &amp; History</button>
                         </div>
                     </div>
                 `;
                 return;
             }
-            
+
             subjectList.innerHTML = subjects.map(subject => {
                 const percentage = subject.percentage;
                 let statusClass = 'success';
@@ -2022,28 +2218,28 @@
                 const safeCode = String(subject.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
                 return `
-                    <div class="subject-item" data-code="${subject.code}" data-name="${(subject.subjectName || '').toLowerCase()}" data-pct="${percentage}" tabindex="0" role="button" aria-label="View permission, absent, and present dates for ${subject.subjectName}" style="cursor: pointer;" onclick="inspectModernSubjectDates('${safeCode}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectModernSubjectDates('${safeCode}');}" title="Click to view Permission, Absent & Faculty Present dates">
+                    <div class="subject-item" data-code="${subject.code}" data-name="${(subject.subjectName || '').toLowerCase()}" data-pct="${percentage}" tabindex="0" role="button" aria-label="View permission, absent, and present dates for ${subject.subjectName}" onclick="inspectModernSubjectDates('${safeCode}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();inspectModernSubjectDates('${safeCode}');}" title="Tap to view Permission, Absent & Faculty Present dates">
                         <div class="subject-header">
-                            <div>
+                            <div style="min-width: 0;">
                                 <div class="subject-name">${subject.subjectName}</div>
                                 <div class="subject-code">${subject.code}</div>
                             </div>
                             <div class="subject-percentage" style="color: var(--color-${statusClass})">${percentage}%</div>
                         </div>
+                        <div class="subject-progress">
+                            <div class="subject-progress-fill ${statusClass}" style="width: ${Math.min(100, percentage)}%; background: var(--color-${statusClass})"></div>
+                        </div>
                         <div class="subject-stats">
                             <span>📊 ${subject.attended}/${subject.conducted}</span>
                             <span>•</span>
-                            <span>✅ Can skip: ${safeBunks}</span>
+                            <span>✅ Skip: ${safeBunks}</span>
                             <span>•</span>
-                            <span style="color: #f87171;">❌ Missed: ${Math.max(0, subject.conducted - subject.attended)}</span>
-                        </div>
-                        <div class="subject-progress">
-                            <div class="subject-progress-fill ${statusClass}" style="width: ${percentage}%; background: var(--color-${statusClass})"></div>
+                            <span style="color: var(--color-danger);">❌ Missed: ${Math.max(0, subject.conducted - subject.attended)}</span>
                         </div>
                         <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span class="mod-subject-dates-count" style="font-size: 11px; color: var(--text-secondary);">📅 Click to inspect dates</span>
-                            <button type="button" onclick="event.stopPropagation(); inspectModernSubjectDates('${safeCode}')" style="background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.35); color: #93c5fd; padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer;">
-                                📅 View Permission, Absent & Present Dates
+                            <span class="mod-subject-dates-count" style="font-size: 11px; color: var(--text-secondary);">📅 Tap for dates</span>
+                            <button type="button" onclick="event.stopPropagation(); inspectModernSubjectDates('${safeCode}')" style="background: transparent; border: none; color: var(--ig-blue); font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px;">
+                                View Dates →
                             </button>
                         </div>
                     </div>
@@ -2051,18 +2247,23 @@
             }).join('');
         }
 
-        // Render chart
         function renderChart() {
-            const ctx = document.getElementById('attendanceChart').getContext('2d');
-            
-            const subjects = attendanceData.attendance.slice(0, 8); // Top 8 subjects
+            const canvas = document.getElementById('attendanceChart');
+            if (!canvas || !attendanceData) return;
+            const ctx = canvas.getContext('2d');
+
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            const tickColor = isLight ? '#525252' : '#a8a8a8';
+            const gridColor = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
+
+            const subjects = (attendanceData.attendance || []).slice(0, 8);
             const labels = subjects.map(s => s.code);
             const percentages = subjects.map(s => s.percentage);
             const colors = percentages.map(p => {
-                if (p >= 85) return 'rgba(16, 185, 129, 0.8)';
-                if (p >= 75) return 'rgba(59, 130, 246, 0.8)';
-                if (p >= 65) return 'rgba(245, 158, 11, 0.8)';
-                return 'rgba(239, 68, 68, 0.8)';
+                if (p >= 85) return 'rgba(0, 186, 124, 0.85)';
+                if (p >= 75) return 'rgba(0, 149, 246, 0.85)';
+                if (p >= 65) return 'rgba(245, 158, 11, 0.85)';
+                return 'rgba(237, 73, 86, 0.85)';
             });
 
             if (attendanceChart) {
@@ -2078,7 +2279,7 @@
                         data: percentages,
                         backgroundColor: colors,
                         borderColor: colors,
-                        borderWidth: 2,
+                        borderWidth: 1,
                         borderRadius: 8
                     }]
                 },
@@ -2086,35 +2287,24 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: {
-                            display: false
-                        }
+                        legend: { display: false }
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
                             max: 100,
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.05)'
-                            },
-                            ticks: {
-                                color: '#94a3b8'
-                            }
+                            grid: { color: gridColor },
+                            ticks: { color: tickColor }
                         },
                         x: {
-                            grid: {
-                                display: false
-                            },
-                            ticks: {
-                                color: '#94a3b8'
-                            }
+                            grid: { display: false },
+                            ticks: { color: tickColor }
                         }
                     }
                 }
             });
         }
 
-        // Fetch today's classes
         async function fetchTodayClasses() {
             try {
                 const response = await fetch('/api/today-bunk-advisor', {
@@ -2135,23 +2325,25 @@
             }
         }
 
-        // Render today's classes
         function renderTodayClasses(data) {
             const todayClasses = document.getElementById('todayClasses');
             const todayCount = document.getElementById('todayCount');
-            
+            const storyTodayVal = document.getElementById('igStoryTodayVal');
+
             if (!data.success || data.classes.length === 0) {
-                todayClasses.innerHTML = '<p style="color: var(--text-secondary); text-align: center;">No classes today! 🎉</p>';
+                todayClasses.innerHTML = '<p style="color: var(--text-secondary); text-align: center; font-size: 13px;">No classes today! 🎉</p>';
                 todayCount.textContent = '0';
+                if (storyTodayVal) storyTodayVal.textContent = '0';
                 return;
             }
 
             todayCount.textContent = data.classes.length;
+            if (storyTodayVal) storyTodayVal.textContent = data.classes.length;
 
             todayClasses.innerHTML = data.classes.map(cls => {
                 const rec = cls.recommendation || 'unknown';
                 const safeClsCode = String(cls.code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                const clickAttr = safeClsCode ? `onclick="inspectModernSubjectDates('${safeClsCode}')" style="cursor: pointer;" title="Click to inspect permission & absent dates"` : '';
+                const clickAttr = safeClsCode ? `onclick="inspectModernSubjectDates('${safeClsCode}')" style="cursor: pointer;" title="Tap to inspect permission & absent dates"` : '';
                 return `
                     <div class="class-item ${rec}" ${clickAttr}>
                         <div class="class-time">${cls.time}</div>
@@ -2164,22 +2356,6 @@
             }).join('');
         }
 
-        // Scroll animations
-        function initScrollAnimations() {
-            const elements = document.querySelectorAll('[data-animate]');
-            
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('visible');
-                    }
-                });
-            }, { threshold: 0.1 });
-
-            elements.forEach(el => observer.observe(el));
-        }
-
-        // Refresh data
         async function refreshData() {
             document.getElementById('loadingScreen').classList.remove('hidden');
             hasAutoSyncedModernGems = false;
@@ -2190,44 +2366,38 @@
             }
         }
 
-        // Export data
         function exportData() {
             if (!attendanceData) {
                 alert('No data to export. Please refresh first!');
                 return;
             }
 
-            // Create CSV content
             let csvContent = "Attendance Report\n\n";
             csvContent += `Student: ${attendanceData.student.name}\n`;
             csvContent += `Student ID: ${attendanceData.student.usn}\n`;
             csvContent += `Generated: ${new Date().toLocaleString()}\n\n`;
-            
             csvContent += `Overall Attendance: ${attendanceData.overallAttendance.percentage}%\n`;
             csvContent += `Total Classes: ${attendanceData.overallAttendance.attended}/${attendanceData.overallAttendance.conducted}\n\n`;
-            
             csvContent += "Subject-wise Attendance\n";
             csvContent += "Subject,Code,Attended,Conducted,Percentage,Safe Bunks\n";
-            
+
             attendanceData.attendance.forEach(subject => {
                 const safeBunks = subject.safe_bunks || 0;
                 csvContent += `"${subject.subjectName}",${subject.code},${subject.attended},${subject.conducted},${subject.percentage}%,${safeBunks}\n`;
             });
 
-            // Create download link
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);
-            
+
             link.setAttribute('href', url);
             link.setAttribute('download', `attendance_${new Date().toISOString().split('T')[0]}.csv`);
             link.style.visibility = 'hidden';
-            
+
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            
-            // Also show option to share
+
             if (navigator.share) {
                 navigator.share({
                     title: 'My Attendance Report',
@@ -2237,7 +2407,6 @@
             }
         }
 
-        // Logout
         function logout() {
             localStorage.removeItem('gemsCredentials');
             sessionStorage.removeItem('cachedGemsData');
@@ -2260,12 +2429,20 @@
 
             const themeBtn = document.getElementById('modernThemeToggleBtn');
             if (themeBtn) {
-                themeBtn.textContent = savedTheme === 'light' ? '🌙 Dark Mode' : '☀️ Light Mode';
+                themeBtn.innerHTML = savedTheme === 'light'
+                    ? '<span class="ig-nav-icon">🌙</span><span class="ig-nav-label">Dark Mode</span>'
+                    : '<span class="ig-nav-icon">☀️</span><span class="ig-nav-label">Light Mode</span>';
                 themeBtn.classList.toggle('active', savedTheme === 'light');
+            }
+            const mobileThemeBtn = document.getElementById('igMobileThemeBtn');
+            if (mobileThemeBtn) {
+                mobileThemeBtn.textContent = savedTheme === 'light' ? '🌙' : '☀️';
             }
             const textBtn = document.getElementById('modernTextSizeBtn');
             if (textBtn) {
-                textBtn.textContent = savedText === 'large' ? 'A Normal Text' : 'A+ Larger Text';
+                textBtn.innerHTML = savedText === 'large'
+                    ? '<span class="ig-nav-icon">🔠</span><span class="ig-nav-label">Normal Text</span>'
+                    : '<span class="ig-nav-icon">🔤</span><span class="ig-nav-label">Larger Text</span>';
                 textBtn.classList.toggle('active', savedText === 'large');
             }
         }
@@ -2274,6 +2451,7 @@
             const cur = document.documentElement.getAttribute('data-theme') || 'dark';
             localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
             applyModernAccessibilityPrefs();
+            if (attendanceData) renderChart();
         }
 
         function toggleModernTextSize() {
@@ -2317,22 +2495,22 @@
     </script>
 
     <!-- Full Semester Subject Dates Modal -->
-    <div id="modernSubjectDatesModal" class="hidden" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target===this) closeModernSubjectDatesModal()">
-        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 22px; width: 100%; max-width: 760px; max-height: 88vh; overflow-y: auto; padding: 24px; box-shadow: var(--shadow-lg);">
+    <div id="modernSubjectDatesModal" class="hidden" style="display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px;" onclick="if(event.target===this) closeModernSubjectDatesModal()">
+        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 16px; width: 100%; max-width: 740px; max-height: 88vh; overflow-y: auto; padding: 22px; box-shadow: var(--shadow-lg);">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px;">
                 <div>
-                    <h3 id="modModalSubjTitle" style="font-size: 20px; font-weight: 800; color: var(--text-primary);">Subject Dates</h3>
+                    <h3 id="modModalSubjTitle" style="font-size: 18px; font-weight: 800; color: var(--text-primary);">Subject Dates</h3>
                     <p id="modModalSubjMeta" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;"></p>
                 </div>
-                <button type="button" onclick="closeModernSubjectDatesModal()" aria-label="Close modal" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-color); background: rgba(255,255,255,0.08); color: var(--text-primary); font-size: 16px; cursor: pointer;">✕</button>
+                <button type="button" onclick="closeModernSubjectDatesModal()" aria-label="Close modal" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-tertiary); color: var(--text-primary); font-size: 15px; cursor: pointer;">✕</button>
             </div>
             <div id="modModalSubjStats" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;"></div>
             <div style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <div style="display: flex; gap: 6px; background: rgba(255,255,255,0.04); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
-                    <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(59,130,246,0.28); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
+                <div style="display: flex; gap: 6px; background: var(--bg-tertiary); padding: 4px; border-radius: 10px; border: 1px solid var(--border-color);">
+                    <button type="button" id="modModalTabTimelineBtn" onclick="switchModernModalTab('timeline')" style="padding: 6px 12px; border-radius: 7px; border: none; background: rgba(0,149,246,0.22); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer;">📋 Stored Dates</button>
                     <button type="button" id="modModalTabPastBtn" onclick="switchModernModalTab('past_classes')" style="padding: 6px 12px; border-radius: 7px; border: none; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 700; cursor: pointer;">🗓️ Past Class Schedule</button>
                 </div>
-                <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)" style="padding: 8px 14px; font-size: 12px;">🔄 Re-Scan Full Semester (180 Days)</button>
+                <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false, 180)">🔄 Re-Scan Full Semester (180 Days)</button>
             </div>
             <div id="modModalSubjTimeline" style="display: flex; flex-direction: column; gap: 8px;"></div>
             <div id="modModalPastClassesPane" style="display: none;">
@@ -2349,23 +2527,21 @@
                         <option value="Permission">Permission</option>
                     </select>
                     <input type="text" id="modModalPastReason" class="dates-input" placeholder="Optional reason / note (e.g. Fever, Event OD)" style="flex: 1; min-width: 180px;">
-                    <button type="button" onclick="exportModernDatesBackup()" style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.06); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer;">💾 Export</button>
-                    <label style="padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.06); color: var(--text-primary); font-size: 11px; font-weight: 600; cursor: pointer; margin: 0;">📂 Import<input type="file" accept=".json,application/json" style="display:none;" onchange="importModernDatesBackup(this)"></label>
+                    <button type="button" onclick="exportModernDatesBackup()" class="btn btn-secondary" style="font-size: 11px; padding: 7px 10px;">💾 Export</button>
+                    <label class="btn btn-secondary" style="font-size: 11px; padding: 7px 10px; margin: 0;">📂 Import<input type="file" accept=".json,application/json" style="display:none;" onchange="importModernDatesBackup(this)"></label>
                 </div>
                 <div id="modModalPastClassesList" style="display: flex; flex-direction: column; gap: 8px;"></div>
             </div>
         </div>
     </div>
 
-    <!-- Mobile Thumb-Friendly Bottom Navigation -->
-    <nav class="mobile-bottom-nav" aria-label="Mobile quick navigation">
-        <a href="#overallCard" class="mobile-nav-item"><span>🏠</span><span>Home</span></a>
-        <a href="#modernSubjectsCard" class="mobile-nav-item"><span>📚</span><span>Subjects</span></a>
-        <a href="#modernScheduleCard" class="mobile-nav-item"><span>⏰</span><span>Today</span></a>
-        <a href="#permissionsModuleCard" class="mobile-nav-item"><span>🛡️</span><span>Perm</span></a>
-        <a href="#absentsModuleCard" class="mobile-nav-item"><span>📅</span><span>Dates</span></a>
+    <!-- Instagram Mobile Bottom Tab Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+        <a href="#overallCard" class="mobile-nav-item active" data-nav="overallCard" onclick="setActiveNav('overallCard')"><span>🏠</span><span>Home</span></a>
+        <a href="#modernSubjectsCard" class="mobile-nav-item" data-nav="modernSubjectsCard" onclick="setActiveNav('modernSubjectsCard')"><span>📚</span><span>Subjects</span></a>
+        <a href="#modernScheduleCard" class="mobile-nav-item" data-nav="modernScheduleCard" onclick="setActiveNav('modernScheduleCard')"><span>⏰</span><span>Today</span></a>
+        <a href="#permissionsModuleCard" class="mobile-nav-item" data-nav="permissionsModuleCard" onclick="setActiveNav('permissionsModuleCard')"><span>🛡️</span><span>Perm</span></a>
+        <a href="#absentsModuleCard" class="mobile-nav-item" data-nav="absentsModuleCard" onclick="setActiveNav('absentsModuleCard')"><span>📅</span><span>Dates</span></a>
     </nav>
-</main>
 </body>
 </html>
-

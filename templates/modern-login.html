@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login • Attendance Optimizer</title>
-        {%- if show_ads %}
-        <meta name="google-adsense-account" content="ca-pub-9236610331494664">
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664" crossorigin="anonymous"></script>
-        {%- endif %}
+    {%- if show_ads %}
+    <meta name="google-adsense-account" content="ca-pub-9236610331494664">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9236610331494664" crossorigin="anonymous"></script>
+    {%- endif %}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -20,228 +20,263 @@
         }
 
         :root {
-            --bg-primary: #0a0b0d;
-            --bg-secondary: #12141a;
-            --bg-tertiary: #1a1d26;
-            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-            --text-primary: #ffffff;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
-            --border-color: rgba(255, 255, 255, 0.1);
-            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.8);
+            --ig-bg: #000000;
+            --ig-surface: #121212;
+            --ig-elevated: #1c1e21;
+            --ig-input-bg: #121212;
+            --ig-border: #262626;
+            --ig-border-strong: #363636;
+            --ig-text: #f5f5f5;
+            --ig-text-muted: #a8a8a8;
+            --ig-blue: #0095f6;
+            --ig-blue-hover: #1877f2;
+            --ig-green: #00ba7c;
+            --ig-danger: #ed4956;
+            --ig-gradient: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+        }
+
+        html[data-theme="light"] {
+            --ig-bg: #fafafa;
+            --ig-surface: #ffffff;
+            --ig-elevated: #f5f5f5;
+            --ig-input-bg: #fafafa;
+            --ig-border: #dbdbdb;
+            --ig-border-strong: #c7c7c7;
+            --ig-text: #262626;
+            --ig-text-muted: #737373;
         }
 
         body {
-            font-family: 'Inter', sans-serif;
-            background: var(--bg-primary);
-            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--ig-bg);
+            color: var(--ig-text);
             min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+        }
+
+        .top-theme-bar {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 20;
+        }
+
+        .theme-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: var(--ig-surface);
+            border: 1px solid var(--ig-border);
+            color: var(--ig-text);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .theme-pill-btn:hover {
+            border-color: var(--ig-border-strong);
+        }
+
+        /* Instagram Desktop Split Stage */
+        .ig-login-stage {
+            width: 100%;
+            max-width: 860px;
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
-            position: relative;
+            gap: 44px;
         }
 
-        /* Animated Background */
-        .background {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            overflow: hidden;
+        /* Left Phone Mockup (Desktop >= 876px) */
+        .ig-phone-showcase {
+            flex: 0 0 360px;
+            background: var(--ig-surface);
+            border: 2px solid var(--ig-border-strong);
+            border-radius: 40px;
+            padding: 18px 16px 22px;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
         }
 
-        .background-gradient {
-            position: absolute;
-            width: 200%;
-            height: 200%;
-            background: radial-gradient(circle at 30% 40%, rgba(102, 126, 234, 0.15) 0%, transparent 50%),
-                        radial-gradient(circle at 70% 60%, rgba(240, 147, 251, 0.15) 0%, transparent 50%),
-                        radial-gradient(circle at 50% 80%, rgba(67, 233, 123, 0.1) 0%, transparent 50%);
-            animation: gradient-shift 20s ease infinite;
+        .ig-phone-notch {
+            width: 96px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--ig-border-strong);
+            margin: 0 auto 14px;
         }
 
-        @keyframes gradient-shift {
-            0%, 100% { transform: translate(0, 0) rotate(0deg); }
-            50% { transform: translate(-5%, -5%) rotate(5deg); }
+        .ig-preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 4px 12px;
+            border-bottom: 1px solid var(--ig-border);
+            font-size: 14px;
+            font-weight: 700;
         }
 
-        .orbs {
-            position: absolute;
-            width: 100%;
-            height: 100%;
+        .ig-preview-stories {
+            display: flex;
+            gap: 12px;
+            padding: 12px 2px;
+            border-bottom: 1px solid var(--ig-border);
         }
 
-        .orb {
-            position: absolute;
+        .ig-preview-story {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            color: var(--ig-text-muted);
+        }
+
+        .ig-story-ring {
+            width: 52px;
+            height: 52px;
             border-radius: 50%;
-            filter: blur(60px);
-            opacity: 0.4;
-            animation: float 15s ease-in-out infinite;
+            padding: 2.5px;
+            background: var(--ig-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        .orb-1 {
-            width: 400px;
-            height: 400px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            top: 10%;
-            left: 10%;
-            animation-delay: 0s;
-        }
-
-        .orb-2 {
-            width: 300px;
-            height: 300px;
-            background: linear-gradient(135deg, #f093fb, #f5576c);
-            bottom: 10%;
-            right: 10%;
-            animation-delay: 3s;
-        }
-
-        .orb-3 {
-            width: 350px;
-            height: 350px;
-            background: linear-gradient(135deg, #4facfe, #00f2fe);
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            animation-delay: 6s;
-        }
-
-        @keyframes float {
-            0%, 100% {
-                transform: translate(0, 0);
-            }
-            25% {
-                transform: translate(30px, -30px);
-            }
-            50% {
-                transform: translate(-20px, 20px);
-            }
-            75% {
-                transform: translate(20px, 10px);
-            }
-        }
-
-        .grid-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
+        .ig-story-inner {
             width: 100%;
             height: 100%;
-            background-image: 
-                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 50px 50px;
+            border-radius: 50%;
+            background: var(--ig-surface);
+            border: 2px solid var(--ig-surface);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 13px;
+            color: var(--ig-text);
         }
 
-        /* Login Container */
+        .ig-preview-card {
+            margin-top: 12px;
+            background: var(--ig-elevated);
+            border: 1px solid var(--ig-border);
+            border-radius: 16px;
+            padding: 14px;
+        }
+
+        .ig-preview-post-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .ig-preview-pill {
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            background: rgba(0, 186, 124, 0.16);
+            color: var(--ig-green);
+        }
+
+        .ig-preview-bar {
+            height: 7px;
+            border-radius: 999px;
+            background: var(--ig-border);
+            overflow: hidden;
+            margin: 10px 0 8px;
+        }
+
+        .ig-preview-bar > span {
+            display: block;
+            width: 84%;
+            height: 100%;
+            background: var(--ig-gradient);
+            border-radius: 999px;
+        }
+
+        .ig-preview-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--ig-text-muted);
+        }
+
+        /* Right Instagram Auth Column */
         .login-container {
-            position: relative;
-            z-index: 1;
             width: 100%;
-            max-width: 480px;
-            padding: 20px;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
 
-        .login-card {
-            background: rgba(30, 34, 48, 0.8);
-            backdrop-filter: blur(30px);
-            border: 1px solid var(--border-color);
-            border-radius: 24px;
-            padding: 48px 40px;
-            box-shadow: var(--shadow-lg);
-            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        .login-card,
+        .ig-secondary-card {
+            background: var(--ig-surface);
+            border: 1px solid var(--ig-border);
+            border-radius: 14px;
+            padding: 32px 28px 24px;
         }
 
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(40px) scale(0.95);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
+        .ig-secondary-card {
+            padding: 16px 20px;
+            text-align: center;
         }
 
-        /* Logo */
+        /* Brand Header */
         .logo {
             text-align: center;
-            margin-bottom: 40px;
+            margin-bottom: 24px;
         }
 
-        .logo-icon {
-            font-size: 80px;
-            margin-bottom: 20px;
-            filter: drop-shadow(0 0 20px rgba(102, 126, 234, 0.6));
-            animation: pulse 2s ease-in-out infinite;
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
+        .logo-ring {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 14px;
+            border-radius: 20px;
+            background: var(--ig-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            box-shadow: 0 10px 26px rgba(220, 39, 67, 0.28);
         }
 
         .logo-title {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 36px;
-            font-weight: 700;
-            background: var(--gradient-1);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 12px;
-            letter-spacing: -1px;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--ig-text);
+            margin-bottom: 4px;
         }
 
         .logo-subtitle {
-            font-size: 14px;
-            color: var(--text-secondary);
+            font-size: 13px;
+            color: var(--ig-text-muted);
             font-weight: 500;
-            letter-spacing: 2px;
-            text-transform: uppercase;
         }
 
-        /* Feature Pills */
-        .features {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 32px;
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-
-        .feature-pill {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        /* Form */
+        /* Form Inputs */
         .form-group {
-            margin-bottom: 24px;
+            margin-bottom: 12px;
         }
 
         .form-label {
             display: block;
-            font-size: 13px;
+            font-size: 11px;
             font-weight: 600;
-            color: var(--text-secondary);
-            margin-bottom: 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            color: var(--ig-text-muted);
+            margin-bottom: 6px;
         }
 
         .input-wrapper {
@@ -250,66 +285,116 @@
 
         .input-icon {
             position: absolute;
-            left: 16px;
+            left: 12px;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 20px;
-            opacity: 0.5;
+            font-size: 15px;
+            opacity: 0.7;
+            pointer-events: none;
         }
 
         .form-input {
             width: 100%;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 16px 48px 16px 48px;
-            font-family: 'Inter', sans-serif;
-            font-size: 15px;
-            font-weight: 500;
-            color: var(--text-primary);
-            transition: all 0.3s;
-            min-height: 52px;
+            background: var(--ig-input-bg);
+            border: 1px solid var(--ig-border-strong);
+            border-radius: 8px;
+            padding: 12px 42px 12px 38px;
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--ig-text);
+            min-height: 44px;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--ig-text-muted);
+        }
+
+        .form-input::placeholder {
+            color: var(--ig-text-muted);
+            font-size: 13px;
         }
 
         .toggle-pw-btn {
             position: absolute;
-            right: 10px;
+            right: 6px;
             top: 50%;
             transform: translateY(-50%);
             background: transparent;
             border: none;
-            color: var(--text-secondary);
-            font-size: 18px;
+            color: var(--ig-text-muted);
+            font-size: 15px;
             cursor: pointer;
-            padding: 8px;
-            border-radius: 8px;
-            min-width: 40px;
-            min-height: 40px;
+            min-width: 36px;
+            min-height: 36px;
+            border-radius: 6px;
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
         .toggle-pw-btn:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #fff;
+            color: var(--ig-text);
         }
 
         button:focus-visible, a:focus-visible, input:focus-visible {
-            outline: 3px solid #60a5fa;
+            outline: 2px solid var(--ig-blue);
             outline-offset: 2px;
+        }
+
+        /* Instagram Primary Log In Button */
+        .submit-btn {
+            width: 100%;
+            margin-top: 8px;
+            background: var(--ig-blue);
+            border: none;
+            border-radius: 8px;
+            padding: 11px 16px;
+            min-height: 44px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+            transition: background 0.15s, opacity 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .submit-btn:hover {
+            background: var(--ig-blue-hover);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2.5px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         .quick-access-divider {
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin: 22px 0 16px;
-            font-size: 11px;
+            gap: 14px;
+            margin: 18px 0 14px;
+            font-size: 12px;
             font-weight: 700;
+            color: var(--ig-text-muted);
             text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
         }
 
         .quick-access-divider::before,
@@ -317,38 +402,36 @@
             content: '';
             flex: 1;
             height: 1px;
-            background: var(--border-color);
+            background: var(--ig-border);
         }
 
         .demo-btn {
             width: 100%;
-            background: rgba(16, 185, 129, 0.14);
-            border: 1px solid rgba(16, 185, 129, 0.45);
-            border-radius: 14px;
-            padding: 14px 16px;
-            font-size: 14px;
+            background: transparent;
+            border: 1px solid var(--ig-border-strong);
+            border-radius: 8px;
+            padding: 10px 14px;
+            min-height: 42px;
+            font-size: 13px;
             font-weight: 700;
-            color: #6ee7b7;
+            color: var(--ig-blue);
             cursor: pointer;
-            transition: all 0.25s;
-            min-height: 48px;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
+            transition: background 0.15s;
         }
 
         .demo-btn:hover {
-            background: rgba(16, 185, 129, 0.24);
-            color: #fff;
-            transform: translateY(-1px);
+            background: var(--ig-elevated);
         }
 
         .quick-links-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-top: 12px;
+            gap: 8px;
+            margin-top: 10px;
         }
 
         .quick-link-pill {
@@ -356,174 +439,44 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            padding: 11px 12px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            color: var(--text-secondary);
+            padding: 9px 10px;
+            border-radius: 8px;
+            background: var(--ig-elevated);
+            border: 1px solid var(--ig-border);
+            color: var(--ig-text);
             text-decoration: none;
             font-size: 12px;
             font-weight: 600;
-            min-height: 44px;
-            transition: all 0.2s;
+            min-height: 40px;
         }
 
         .quick-link-pill:hover {
-            background: rgba(255, 255, 255, 0.12);
-            color: #fff;
-        }
-
-        .form-input:focus {
-            outline: none;
-            border-color: #667eea;
-            background: rgba(102, 126, 234, 0.1);
-            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
-        }
-
-        .form-input::placeholder {
-            color: var(--text-muted);
-        }
-
-        /* Submit Button */
-        .submit-btn {
-            width: 100%;
-            background: var(--gradient-1);
-            border: none;
-            border-radius: 14px;
-            padding: 18px;
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 16px;
-            font-weight: 700;
-            color: white;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            cursor: pointer;
-            transition: all 0.3s;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .submit-btn::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transition: left 0.5s;
-        }
-
-        .submit-btn:hover::before {
-            left: 100%;
-        }
-
-        .submit-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.5);
-        }
-
-        .submit-btn:active {
-            transform: translateY(0);
-        }
-
-        .submit-btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        /* Loading State */
-        .loading-spinner {
-            display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 3px solid rgba(255, 255, 255, 0.3);
-            border-top-color: white;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
+            border-color: var(--ig-border-strong);
         }
 
         /* Error Message */
         .error-message {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            border-radius: 12px;
-            padding: 14px 18px;
-            margin-bottom: 20px;
-            font-size: 14px;
-            color: #ef4444;
-            font-weight: 600;
+            background: rgba(237, 73, 86, 0.12);
+            border: 1px solid rgba(237, 73, 86, 0.38);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+            font-size: 13px;
+            color: #ff6b78;
+            font-weight: 500;
             display: none;
-            animation: shake 0.4s;
-        }
-
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-10px); }
-            75% { transform: translateX(10px); }
+            white-space: pre-line;
         }
 
         .error-message.show {
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            display: block;
         }
 
-        /* Footer */
-        .login-footer {
-            text-align: center;
-            margin-top: 32px;
-        }
-
-        .disclaimer {
-            font-size: 11px;
-            color: var(--text-muted);
-            line-height: 1.6;
-            margin-bottom: 16px;
-        }
-
-        .version-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            padding: 8px 16px;
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-secondary);
-        }
-
-        /* Responsive */
-        @media (max-width: 640px) {
-            .login-card {
-                padding: 36px 28px;
-            }
-
-            .logo-icon {
-                font-size: 64px;
-            }
-
-            .logo-title {
-                font-size: 28px;
-            }
-
-            .orb {
-                display: none;
-            }
-        }
-
-        /* Success Animation */
+        /* Success Checkmark */
         .success-checkmark {
-            width: 80px;
-            height: 80px;
-            margin: 0 auto 20px;
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 14px;
             display: none;
         }
 
@@ -535,136 +488,210 @@
             stroke-dasharray: 166;
             stroke-dashoffset: 166;
             stroke-width: 3;
-            stroke: #10b981;
+            stroke: var(--ig-green);
             fill: none;
-            animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+            animation: stroke 0.5s cubic-bezier(0.65, 0, 0.45, 1) forwards;
         }
 
         .checkmark-check {
             transform-origin: 50% 50%;
             stroke-dasharray: 48;
             stroke-dashoffset: 48;
-            stroke: #10b981;
+            stroke: var(--ig-green);
             stroke-width: 3;
             fill: none;
-            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.6s forwards;
+            animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.4s forwards;
         }
 
         @keyframes stroke {
-            100% {
-                stroke-dashoffset: 0;
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .login-footer {
+            margin-top: 8px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--ig-text-muted);
+        }
+
+        .login-footer a {
+            color: var(--ig-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        /* Phone Responsive */
+        @media (max-width: 875px) {
+            .ig-phone-showcase {
+                display: none;
+            }
+            body {
+                padding: 16px 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                background: transparent;
+                border: none;
+                padding: 20px 8px;
+            }
+            .ig-secondary-card {
+                border-radius: 12px;
             }
         }
     </style>
 </head>
 <body>
-    <!-- Animated Background -->
-    <div class="background">
-        <div class="background-gradient"></div>
-        <div class="orbs">
-            <div class="orb orb-1"></div>
-            <div class="orb orb-2"></div>
-            <div class="orb orb-3"></div>
-        </div>
-        <div class="grid-overlay"></div>
+    <div class="top-theme-bar">
+        <button type="button" id="loginThemeBtn" class="theme-pill-btn" onclick="toggleLoginTheme()" aria-label="Toggle Light or Dark theme">☀️ Light</button>
     </div>
 
-    <!-- Login Container -->
-    <div class="login-container">
-        <div class="login-card">
-            <!-- Logo -->
-            <div class="logo">
-                <div class="logo-icon">📊</div>
-                <h1 class="logo-title">Attendance Optimizer</h1>
-                <p class="logo-subtitle">Smart Planning System</p>
+    <div class="ig-login-stage">
+        <!-- Instagram-Style Desktop Phone Showcase -->
+        <aside class="ig-phone-showcase" aria-hidden="true">
+            <div class="ig-phone-notch"></div>
+            <div class="ig-preview-header">
+                <span>📊 Attendance</span>
+                <span style="color: var(--ig-blue); font-size: 12px;">Live GEMS</span>
             </div>
-
-            <!-- Features -->
-            <div class="features">
-                <div class="feature-pill">⚡ Lightning Fast</div>
-                <div class="feature-pill">🤖 AI Powered</div>
-                <div class="feature-pill">📱 Mobile Ready</div>
+            <div class="ig-preview-stories">
+                <div class="ig-preview-story">
+                    <div class="ig-story-ring"><div class="ig-story-inner">84%</div></div>
+                    <span>Overall</span>
+                </div>
+                <div class="ig-preview-story">
+                    <div class="ig-story-ring"><div class="ig-story-inner">5</div></div>
+                    <span>Today</span>
+                </div>
+                <div class="ig-preview-story">
+                    <div class="ig-story-ring"><div class="ig-story-inner">📅</div></div>
+                    <span>Dates</span>
+                </div>
+                <div class="ig-preview-story">
+                    <div class="ig-story-ring"><div class="ig-story-inner">🛡️</div></div>
+                    <span>OD/Perm</span>
+                </div>
             </div>
-
-            <!-- Success Animation (hidden by default) -->
-            <div class="success-checkmark" id="successCheckmark">
-                <svg viewBox="0 0 52 52">
-                    <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
-                    <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
-                </svg>
+            <div class="ig-preview-card">
+                <div class="ig-preview-post-head">
+                    <span>Database Systems • 23CST102</span>
+                    <span class="ig-preview-pill">Safe</span>
+                </div>
+                <div style="font-size: 24px; font-weight: 800;">85.0%</div>
+                <div class="ig-preview-bar"><span></span></div>
+                <div class="ig-preview-meta">
+                    <span>Attended: 34/40</span>
+                    <span>📅 2 Perm • 6 Dates</span>
+                </div>
             </div>
-
-            <!-- Error Message -->
-            <div class="error-message" id="errorMessage">
-                ⚠️ Invalid credentials. Please try again.
+            <div class="ig-preview-card" style="margin-top: 10px;">
+                <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">🤖 AI Bunk Advisor</div>
+                <div style="font-size: 11px; color: var(--ig-text-muted);">Tap any subject ring or feed card on desktop or mobile to see Permission &amp; Absent dates cleanly.</div>
             </div>
+        </aside>
 
-            <!-- Login Form -->
-            <form id="loginForm" onsubmit="handleLogin(event)">
-                <div class="form-group">
-                    <label class="form-label">Student ID</label>
-                    <div class="input-wrapper">
-                        <span class="input-icon">👤</span>
-                        <input 
-                            type="text" 
-                            class="form-input" 
-                            id="username" 
-                            placeholder="Enter your student ID" 
-                            required
-                            autocomplete="username"
-                        >
-                    </div>
+        <!-- Auth Column -->
+        <main class="login-container">
+            <div class="login-card">
+                <div class="logo">
+                    <div class="logo-ring" aria-hidden="true">📊</div>
+                    <h1 class="logo-title">Attendance</h1>
+                    <p class="logo-subtitle">MITS GEMS Portal • Smart Tracker</p>
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Password</label>
-                    <div class="input-wrapper">
-                        <span class="input-icon">🔒</span>
-                        <input 
-                            type="password" 
-                            class="form-input" 
-                            id="password" 
-                            placeholder="Enter your password" 
-                            required
-                            autocomplete="current-password"
-                            aria-label="Password"
-                        >
-                        <button type="button" class="toggle-pw-btn" onclick="togglePasswordVisibility('password', this)" aria-label="Show password" title="Show/Hide Password">👁️</button>
-                    </div>
+                <!-- Success Animation -->
+                <div class="success-checkmark" id="successCheckmark">
+                    <svg viewBox="0 0 52 52">
+                        <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
+                        <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                    </svg>
                 </div>
 
-                <button type="submit" class="submit-btn" id="submitBtn">
-                    <span id="btnText">Login & Start Tracking</span>
-                    <span id="btnLoading" class="loading-spinner" style="display: none;"></span>
+                <!-- Error Message -->
+                <div class="error-message" id="errorMessage" role="alert">
+                    ⚠️ Invalid credentials. Please try again.
+                </div>
+
+                <!-- Login Form -->
+                <form id="loginForm" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label class="form-label" for="username">Student ID / Roll No</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input
+                                type="text"
+                                class="form-input"
+                                id="username"
+                                placeholder="e.g. 23691A0501"
+                                required
+                                autocomplete="username"
+                            >
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="password">GEMS Password</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input
+                                type="password"
+                                class="form-input"
+                                id="password"
+                                placeholder="Password"
+                                required
+                                autocomplete="current-password"
+                                aria-label="Password"
+                            >
+                            <button type="button" class="toggle-pw-btn" onclick="togglePasswordVisibility('password', this)" aria-label="Show password" title="Show/Hide Password">👁️</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="submit-btn" id="submitBtn">
+                        <span id="btnText">Log in</span>
+                        <span id="btnLoading" class="loading-spinner" style="display: none;"></span>
+                    </button>
+                </form>
+
+                <div class="quick-access-divider">OR</div>
+
+                <button type="button" class="demo-btn" onclick="enterDemoMode()">
+                    <span>⚡</span>
+                    <span>Try Instant Demo Mode</span>
                 </button>
-            </form>
-
-            <div class="quick-access-divider">Or Open Instantly Without Login</div>
-
-            <button type="button" class="demo-btn" onclick="enterDemoMode()">
-                <span>⚡</span>
-                <span>Try Instant Demo Mode (1-Click)</span>
-            </button>
-
-            <div class="quick-links-grid">
-                <a href="/tracker" class="quick-link-pill">📊 Quick Tracker</a>
-                <a href="/hub" class="quick-link-pill">🧭 All Tools Hub</a>
             </div>
 
-            <!-- Footer -->
+            <div class="ig-secondary-card">
+                <div style="font-size: 13px; color: var(--ig-text-muted); margin-bottom: 10px;">
+                    Quick Student &amp; Faculty Tools
+                </div>
+                <div class="quick-links-grid">
+                    <a href="/tracker" class="quick-link-pill">🧮 Calculator</a>
+                    <a href="/dashboard/teacher" class="quick-link-pill">👨‍🏫 Faculty Entry</a>
+                </div>
+            </div>
+
             <div class="login-footer">
-                <div class="disclaimer">
-                    ⚠️ <strong>Independent Tool</strong> - Not affiliated with any institution
-                </div>
-                <div class="version-badge">
-                    <span>✨</span>
-                    <span>v4.0 • Modern Edition</span>
-                </div>
+                <div>Independent student tool • Not affiliated with MITS</div>
+                <div style="margin-top: 4px;"><a href="/hub">All Tools Hub</a> • <a href="/login-classic">Classic Theme</a></div>
             </div>
-        </div>
+        </main>
     </div>
 
     <script>
+        function applyLoginTheme() {
+            const theme = localStorage.getItem('portalTheme') || 'dark';
+            document.documentElement.setAttribute('data-theme', theme);
+            const btn = document.getElementById('loginThemeBtn');
+            if (btn) btn.textContent = theme === 'light' ? '🌙 Dark' : '☀️ Light';
+        }
+
+        function toggleLoginTheme() {
+            const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            localStorage.setItem('portalTheme', cur === 'light' ? 'dark' : 'light');
+            applyLoginTheme();
+        }
+
         async function handleLogin(event) {
             event.preventDefault();
 
@@ -676,16 +703,13 @@
             const errorMessage = document.getElementById('errorMessage');
             const successCheckmark = document.getElementById('successCheckmark');
 
-            // Hide error message
             errorMessage.classList.remove('show');
 
-            // Show loading state
             submitBtn.disabled = true;
             btnText.style.display = 'none';
             btnLoading.style.display = 'inline-block';
 
             try {
-                // Test credentials with API
                 const response = await fetch('/api/gems-scrape', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -694,10 +718,8 @@
 
                 if (response.ok) {
                     const data = await response.json();
-                    // Show success animation
                     successCheckmark.classList.add('show');
-                    
-                    // Save credentials and cache scraped dashboard data so /portal renders instantaneously
+
                     localStorage.setItem('gemsCredentials', JSON.stringify({ username, password }));
                     try {
                         if (data?.attendance?.length > 0) {
@@ -710,18 +732,15 @@
                             sessionStorage.removeItem('cachedGemsData');
                         }
                     } catch (e) {}
-                    
-                    // Redirect promptly without artificial 1.5s wait
+
                     setTimeout(() => {
                         window.location.href = '/portal';
                     }, 150);
                 } else {
-                    // Show exact backend/GEMS error safely
                     const data = await response.json().catch(() => ({}));
                     errorMessage.innerHTML = `⚠️ ${data.error || 'Invalid credentials. Please check your Student ID and Password.'}`;
                     errorMessage.classList.add('show');
-                    
-                    // Reset form
+
                     submitBtn.disabled = false;
                     btnText.style.display = 'inline';
                     btnLoading.style.display = 'none';
@@ -730,19 +749,17 @@
                 console.error('Login error:', error);
                 errorMessage.innerHTML = '⚠️ Network error. Please check your connection and try again.';
                 errorMessage.classList.add('show');
-                
-                // Reset form
+
                 submitBtn.disabled = false;
                 btnText.style.display = 'inline';
                 btnLoading.style.display = 'none';
             }
         }
 
-        // Check if already logged in
         window.addEventListener('load', () => {
+            applyLoginTheme();
             const credentials = localStorage.getItem('gemsCredentials');
             if (credentials) {
-                // Verify credentials are still valid
                 window.location.href = '/portal';
             }
         });
@@ -764,7 +781,6 @@
             window.location.href = '/portal';
         }
 
-        // Add enter key support
         document.getElementById('password').addEventListener('keypress', (e) => {
             if (e.key === 'Enter') {
                 handleLogin(e);
@@ -773,4 +789,3 @@
     </script>
 </body>
 </html>
-
