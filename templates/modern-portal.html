@@ -455,9 +455,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 13px;
+            font-size: 11.5px;
             font-weight: 800;
             color: var(--text-primary);
+            text-align: center;
+            padding: 2px;
         }
 
         .ig-story-label {
@@ -1263,8 +1265,8 @@
                                     <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">--%</div></div>
                                     <span class="ig-story-label">Overall</span>
                                 </button>
-                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
-                                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">0</div></div>
+                                <button type="button" class="ig-story-btn" id="igStoryPermBtn" onclick="switchPortalTab('permissions')" title="Overall permission percentage">
+                                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">0%</div></div>
                                     <span class="ig-story-label">Perms</span>
                                 </button>
                                 <button type="button" class="ig-story-btn" onclick="switchPortalTab('profile')">
@@ -1306,7 +1308,7 @@
                                 <div class="ig-metric-box info clickable" id="permStatCard" onclick="switchPortalTab('permissions')">
                                     <div class="stat-value" id="permCountStat">0</div>
                                     <div class="stat-label">Permissions</div>
-                                    <div class="stat-sublabel">Open Tab</div>
+                                    <div class="stat-sublabel" id="permStatSublabel">0% • Open Tab</div>
                                 </div>
                             </div>
 
@@ -1361,7 +1363,7 @@
                         <button type="button" class="btn btn-secondary" onclick="loadModernPermissions(true)">🔄 Refresh</button>
                         <button type="button" class="btn btn-primary" onclick="syncModernGemsDates(false)">🏫 Sync GEMS</button>
                     </div>
-                    <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+                    <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;" id="modPermSummaryBanner">
                         On-Duty (OD) &amp; Leave permission dates recorded from GEMS / Faculty.
                     </p>
                     <div class="dates-list" id="modernPermissionsList">
@@ -1672,7 +1674,8 @@
         }
 
         async function refreshProfileSubjectDates() {
-            await loadModernAllDatesOnce(true);
+            const allData = await loadModernAllDatesOnce(true);
+            updatePermissionPercentageDisplays(allData);
             renderProfileSubjectDates();
         }
 
@@ -1766,6 +1769,108 @@
             }).join('');
         }
 
+        function getPermissionDaysSpan(perm) {
+            if (perm?.date && perm?.end_date && perm.end_date > perm.date) {
+                const startMs = Date.parse(perm.date);
+                const endMs = Date.parse(perm.end_date);
+                if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs >= startMs) {
+                    const days = Math.round((endMs - startMs) / 86400000) + 1;
+                    return Math.min(30, Math.max(1, days));
+                }
+            }
+            return 1;
+        }
+
+        function computeOverallPermissionStats(allData) {
+            const perms = allData?.permission_dates || [];
+            const subjects = attendanceData?.attendance || [];
+            const overall = attendanceData?.overallAttendance || { percentage: 0, attended: 0, conducted: 0 };
+            const overallPct = Number(overall.percentage || 0);
+            const excludedCodes = new Set(['TECHNICALTRAINING', 'APTITUDE', 'SOFTSKILLS']);
+            const officialSubjects = subjects.filter(s => !excludedCodes.has(String(s.code || '').trim().toUpperCase()));
+            const targetPool = officialSubjects.length > 0 ? officialSubjects : subjects;
+
+            const permClassesByCode = new Map();
+            let totalPermClasses = 0;
+
+            perms.forEach(p => {
+                const days = getPermissionDaysSpan(p);
+                const code = String(p?.subject_code || '').trim().toUpperCase();
+                if (p?.all_subjects || code === 'ALL' || !code) {
+                    if (targetPool.length > 0) {
+                        targetPool.forEach(s => {
+                            const sCode = String(s.code || '').trim().toUpperCase();
+                            if (!sCode) return;
+                            permClassesByCode.set(sCode, (permClassesByCode.get(sCode) || 0) + days);
+                            totalPermClasses += days;
+                        });
+                    } else {
+                        totalPermClasses += days;
+                    }
+                } else {
+                    permClassesByCode.set(code, (permClassesByCode.get(code) || 0) + days);
+                    totalPermClasses += days;
+                }
+            });
+
+            let permPctRaw = 0;
+            const officialWithCond = officialSubjects.filter(s => Number(s.conducted || 0) > 0);
+            const totalConducted = Number(overall.conducted || 0) || subjects.reduce((sum, s) => sum + Math.max(0, Number(s.conducted || 0)), 0);
+
+            if (!attendanceData?.demo && officialWithCond.length > 0) {
+                const avgPct = officialWithCond.reduce((sum, s) => {
+                    const sCode = String(s.code || '').trim().toUpperCase();
+                    const pCls = permClassesByCode.get(sCode) || 0;
+                    return sum + (pCls / Number(s.conducted)) * 100;
+                }, 0) / officialWithCond.length;
+                permPctRaw = avgPct > 0 ? avgPct : (totalConducted > 0 ? (totalPermClasses / totalConducted) * 100 : 0);
+            } else if (totalConducted > 0) {
+                permPctRaw = (totalPermClasses / totalConducted) * 100;
+            }
+
+            const permPct = Math.min(100, Math.max(0, Number(permPctRaw.toFixed(2))));
+            const overallFmt = Number(overallPct.toFixed(2));
+            const combinedPct = Math.min(100, Number((overallPct + permPct).toFixed(2)));
+
+            return {
+                count: perms.length,
+                permClasses: totalPermClasses,
+                permPct,
+                permPctText: `${permPct}%`,
+                overallPctText: `${overallFmt}%`,
+                combinedPct,
+                combinedPctText: `${combinedPct}%`
+            };
+        }
+
+        function updatePermissionPercentageDisplays(allData = cachedModernAllDates) {
+            const stats = computeOverallPermissionStats(allData || {});
+            const storyPermVal = document.getElementById('igStoryPermVal');
+            if (storyPermVal) storyPermVal.textContent = stats.permPctText;
+
+            const storyPermBtn = document.getElementById('igStoryPermBtn');
+            if (storyPermBtn) {
+                storyPermBtn.title = stats.count > 0
+                    ? `${stats.count} permission(s) • Overall Perms: ${stats.permPctText} • Overall + Perms: ${stats.combinedPctText}`
+                    : '0% Permissions • Tap to view';
+            }
+
+            const permSubEl = document.getElementById('permStatSublabel');
+            if (permSubEl) {
+                permSubEl.textContent = stats.count > 0
+                    ? `${stats.permPctText} • +Overall: ${stats.combinedPctText}`
+                    : '0% • Open Tab';
+            }
+
+            const permBannerEl = document.getElementById('modPermSummaryBanner');
+            if (permBannerEl) {
+                permBannerEl.innerHTML = stats.count > 0
+                    ? `On-Duty (OD) &amp; Leave permission dates recorded from GEMS / Faculty. Overall Permission %: <strong>${stats.permPctText}</strong> (${stats.permClasses} class slot${stats.permClasses === 1 ? '' : 's'}) • Combined with Overall (${stats.overallPctText}): <strong>${stats.combinedPctText}</strong>`
+                    : 'On-Duty (OD) &amp; Leave permission dates recorded from GEMS / Faculty. Overall Permission %: <strong>0%</strong>';
+            }
+            return stats;
+        }
+
         function renderIgProfileAndStories() {
             if (!attendanceData) return;
             const sName = attendanceData.student?.name || 'Student';
@@ -1805,13 +1910,14 @@
                 `;
             }).join('');
 
+            const initPermStats = computeOverallPermissionStats(cachedModernAllDates || {});
             tray.innerHTML = `
                 <button type="button" class="ig-story-btn" onclick="switchPortalTab('home')">
                     <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">${pct}%</div></div>
                     <span class="ig-story-label">Overall</span>
                 </button>
-                <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
-                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">${document.getElementById('permCountStat')?.textContent || '0'}</div></div>
+                <button type="button" class="ig-story-btn" id="igStoryPermBtn" onclick="switchPortalTab('permissions')" title="${initPermStats.count > 0 ? `${initPermStats.count} permission(s) • Overall Perms: ${initPermStats.permPctText} • Overall + Perms: ${initPermStats.combinedPctText}` : '0% Permissions • Tap to view'}">
+                    <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">${initPermStats.permPctText}</div></div>
                     <span class="ig-story-label">Perms</span>
                 </button>
                 <button type="button" class="ig-story-btn" onclick="switchPortalTab('profile')">
@@ -1820,6 +1926,7 @@
                 </button>
                 ${subjectStoriesHtml}
             `;
+            updatePermissionPercentageDisplays(cachedModernAllDates || {});
         }
 
         async function renderDashboard() {
@@ -2081,8 +2188,7 @@
             const allAbsCount = (allData?.absent_dates || []).length;
             document.getElementById('permCountStat').textContent = perms.length;
             document.getElementById('modernPermBadge').textContent = perms.length;
-            const storyPermVal = document.getElementById('igStoryPermVal');
-            if (storyPermVal) storyPermVal.textContent = allPermsCount;
+            updatePermissionPercentageDisplays(allData);
             const profilePermEl = document.getElementById('profilePermCount');
             if (profilePermEl) profilePermEl.textContent = allPermsCount;
             const profileAbsEl = document.getElementById('profileAbsentCount');
