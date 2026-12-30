@@ -111,6 +111,7 @@ class GemsAPIClient:
         self._shared_http = self._make_cookieless_pool_session()
         self._auth_cache = {}
         self._timetable_cache = {}
+        self._web_empty_cache = {}
         self._auth_lock = threading.Lock()
         self._scan_semaphore = threading.BoundedSemaphore(6)
         self._thread_error = threading.local()
@@ -258,12 +259,12 @@ class GemsAPIClient:
         last_exc = None
         for attempt in range(2):
             try:
-                response = client.get(url, params=params, timeout=(4, 10))
+                response = client.get(url, params=params, timeout=(3, 5))
                 response.encoding = 'utf-8'
                 if response.status_code != 200:
                     self._set_last_error('network', f'GEMS portal returned HTTP {response.status_code}')
                     if attempt == 0 and response.status_code >= 500:
-                        time.sleep(0.15)
+                        time.sleep(0.05)
                         continue
                     return None, ''
 
@@ -287,7 +288,7 @@ class GemsAPIClient:
             except Exception as e:
                 last_exc = e
                 if attempt == 0:
-                    time.sleep(0.15)
+                    time.sleep(0.05)
                     continue
         self._set_last_error('network', f'GEMS portal unreachable: {last_exc}')
         return None, ''
@@ -300,15 +301,12 @@ class GemsAPIClient:
         uname_clean = str(username).strip()
         pw_raw = str(password)
 
-        # Build clean ordered candidates (exact first; uppercase USN / trimmed password fallbacks only on auth fail)
+        # Keep candidate variants tight (<= 2) so auth failures stay well within 5-10s
         candidates = [(uname_clean, pw_raw)]
         if uname_clean.upper() != uname_clean:
             candidates.append((uname_clean.upper(), pw_raw))
-        pw_stripped = pw_raw.strip()
-        if pw_stripped and pw_stripped != pw_raw:
-            candidates.append((uname_clean, pw_stripped))
-            if uname_clean.upper() != uname_clean:
-                candidates.append((uname_clean.upper(), pw_stripped))
+        elif pw_raw.strip() and pw_raw.strip() != pw_raw:
+            candidates.append((uname_clean, pw_raw.strip()))
 
         for idx, (cand_user, cand_pw) in enumerate(candidates):
             details, err_msg = self._attempt_login_request(cand_user, cand_pw, session_obj=session_obj, cookies_out=cookies_out)
@@ -342,11 +340,11 @@ class GemsAPIClient:
 
         try:
             if session_obj is not None:
-                response = session_obj.get(url, params=params, timeout=(4, 8))
+                response = session_obj.get(url, params=params, timeout=(3, 5))
             elif cookies is not None:
-                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(3, 5))
             else:
-                response = self.session.get(url, params=params, timeout=(4, 8))
+                response = self.session.get(url, params=params, timeout=(3, 5))
             response.encoding = 'utf-8'
 
             if response.status_code == 200:
@@ -807,11 +805,11 @@ class GemsAPIClient:
         
         try:
             if session_obj is not None:
-                response = session_obj.get(url, params=params, timeout=(4, 8))
+                response = session_obj.get(url, params=params, timeout=(3, 5))
             elif cookies is not None:
-                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(3, 5))
             else:
-                response = self.session.get(url, params=params, timeout=(4, 8))
+                response = self.session.get(url, params=params, timeout=(3, 5))
             response.encoding = 'utf-8'
             
             if response.status_code == 200:
@@ -874,11 +872,11 @@ class GemsAPIClient:
 
         try:
             if session_obj is not None:
-                response = session_obj.get(url, params=params, timeout=(4, 8))
+                response = session_obj.get(url, params=params, timeout=(3, 5))
             elif cookies is not None:
-                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(4, 8))
+                response = self._shared_http.get(url, params=params, cookies=cookies, timeout=(3, 5))
             else:
-                response = self.session.get(url, params=params, timeout=(4, 8))
+                response = self.session.get(url, params=params, timeout=(3, 5))
             response.encoding = 'utf-8'
 
             if response.status_code == 200:
@@ -1001,14 +999,13 @@ class GemsAPIClient:
             'X-Requested-With': 'XMLHttpRequest'
         })
         try:
-            web_sess.get(f"{self.base_url}/", timeout=(4, 7))
             logged_in = False
             for cand_user in ([uname] if uname == uname.upper() else [uname, uname.upper()]):
                 r_login = web_sess.post(
                     f"{self.base_url}/studentLogin/studentLogin.action",
                     params={'personType': 'student'},
                     data={'userId': cand_user, 'password': pw},
-                    timeout=(4, 8)
+                    timeout=(3, 5)
                 )
                 r_login.encoding = 'utf-8'
                 parsed = self._parse_js_object(r_login.text)
@@ -1020,7 +1017,7 @@ class GemsAPIClient:
             r_page = web_sess.get(
                 f"{self.base_url}/studentLogin/studentReDirect.action",
                 params={'personType': 'student'},
-                timeout=(4, 8)
+                timeout=(3, 5)
             )
             r_page.encoding = 'utf-8'
             if r_page.status_code == 200:
@@ -1140,11 +1137,22 @@ class GemsAPIClient:
         web_fallback_count = 0
         uses_native_att = getattr(self.get_attendance, '__func__', None) is GemsAPIClient.get_attendance
         if len(attendance) == 0 and uses_native_att:
-            web_fallback_checked = True
-            web_rows = self.fetch_attendance_from_web_portal(username, password)
-            web_fallback_count = len(web_rows)
-            if web_rows:
-                attendance = web_rows
+            u_key = str(username or '').strip().upper()
+            skip_web = False
+            with self._auth_lock:
+                if self._web_empty_cache.get(u_key, 0) > time.time():
+                    skip_web = True
+            if not skip_web:
+                web_fallback_checked = True
+                web_rows = self.fetch_attendance_from_web_portal(username, password)
+                web_fallback_count = len(web_rows)
+                if web_rows:
+                    attendance = web_rows
+                else:
+                    with self._auth_lock:
+                        if len(self._web_empty_cache) > 500:
+                            self._web_empty_cache.clear()
+                        self._web_empty_cache[u_key] = time.time() + 900
 
         # Format result
         result = {

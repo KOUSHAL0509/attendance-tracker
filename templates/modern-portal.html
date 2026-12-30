@@ -13,7 +13,8 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 
     <style>
         * {
@@ -1654,7 +1655,7 @@
             return 'default_student';
         }
 
-        window.addEventListener('load', async () => {
+        document.addEventListener('DOMContentLoaded', async () => {
             applyModernAccessibilityPrefs();
             initTabFromHash();
             try {
@@ -1663,6 +1664,29 @@
                 document.getElementById('loadingScreen').classList.add('hidden');
             }
         });
+
+        function savePortalSnapshotCaches(username, dataObj) {
+            if (!username || !dataObj?.student) return;
+            const normUser = String(username).trim().toUpperCase();
+            const serialized = JSON.stringify({ username: normUser, ts: Date.now(), data: dataObj });
+            try { sessionStorage.setItem('cachedGemsData', serialized); } catch (e) {}
+            try { localStorage.setItem(`cachedPortalData_${normUser}`, serialized); } catch (e) {}
+        }
+
+        async function fetchGemsScrapeWithTimeout(credsObj, timeoutMs = 9500) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+                return await fetch('/api/gems-scrape', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(credsObj),
+                    signal: ctrl ? ctrl.signal : undefined
+                });
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
 
         async function loadDashboardData(forceNetwork = false) {
             const rawCredentials = localStorage.getItem('gemsCredentials');
@@ -1682,34 +1706,45 @@
                     return;
                 }
 
-                if (!forceNetwork && parsedCreds.username) {
+                const normU = String(parsedCreds.username || '').trim().toUpperCase();
+                if (!forceNetwork && normU) {
                     try {
                         const cached = JSON.parse(sessionStorage.getItem('cachedGemsData') || 'null');
-                        if (cached && cached.username === parsedCreds.username.toUpperCase() && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.student) {
+                        if (cached && cached.username === normU && (Date.now() - (cached.ts || 0)) < 300000 && cached.data?.student) {
                             attendanceData = cached.data;
                             await renderDashboard();
                             return;
                         }
                     } catch (e) {}
+
+                    // Stale-while-revalidate from persistent localStorage so portal renders in <50ms immediately
+                    try {
+                        const persisted = JSON.parse(localStorage.getItem(`cachedPortalData_${normU}`) || 'null');
+                        if (persisted && persisted.username === normU && persisted.data?.student) {
+                            attendanceData = persisted.data;
+                            await renderDashboard();
+                            const badge = document.getElementById('igOverallBadge');
+                            if (badge) badge.textContent = 'Syncing...';
+                            (async () => {
+                                try {
+                                    const bgRes = await fetchGemsScrapeWithTimeout(parsedCreds, 9500);
+                                    if (bgRes.ok) {
+                                        attendanceData = await bgRes.json();
+                                        savePortalSnapshotCaches(normU, attendanceData);
+                                        await renderDashboard();
+                                    }
+                                } catch (e) {}
+                            })();
+                            return;
+                        }
+                    } catch (e) {}
                 }
 
-                const response = await fetch('/api/gems-scrape', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(parsedCreds)
-                });
+                const response = await fetchGemsScrapeWithTimeout(parsedCreds, 9500);
 
                 if (response.ok) {
                     attendanceData = await response.json();
-                    try {
-                        if (parsedCreds.username && attendanceData?.student) {
-                            sessionStorage.setItem('cachedGemsData', JSON.stringify({
-                                username: parsedCreds.username.toUpperCase(),
-                                ts: Date.now(),
-                                data: attendanceData
-                            }));
-                        }
-                    } catch (e) {}
+                    savePortalSnapshotCaches(normU, attendanceData);
                     await renderDashboard();
                 } else {
                     alert('Failed to load attendance data. Please login again.');
@@ -1717,7 +1752,9 @@
                 }
             } catch (error) {
                 console.error('Error loading data:', error);
-                alert('Network error. Please check your connection.');
+                alert(error?.name === 'AbortError'
+                    ? 'Server or GEMS took too long to respond (>9s). Please tap Refresh or retry.'
+                    : 'Network error. Please check your connection.');
             }
         }
 
@@ -2977,15 +3014,22 @@
             }
         }
 
-        function logout() {
+        function clearPortalSnapshotCaches() {
+            try {
+                const creds = JSON.parse(localStorage.getItem('gemsCredentials') || '{}');
+                if (creds.username) localStorage.removeItem(`cachedPortalData_${String(creds.username).trim().toUpperCase()}`);
+            } catch (e) {}
             localStorage.removeItem('gemsCredentials');
             sessionStorage.removeItem('cachedGemsData');
+        }
+
+        function logout() {
+            clearPortalSnapshotCaches();
             window.location.href = '/';
         }
 
         function switchModernToGemsLogin() {
-            localStorage.removeItem('gemsCredentials');
-            sessionStorage.removeItem('cachedGemsData');
+            clearPortalSnapshotCaches();
             window.location.href = '/';
         }
 

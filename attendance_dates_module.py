@@ -50,7 +50,7 @@ def _connect_pg_candidates(conn_fn, db_url):
         candidates.insert(0, f"{db_url}{sep}sslmode=require")
     for cand in candidates:
         try:
-            return conn_fn(cand, connect_timeout=8), cand
+            return conn_fn(cand, connect_timeout=4), cand
         except Exception:
             continue
     return None, None
@@ -96,7 +96,7 @@ def _get_pg_conn():
                     pass
                 try:
                     max_conns = max(4, min(int(os.environ.get('PG_POOL_MAX', '15') or 15), 40))
-                    _PG_POOL = pg_pool_mod.ThreadedConnectionPool(1, max_conns, dsn=working_dsn, connect_timeout=8)
+                    _PG_POOL = pg_pool_mod.ThreadedConnectionPool(1, max_conns, dsn=working_dsn, connect_timeout=4)
                     _PG_POOL_URL = db_url
                 except Exception:
                     _PG_POOL = None
