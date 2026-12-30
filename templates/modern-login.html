@@ -220,17 +220,11 @@
             gap: 12px;
         }
 
-        .login-card,
-        .ig-secondary-card {
+        .login-card {
             background: var(--ig-surface);
             border: 1px solid var(--ig-border);
             border-radius: 14px;
             padding: 32px 28px 24px;
-        }
-
-        .ig-secondary-card {
-            padding: 16px 20px;
-            text-align: center;
         }
 
         /* Brand Header */
@@ -427,33 +421,6 @@
             background: var(--ig-elevated);
         }
 
-        .quick-links-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            margin-top: 10px;
-        }
-
-        .quick-link-pill {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 9px 10px;
-            border-radius: 8px;
-            background: var(--ig-elevated);
-            border: 1px solid var(--ig-border);
-            color: var(--ig-text);
-            text-decoration: none;
-            font-size: 12px;
-            font-weight: 600;
-            min-height: 40px;
-        }
-
-        .quick-link-pill:hover {
-            border-color: var(--ig-border-strong);
-        }
-
         /* Error Message */
         .error-message {
             background: rgba(179, 92, 97, 0.12);
@@ -536,9 +503,6 @@
                 border: none;
                 padding: 20px 8px;
             }
-            .ig-secondary-card {
-                border-radius: 12px;
-            }
         }
     </style>
 </head>
@@ -586,8 +550,8 @@
                 </div>
             </div>
             <div class="ig-preview-card" style="margin-top: 10px;">
-                <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">🤖 AI Bunk Advisor</div>
-                <div style="font-size: 11px; color: var(--ig-text-muted);">Tap any subject ring or feed card on desktop or mobile to see Permission &amp; Absent dates cleanly.</div>
+                <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">⏰ Today's Classes</div>
+                <div style="font-size: 11px; color: var(--ig-text-muted);">View your daily class schedule on Home and switch to Subjects, Permissions, Dates &amp; Profile sub-tabs cleanly.</div>
             </div>
         </aside>
 
@@ -661,19 +625,9 @@
                 </button>
             </div>
 
-            <div class="ig-secondary-card">
-                <div style="font-size: 13px; color: var(--ig-text-muted); margin-bottom: 10px;">
-                    Quick Student &amp; Faculty Tools
-                </div>
-                <div class="quick-links-grid">
-                    <a href="/tracker" class="quick-link-pill">🧮 Calculator</a>
-                    <a href="/dashboard/teacher" class="quick-link-pill">👨‍🏫 Faculty Entry</a>
-                </div>
-            </div>
-
             <div class="login-footer">
                 <div>Independent student tool • Not affiliated with MITS</div>
-                <div style="margin-top: 4px;"><a href="/hub">All Tools Hub</a> • <a href="/login-classic">Classic Theme</a></div>
+                <div style="margin-top: 4px;"><a href="/login-classic">Classic Theme</a></div>
             </div>
         </main>
     </div>

@@ -12,7 +12,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
 
     <style>
         * {
@@ -64,15 +63,6 @@
             --color-info: #7890a6;
             --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.4);
             --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.58);
-        }
-
-        html[data-text-size="large"] {
-            font-size: 18px;
-        }
-
-        html[data-text-size="large"] body {
-            font-size: 17px;
-            line-height: 1.55;
         }
 
         body {
@@ -269,8 +259,7 @@
         }
 
         /* Mobile Top Header Bar (< 768px) */
-        .ig-mobile-topbar,
-        .ig-mobile-substrip {
+        .ig-mobile-topbar {
             display: none;
         }
 
@@ -328,10 +317,11 @@
 
         .ig-workspace {
             width: 100%;
-            display: grid;
-            grid-template-columns: minmax(0, 620px) 320px;
-            gap: 28px;
-            align-items: start;
+            max-width: 720px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
         }
 
         .ig-feed-col {
@@ -339,14 +329,6 @@
             flex-direction: column;
             gap: 16px;
             min-width: 0;
-        }
-
-        .ig-right-col {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            position: sticky;
-            top: 20px;
         }
 
         /* Demo Banner */
@@ -617,28 +599,6 @@
         .stat-card.warning .stat-value { color: var(--color-warning); }
         .stat-card.danger .stat-value { color: var(--color-danger); }
 
-        /* AI Caption Strip */
-        .ai-banner {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            padding: 12px;
-            border-radius: 10px;
-            background: var(--bg-primary);
-            border: 1px solid var(--border-color);
-            font-size: 13px;
-            line-height: 1.45;
-        }
-
-        .ai-banner strong {
-            color: var(--text-primary);
-            margin-right: 4px;
-        }
-
-        .ai-message {
-            color: var(--text-secondary);
-        }
-
         /* Section Headings */
         .section-header {
             display: flex;
@@ -782,24 +742,6 @@
             transition: width 0.8s ease;
         }
 
-        /* Chart */
-        .chart-container {
-            position: relative;
-            height: 260px;
-        }
-
-        /* Quick Right Summary Cards (Home Tab Desktop) */
-        .ig-account-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 12px 14px;
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-        }
-
         .ig-text-link {
             background: transparent;
             border: none;
@@ -814,37 +756,120 @@
             color: var(--text-primary);
         }
 
-        .ig-quick-jump-card {
-            background: var(--bg-card);
+        /* Instagram-Style Profile Sub-Tab */
+        .ig-profile-header-card {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .ig-profile-avatar-lg {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            padding: 3px;
+            background: var(--ig-gradient);
+            flex-shrink: 0;
+        }
+
+        .ig-profile-avatar-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: var(--bg-secondary);
+            border: 3px solid var(--bg-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .ig-profile-info {
+            flex: 1;
+            min-width: 210px;
+        }
+
+        .ig-profile-name-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 4px;
+        }
+
+        .ig-profile-name {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .ig-profile-sub {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .ig-profile-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ig-profile-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .ig-profile-stat {
+            background: var(--bg-primary);
             border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 14px;
+            border-radius: 10px;
+            padding: 12px 10px;
+            text-align: center;
+        }
+
+        .ig-profile-stat.clickable {
+            cursor: pointer;
+        }
+
+        .ig-profile-stat.clickable:hover {
+            background: var(--bg-secondary);
+            border-color: var(--border-strong);
+        }
+
+        .ig-profile-detail-list {
             display: flex;
             flex-direction: column;
             gap: 10px;
         }
 
-        .ig-quick-jump-btn {
+        .ig-profile-detail-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            width: 100%;
+            gap: 12px;
             padding: 10px 12px;
             border-radius: 10px;
-            border: 1px solid var(--border-color);
             background: var(--bg-primary);
-            color: var(--text-primary);
-            font-family: inherit;
+            border: 1px solid var(--border-color);
             font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            text-align: left;
         }
 
-        .ig-quick-jump-btn:hover {
-            border-color: var(--border-strong);
-            background: var(--bg-secondary);
+        .ig-profile-detail-label {
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .ig-profile-detail-value {
+            color: var(--text-primary);
+            font-weight: 700;
+            word-break: break-word;
+            text-align: right;
         }
 
         /* Today Schedule & Date Lists */
@@ -968,21 +993,6 @@
             }
         }
 
-        /* Balanced Single-Column Feed below 1024px */
-        @media (max-width: 1024px) {
-            .ig-workspace {
-                grid-template-columns: minmax(0, 680px);
-                justify-content: center;
-                gap: 16px;
-            }
-            .ig-right-col {
-                position: static;
-            }
-            .ig-account-card {
-                display: none;
-            }
-        }
-
         /* Phone Layout (< 768px) */
         @media (max-width: 767px) {
             .ig-sidebar {
@@ -1026,43 +1036,17 @@
                 cursor: pointer;
                 text-decoration: none;
             }
-            .ig-mobile-substrip {
-                display: flex;
-                gap: 8px;
-                overflow-x: auto;
-                padding: 8px 12px;
-                background: var(--bg-card);
-                border-bottom: 1px solid var(--border-color);
-                scrollbar-width: none;
-            }
-            .ig-mobile-substrip::-webkit-scrollbar {
-                display: none;
-            }
-            .ig-chip-link {
-                flex: 0 0 auto;
-                padding: 6px 12px;
-                border-radius: 999px;
-                background: var(--bg-primary);
-                border: 1px solid var(--border-color);
-                color: var(--text-primary);
-                font-size: 12px;
-                font-weight: 600;
-                text-decoration: none;
-                cursor: pointer;
-            }
             .ig-shell {
                 margin-left: 0;
                 padding: 10px 0 82px;
             }
             .ig-workspace {
-                grid-template-columns: 1fr;
                 gap: 10px;
             }
             .ig-stories-card,
             .ig-post-card,
             .section-card,
-            .ig-subtab-topbar,
-            .ig-quick-jump-card {
+            .ig-subtab-topbar {
                 border-left: none;
                 border-right: none;
                 border-radius: 0;
@@ -1074,8 +1058,16 @@
             .demo-mode-banner {
                 margin: 0 10px;
             }
-            .ig-metrics-strip {
+            .ig-metrics-strip,
+            .ig-profile-stats {
                 grid-template-columns: repeat(2, 1fr);
+            }
+            .ig-profile-header-card {
+                gap: 14px;
+            }
+            .ig-profile-avatar-lg {
+                width: 68px;
+                height: 68px;
             }
             .mobile-bottom-nav {
                 display: flex;
@@ -1154,10 +1146,6 @@
                     <span class="ig-nav-icon">📚</span>
                     <span class="ig-nav-label">Subjects</span>
                 </button>
-                <button type="button" class="ig-nav-item" data-tab="today" onclick="switchPortalTab('today')">
-                    <span class="ig-nav-icon">⏰</span>
-                    <span class="ig-nav-label">Today</span>
-                </button>
                 <button type="button" class="ig-nav-item" data-tab="permissions" onclick="switchPortalTab('permissions')">
                     <span class="ig-nav-icon">🛡️</span>
                     <span class="ig-nav-label">Permissions</span>
@@ -1166,18 +1154,10 @@
                     <span class="ig-nav-icon">📅</span>
                     <span class="ig-nav-label">Subject Dates</span>
                 </button>
-                <a href="/tracker" class="ig-nav-item">
-                    <span class="ig-nav-icon">🧮</span>
-                    <span class="ig-nav-label">Calculator</span>
-                </a>
-                <a href="/dashboard/teacher" class="ig-nav-item">
-                    <span class="ig-nav-icon">👨‍🏫</span>
-                    <span class="ig-nav-label">Faculty Entry</span>
-                </a>
-                <a href="/hub" class="ig-nav-item">
-                    <span class="ig-nav-icon">🧭</span>
-                    <span class="ig-nav-label">Tools Hub</span>
-                </a>
+                <button type="button" class="ig-nav-item" data-tab="profile" onclick="switchPortalTab('profile')">
+                    <span class="ig-nav-icon">👤</span>
+                    <span class="ig-nav-label">Profile</span>
+                </button>
             </nav>
         </div>
 
@@ -1193,10 +1173,6 @@
             <button type="button" id="modernThemeToggleBtn" class="ig-nav-item" onclick="toggleModernTheme()" aria-label="Toggle Light or Dark theme" title="Light / Dark Mode">
                 <span class="ig-nav-icon">🌙</span>
                 <span class="ig-nav-label">Dark Mode</span>
-            </button>
-            <button type="button" id="modernTextSizeBtn" class="ig-nav-item" onclick="toggleModernTextSize()" aria-label="Toggle larger text size" title="Larger Text">
-                <span class="ig-nav-icon">🔤</span>
-                <span class="ig-nav-label">Larger Text</span>
             </button>
             <button type="button" class="ig-nav-item" onclick="logout()" aria-label="Logout or switch account" title="Log out">
                 <span class="ig-nav-icon">🚪</span>
@@ -1219,14 +1195,6 @@
         </div>
     </header>
 
-    <!-- Mobile Quick Tools Strip -->
-    <div class="ig-mobile-substrip" aria-label="Quick tools">
-        <a href="/tracker" class="ig-chip-link">🧮 Calculator</a>
-        <a href="/dashboard/teacher" class="ig-chip-link">👨‍🏫 Faculty Entry</a>
-        <a href="/hub" class="ig-chip-link">🧭 Tools Hub</a>
-        <button type="button" class="ig-chip-link" onclick="toggleModernTextSize()">🔤 Text Size</button>
-    </div>
-
     <!-- Main Workspace Shell with Dedicated Sub-Tabs -->
     <main id="mainModernContent" class="ig-shell">
         <div class="ig-main-wrap">
@@ -1237,7 +1205,7 @@
                 <button type="button" class="btn btn-primary" onclick="switchModernToGemsLogin()">🔐 GEMS Login</button>
             </div>
 
-            <!-- SUB-TAB 1: HOME OVERVIEW FEED -->
+            <!-- SUB-TAB 1: HOME OVERVIEW & TODAY'S CLASSES -->
             <div class="ig-tab-panel active" id="tabPanel-home">
                 <div class="ig-workspace">
                     <div class="ig-feed-col">
@@ -1248,13 +1216,13 @@
                                     <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">--%</div></div>
                                     <span class="ig-story-label">Overall</span>
                                 </button>
-                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('today')">
-                                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">0</div></div>
-                                    <span class="ig-story-label">Today</span>
-                                </button>
                                 <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
                                     <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">0</div></div>
                                     <span class="ig-story-label">Perms</span>
+                                </button>
+                                <button type="button" class="ig-story-btn" onclick="switchPortalTab('profile')">
+                                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryProfileVal">👤</div></div>
+                                    <span class="ig-story-label">Profile</span>
                                 </button>
                             </div>
                         </section>
@@ -1262,7 +1230,7 @@
                         <!-- Overall Attendance Card -->
                         <article class="ig-post-card stat-card success" id="overallCard">
                             <div class="ig-post-header">
-                                <div class="ig-user-row">
+                                <div class="ig-user-row" style="cursor: pointer;" onclick="switchPortalTab('profile')" title="Open Profile sub-tab">
                                     <div class="ig-avatar"><div class="ig-avatar-inner" id="igFeedAvatar">ST</div></div>
                                     <div style="min-width: 0;">
                                         <div class="ig-username" id="studentName">Loading...</div>
@@ -1278,10 +1246,10 @@
                                     <div class="stat-label">Overall</div>
                                     <div class="stat-sublabel" id="overallStats">-- / -- classes</div>
                                 </div>
-                                <div class="ig-metric-box info clickable" id="todayCard" onclick="switchPortalTab('today')">
+                                <div class="ig-metric-box info" id="todayCard">
                                     <div class="stat-value" id="todayCount">--</div>
                                     <div class="stat-label">Today</div>
-                                    <div class="stat-sublabel">Open Schedule</div>
+                                    <div class="stat-sublabel">Classes Below</div>
                                 </div>
                                 <div class="ig-metric-box warning clickable" id="lowCard" onclick="openLowSubjectsTab()">
                                     <div class="stat-value" id="lowCount">--</div>
@@ -1298,61 +1266,18 @@
                             <div class="stat-progress">
                                 <div class="stat-progress-fill success" id="overallProgress" style="width: 0%"></div>
                             </div>
-
-                            <div class="ai-banner" id="aiBanner">
-                                <span style="font-size: 19px; line-height: 1;">🤖</span>
-                                <div>
-                                    <strong>AI Advisor</strong>
-                                    <span class="ai-message" id="aiMessage">Analyzing your attendance...</span>
-                                </div>
-                            </div>
                         </article>
 
-                        <!-- Attendance Trends Chart -->
-                        <section class="ig-post-card">
+                        <!-- Today's Classes Card on Home -->
+                        <section class="ig-post-card" id="modernScheduleCard">
                             <div class="section-header">
-                                <div class="section-title">📊 Attendance Trends</div>
-                                <button type="button" class="ig-text-link" onclick="switchPortalTab('subjects')">All Subjects →</button>
+                                <div class="section-title">⏰ Today's Classes <span class="section-badge" id="todayScheduleBadge">0 classes</span></div>
                             </div>
-                            <div class="chart-container">
-                                <canvas id="attendanceChart"></canvas>
+                            <div class="classes-list" id="todayClasses">
+                                <p style="color: var(--text-secondary); text-align: center; font-size: 13px;">Loading today's classes...</p>
                             </div>
                         </section>
                     </div>
-
-                    <!-- Home Right Quick Navigation Column -->
-                    <aside class="ig-right-col">
-                        <div class="ig-account-card">
-                            <div class="ig-user-row">
-                                <div class="ig-avatar"><div class="ig-avatar-inner" id="igRightAvatar">ST</div></div>
-                                <div style="min-width: 0;">
-                                    <div class="ig-username" id="igRightName">Student</div>
-                                    <div class="ig-submeta" id="igRightUsn">MITS Portal</div>
-                                </div>
-                            </div>
-                            <button type="button" class="ig-text-link" onclick="logout()">Switch</button>
-                        </div>
-
-                        <div class="ig-quick-jump-card">
-                            <div style="font-size: 13px; font-weight: 700; color: var(--text-secondary);">Quick Sub-Tabs</div>
-                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('subjects')">
-                                <span>📚 View Subject Feed</span>
-                                <span style="color: var(--ig-blue);">Open →</span>
-                            </button>
-                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('today')">
-                                <span>⏰ Today's Classes</span>
-                                <span style="color: var(--ig-blue);">Open →</span>
-                            </button>
-                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('permissions')">
-                                <span>🛡️ Permission Dates</span>
-                                <span style="color: var(--ig-blue);">Open →</span>
-                            </button>
-                            <button type="button" class="ig-quick-jump-btn" onclick="switchPortalTab('dates')">
-                                <span>📅 Absent &amp; Subject Dates</span>
-                                <span style="color: var(--ig-blue);">Open →</span>
-                            </button>
-                        </div>
-                    </aside>
                 </div>
             </div>
 
@@ -1375,20 +1300,7 @@
                 </section>
             </div>
 
-            <!-- SUB-TAB 3: TODAY'S SCHEDULE -->
-            <div class="ig-tab-panel" id="tabPanel-today">
-                <div class="ig-subtab-topbar">
-                    <div class="ig-subtab-title">⏰ Today's Schedule</div>
-                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
-                </div>
-                <section class="section-card" id="modernScheduleCard">
-                    <div class="classes-list" id="todayClasses">
-                        <p style="color: var(--text-secondary); text-align: center; font-size: 13px;">Loading today's classes...</p>
-                    </div>
-                </section>
-            </div>
-
-            <!-- SUB-TAB 4: GEMS PERMISSION DATES -->
+            <!-- SUB-TAB 3: GEMS PERMISSION DATES -->
             <div class="ig-tab-panel" id="tabPanel-permissions">
                 <div class="ig-subtab-topbar">
                     <div class="ig-subtab-title">🛡️ Permission Dates <span class="section-badge" id="modernPermBadge">0</span></div>
@@ -1411,7 +1323,7 @@
                 </section>
             </div>
 
-            <!-- SUB-TAB 5: FULL SEMESTER SUBJECT DATES -->
+            <!-- SUB-TAB 4: FULL SEMESTER SUBJECT DATES -->
             <div class="ig-tab-panel" id="tabPanel-dates">
                 <div class="ig-subtab-topbar">
                     <div class="ig-subtab-title">📅 Full Semester Subject Dates</div>
@@ -1443,13 +1355,95 @@
                     </div>
                 </section>
             </div>
+
+            <!-- SUB-TAB 5: STUDENT PROFILE -->
+            <div class="ig-tab-panel" id="tabPanel-profile">
+                <div class="ig-subtab-topbar">
+                    <div class="ig-subtab-title">👤 Student Profile</div>
+                    <button type="button" class="btn btn-secondary" onclick="switchPortalTab('home')">← Home</button>
+                </div>
+
+                <section class="ig-post-card" id="profileHeaderCard" style="margin-bottom: 14px;">
+                    <div class="ig-profile-header-card">
+                        <div class="ig-profile-avatar-lg">
+                            <div class="ig-profile-avatar-inner" id="profileAvatar">ST</div>
+                        </div>
+                        <div class="ig-profile-info">
+                            <div class="ig-profile-name-row">
+                                <span class="ig-profile-name" id="profileName">Loading...</span>
+                                <span class="section-badge" id="profileModeBadge">Live GEMS</span>
+                            </div>
+                            <div class="ig-profile-sub">
+                                <span id="profileUsn">MITS Portal</span> • <span id="profileEmail">No email available</span>
+                            </div>
+                            <div class="ig-profile-actions">
+                                <button type="button" class="btn btn-primary" onclick="refreshData()">🔄 Refresh</button>
+                                <button type="button" class="btn btn-secondary" onclick="exportData()">📥 Export CSV</button>
+                                <button type="button" class="btn btn-secondary" id="profileThemeBtn" onclick="toggleModernTheme()">🌙 Dark Mode</button>
+                                <button type="button" class="btn btn-secondary" onclick="logout()">🚪 Log Out</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ig-profile-stats">
+                        <div class="ig-profile-stat">
+                            <div class="stat-value" id="profileOverallPct">--%</div>
+                            <div class="stat-label">Attendance</div>
+                            <div class="stat-sublabel" id="profileClassesRatio">-- / --</div>
+                        </div>
+                        <div class="ig-profile-stat clickable" onclick="switchPortalTab('subjects')">
+                            <div class="stat-value" id="profileSubjectsTotal">0</div>
+                            <div class="stat-label">Subjects</div>
+                            <div class="stat-sublabel" id="profileLowCount">0 below 75%</div>
+                        </div>
+                        <div class="ig-profile-stat clickable" onclick="switchPortalTab('permissions')">
+                            <div class="stat-value" id="profilePermCount">0</div>
+                            <div class="stat-label">Permissions</div>
+                            <div class="stat-sublabel">Open Tab</div>
+                        </div>
+                        <div class="ig-profile-stat clickable" onclick="switchPortalTab('dates')">
+                            <div class="stat-value" id="profileAbsentCount">0</div>
+                            <div class="stat-label">Absent Dates</div>
+                            <div class="stat-sublabel">Open Tab</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="section-card">
+                    <div class="section-header">
+                        <div class="section-title">🪪 Account &amp; Saved Dates</div>
+                    </div>
+                    <div class="ig-profile-detail-list" style="margin-bottom: 14px;">
+                        <div class="ig-profile-detail-row">
+                            <span class="ig-profile-detail-label">Roll No / USN</span>
+                            <span class="ig-profile-detail-value" id="profileStudentUsnDetail">--</span>
+                        </div>
+                        <div class="ig-profile-detail-row">
+                            <span class="ig-profile-detail-label">GEMS Record ID</span>
+                            <span class="ig-profile-detail-value" id="profileStudentId">--</span>
+                        </div>
+                        <div class="ig-profile-detail-row">
+                            <span class="ig-profile-detail-label">Email</span>
+                            <span class="ig-profile-detail-value" id="profileStudentEmailDetail">--</span>
+                        </div>
+                        <div class="ig-profile-detail-row">
+                            <span class="ig-profile-detail-label">Session Mode</span>
+                            <span class="ig-profile-detail-value" id="profileModeDetail">Live MITS GEMS</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" onclick="exportModernDatesBackup()" class="btn btn-secondary">💾 Export Dates JSON</button>
+                        <label class="btn btn-secondary" style="margin: 0;">📂 Restore Dates JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="importModernDatesBackup(this)"></label>
+                        <button type="button" onclick="switchModernToGemsLogin()" class="btn btn-secondary">🔐 Switch Account</button>
+                    </div>
+                </section>
+            </div>
         </div>
     </main>
 
     <script>
         let attendanceData = null;
-        let attendanceChart = null;
-        const VALID_PORTAL_TABS = ['home', 'subjects', 'today', 'permissions', 'dates'];
+        const VALID_PORTAL_TABS = ['home', 'subjects', 'permissions', 'dates', 'profile'];
 
         function switchPortalTab(tabName, pushHash = true) {
             const targetTab = VALID_PORTAL_TABS.includes(tabName) ? tabName : 'home';
@@ -1472,11 +1466,6 @@
             }
 
             window.scrollTo({ top: 0, behavior: 'instant' });
-            if (targetTab === 'home' && attendanceChart) {
-                requestAnimationFrame(() => {
-                    try { attendanceChart.resize(); } catch (e) {}
-                });
-            }
         }
 
         function openLowSubjectsTab() {
@@ -1577,6 +1566,42 @@
             }
         }
 
+        function renderProfileTab() {
+            if (!attendanceData) return;
+            const s = attendanceData.student || {};
+            const sName = s.name || 'Student';
+            const sUsn = s.usn || getModernUserId();
+            const sEmail = s.email || 'Not provided by GEMS';
+            const sId = s.id || '--';
+            const initials = sName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'ST';
+            const creds = (() => {
+                try { return JSON.parse(localStorage.getItem('gemsCredentials') || '{}'); } catch (e) { return {}; }
+            })();
+            const isDemo = Boolean(creds.demo);
+            const overall = attendanceData.overallAttendance || { percentage: 0, attended: 0, conducted: 0 };
+            const subjects = attendanceData.attendance || [];
+            const lowCount = subjects.filter(sub => Number(sub.percentage || 0) < 75).length;
+
+            const setTxt = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setTxt('profileAvatar', initials);
+            setTxt('profileName', sName);
+            setTxt('profileUsn', sUsn);
+            setTxt('profileEmail', sEmail);
+            setTxt('profileModeBadge', isDemo ? 'Demo Mode' : 'Live GEMS');
+            setTxt('profileOverallPct', `${overall.percentage}%`);
+            setTxt('profileClassesRatio', `${overall.attended} / ${overall.conducted} classes`);
+            setTxt('profileSubjectsTotal', String(subjects.length));
+            setTxt('profileLowCount', `${lowCount} below 75%`);
+            setTxt('profileStudentUsnDetail', sUsn);
+            setTxt('profileStudentId', String(sId));
+            setTxt('profileStudentEmailDetail', sEmail);
+            setTxt('profileModeDetail', isDemo ? 'Demo Student (Sample Data)' : 'Live MITS GEMS');
+        }
+
         function renderIgProfileAndStories() {
             if (!attendanceData) return;
             const sName = attendanceData.student?.name || 'Student';
@@ -1585,17 +1610,11 @@
             const pct = Number(attendanceData.overallAttendance?.percentage || 0);
 
             const elFeedAv = document.getElementById('igFeedAvatar');
-            const elRightAv = document.getElementById('igRightAvatar');
-            const elRightName = document.getElementById('igRightName');
-            const elRightUsn = document.getElementById('igRightUsn');
             const elFeedUsn = document.getElementById('igFeedUsn');
             const elMobileBadge = document.getElementById('igMobileStudentBadge');
             const elOverallBadge = document.getElementById('igOverallBadge');
 
             if (elFeedAv) elFeedAv.textContent = initials;
-            if (elRightAv) elRightAv.textContent = initials;
-            if (elRightName) elRightName.textContent = sName;
-            if (elRightUsn) elRightUsn.textContent = sUsn;
             if (elFeedUsn) elFeedUsn.textContent = sUsn;
             if (elMobileBadge) elMobileBadge.textContent = sUsn;
             if (elOverallBadge) {
@@ -1603,6 +1622,8 @@
                 elOverallBadge.style.color = pct >= 75 ? 'var(--color-success)' : 'var(--color-danger)';
                 elOverallBadge.style.background = pct >= 75 ? 'rgba(77,133,106,0.14)' : 'rgba(179,92,97,0.14)';
             }
+
+            renderProfileTab();
 
             const tray = document.getElementById('igStoriesTray');
             if (!tray) return;
@@ -1625,13 +1646,13 @@
                     <div class="ig-story-ring"><div class="ig-story-inner" id="igStoryOverallVal">${pct}%</div></div>
                     <span class="ig-story-label">Overall</span>
                 </button>
-                <button type="button" class="ig-story-btn" onclick="switchPortalTab('today')">
-                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryTodayVal">${(attendanceData.todaysClasses || []).length}</div></div>
-                    <span class="ig-story-label">Today</span>
-                </button>
                 <button type="button" class="ig-story-btn" onclick="switchPortalTab('permissions')">
                     <div class="ig-story-ring muted"><div class="ig-story-inner" id="igStoryPermVal">${document.getElementById('permCountStat')?.textContent || '0'}</div></div>
                     <span class="ig-story-label">Perms</span>
+                </button>
+                <button type="button" class="ig-story-btn" onclick="switchPortalTab('profile')">
+                    <div class="ig-story-ring safe"><div class="ig-story-inner" id="igStoryProfileVal">${initials}</div></div>
+                    <span class="ig-story-label">Profile</span>
                 </button>
                 ${subjectStoriesHtml}
             `;
@@ -1668,9 +1689,6 @@
             const lowSubjects = attendanceData.attendance.filter(s => s.percentage < 75).length;
             document.getElementById('lowCount').textContent = lowSubjects;
 
-            const aiMsg = attendanceData.ai_message || 'Looking good! Keep up the attendance! 📚';
-            document.getElementById('aiMessage').textContent = aiMsg;
-
             const todayIso = new Date().toISOString().split('T')[0];
             const semStartIso = new Date(Date.now() - 180 * 86400000).toISOString().split('T')[0];
             const ms = document.getElementById('modScanStart');
@@ -1681,7 +1699,6 @@
             populateModernSubjectDropdowns();
             renderIgProfileAndStories();
             renderSubjects();
-            renderChart();
 
             autoSyncModernGemsDates(false);
 
@@ -1885,10 +1902,16 @@
             const allData = await loadModernAllDatesOnce(forceRefresh);
             const subjectFilter = document.getElementById('modPermFilterSubject')?.value || 'ALL';
             const perms = filterModernDatesPayload(allData, subjectFilter).permission_dates || [];
+            const allPermsCount = (allData?.permission_dates || []).length;
+            const allAbsCount = (allData?.absent_dates || []).length;
             document.getElementById('permCountStat').textContent = perms.length;
             document.getElementById('modernPermBadge').textContent = perms.length;
             const storyPermVal = document.getElementById('igStoryPermVal');
-            if (storyPermVal) storyPermVal.textContent = perms.length;
+            if (storyPermVal) storyPermVal.textContent = allPermsCount;
+            const profilePermEl = document.getElementById('profilePermCount');
+            if (profilePermEl) profilePermEl.textContent = allPermsCount;
+            const profileAbsEl = document.getElementById('profileAbsentCount');
+            if (profileAbsEl) profileAbsEl.textContent = allAbsCount;
 
             const listEl = document.getElementById('modernPermissionsList');
             if (perms.length === 0) {
@@ -2399,64 +2422,6 @@
             }).join('');
         }
 
-        function renderChart() {
-            const canvas = document.getElementById('attendanceChart');
-            if (!canvas || !attendanceData) return;
-            const ctx = canvas.getContext('2d');
-
-            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-            const tickColor = isDark ? '#9ca0a8' : '#64686f';
-            const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(47,51,55,0.08)';
-
-            const subjects = (attendanceData.attendance || []).slice(0, 8);
-            const labels = subjects.map(s => s.code);
-            const percentages = subjects.map(s => s.percentage);
-            const colors = percentages.map(p => {
-                if (p >= 85) return 'rgba(77, 133, 106, 0.78)';
-                if (p >= 75) return 'rgba(92, 115, 136, 0.78)';
-                if (p >= 65) return 'rgba(176, 134, 76, 0.78)';
-                return 'rgba(179, 92, 97, 0.78)';
-            });
-
-            if (attendanceChart) {
-                attendanceChart.destroy();
-            }
-
-            attendanceChart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Attendance %',
-                        data: percentages,
-                        backgroundColor: colors,
-                        borderColor: colors,
-                        borderWidth: 1,
-                        borderRadius: 6
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            grid: { color: gridColor },
-                            ticks: { color: tickColor }
-                        },
-                        x: {
-                            grid: { display: false },
-                            ticks: { color: tickColor }
-                        }
-                    }
-                }
-            });
-        }
-
         async function fetchTodayClasses() {
             try {
                 const response = await fetch('/api/today-bunk-advisor', {
@@ -2480,17 +2445,17 @@
         function renderTodayClasses(data) {
             const todayClasses = document.getElementById('todayClasses');
             const todayCount = document.getElementById('todayCount');
-            const storyTodayVal = document.getElementById('igStoryTodayVal');
+            const todayBadge = document.getElementById('todayScheduleBadge');
 
             if (!data.success || data.classes.length === 0) {
                 todayClasses.innerHTML = '<p style="color: var(--text-secondary); text-align: center; font-size: 13px;">No classes today! 🎉</p>';
                 todayCount.textContent = '0';
-                if (storyTodayVal) storyTodayVal.textContent = '0';
+                if (todayBadge) todayBadge.textContent = '0 classes';
                 return;
             }
 
             todayCount.textContent = data.classes.length;
-            if (storyTodayVal) storyTodayVal.textContent = data.classes.length;
+            if (todayBadge) todayBadge.textContent = `${data.classes.length} class${data.classes.length === 1 ? '' : 'es'}`;
 
             todayClasses.innerHTML = data.classes.map(cls => {
                 const rec = cls.recommendation || 'unknown';
@@ -2575,9 +2540,7 @@
 
         function applyModernAccessibilityPrefs() {
             const savedTheme = localStorage.getItem('portalThemeV2') || 'light';
-            const savedText = localStorage.getItem('portalTextSize') || 'normal';
             document.documentElement.setAttribute('data-theme', savedTheme);
-            document.documentElement.setAttribute('data-text-size', savedText);
 
             const themeBtn = document.getElementById('modernThemeToggleBtn');
             if (themeBtn) {
@@ -2590,25 +2553,15 @@
             if (mobileThemeBtn) {
                 mobileThemeBtn.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
             }
-            const textBtn = document.getElementById('modernTextSizeBtn');
-            if (textBtn) {
-                textBtn.innerHTML = savedText === 'large'
-                    ? '<span class="ig-nav-icon">🔠</span><span class="ig-nav-label">Normal Text</span>'
-                    : '<span class="ig-nav-icon">🔤</span><span class="ig-nav-label">Larger Text</span>';
-                textBtn.classList.toggle('active', savedText === 'large');
+            const profileThemeBtn = document.getElementById('profileThemeBtn');
+            if (profileThemeBtn) {
+                profileThemeBtn.textContent = savedTheme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode';
             }
         }
 
         function toggleModernTheme() {
             const cur = document.documentElement.getAttribute('data-theme') || 'light';
             localStorage.setItem('portalThemeV2', cur === 'dark' ? 'light' : 'dark');
-            applyModernAccessibilityPrefs();
-            if (attendanceData) renderChart();
-        }
-
-        function toggleModernTextSize() {
-            const cur = document.documentElement.getAttribute('data-text-size') || 'normal';
-            localStorage.setItem('portalTextSize', cur === 'large' ? 'normal' : 'large');
             applyModernAccessibilityPrefs();
         }
 
@@ -2691,9 +2644,9 @@
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
         <button type="button" class="mobile-nav-item active" data-tab="home" onclick="switchPortalTab('home')"><span>🏠</span><span>Home</span></button>
         <button type="button" class="mobile-nav-item" data-tab="subjects" onclick="switchPortalTab('subjects')"><span>📚</span><span>Subjects</span></button>
-        <button type="button" class="mobile-nav-item" data-tab="today" onclick="switchPortalTab('today')"><span>⏰</span><span>Today</span></button>
         <button type="button" class="mobile-nav-item" data-tab="permissions" onclick="switchPortalTab('permissions')"><span>🛡️</span><span>Perm</span></button>
         <button type="button" class="mobile-nav-item" data-tab="dates" onclick="switchPortalTab('dates')"><span>📅</span><span>Dates</span></button>
+        <button type="button" class="mobile-nav-item" data-tab="profile" onclick="switchPortalTab('profile')"><span>👤</span><span>Profile</span></button>
     </nav>
 </body>
 </html>
